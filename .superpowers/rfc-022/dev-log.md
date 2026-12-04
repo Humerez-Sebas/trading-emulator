@@ -18,6 +18,13 @@
 | 2026-12-04 | «1 % para todas» means 1 % OF EACH account (option A of three); fixed USD and equal split rejected |
 | 2026-12-04 | Write the freeze revocation as RFC-022 and start; dispatch subagents in parallel |
 | 2026-12-04 | Final step: review the git workflow for the release path (develop → main + back-merge) |
+| 2026-12-04 | **Owner-authorized spec amendment (STOP escalation from T3):** `lotaje-view.spec.ts` IN-01 and IN-10 read-count `toHaveBeenCalledTimes(1)` → `(2)` + `toHaveBeenCalledWith(LOTAJE_ACCOUNTS_STORAGE_KEY)`; no other pre-existing assertion may change |
+
+## Orchestrator decisions
+
+| ID | Decision |
+| :--- | :--- |
+| O1 | T3 STOP #1 (`companion-window.spec.ts:501`, header-actions buttons gained `lotaje-add-account`) resolved by DESIGN, not by a spec edit: «Agregar cuenta» is page-only (D.22.8 amended in the RFC). Rationale: account creation is a rare context change (product design §11.3); RFC-020 Q2 says the companion is for copying |
 
 ## Wave 0 — orchestrator
 
@@ -41,7 +48,7 @@
 | T1 model + derivation | done | `7ff81bc` (cherry-pick of `211ea25`) | 203 / 2718 in its worktree (+45) | 3 inert deviations, below |
 | T2 persistence | done | `3e0ce09` (cherry-pick of `b11421d`) | 203 / 2700 in its worktree (+27) | 1 inert interpretation, below |
 | Wave 1 integrated | done | `3e0ce09` | **204 / 2745** (= 2673 + 45 + 27) | orchestrator re-ran all gates: tsc app 0, tsc spec 0, ng test 0, lint 0, prettier 0, import-only framework-free grep empty |
-| T3 page integration | pending | | | |
+| T3 page integration | done | `91354ce` (one commit: the owner-authorized IN-01/IN-10 amendment could not be split out green) | **205 / 2793** (+1 file, +48) | first dispatch STOPPED on 3 pre-existing specs → O1 (design) + owner amendment; orchestrator re-ran all gates: tsc app 0, tsc spec 0, ng test 0, lint 0, format:check 0, import grep empty; pre-existing companion/persistence/sizing/page-css/page-spec/package files zero-diff |
 | T4 companion | pending | | | |
 | Final audit | pending | | | |
 
@@ -61,7 +68,37 @@
   three files. The import-only form is the real detector:
   `grep -rnE "^import .*from '(@angular|@ngrx|[./]*(state|components|domain/chart)/)" emulador/src/app/lotaje/ --include=*.ts | grep -v '\.spec\.ts'` → empty.
 
+## T3 notes
+
+- Inert deviations reported: `hasContextChange(prev, next)` extracted from `transitionState`
+  (same behaviour, shared with `transitionBoth`); include-toggle syncs in place (keeps checkbox
+  focus); mode control uses its own classes (`lotaje-mode-toggle`/`lotaje-mode-option`) so
+  pre-existing `.lotaje-method-option` queries stay unambiguous; 4th `mount` arg guarded as a
+  non-null object with an `extras` array; footer count is `validEnabledCount`, omitted when none
+  valid; multi-account `mount` renders once after wiring.
+- TDD note (implementer's own): spec written before the implementation but not run red first;
+  mutation checks were run instead (two mutations caught; one initially survived and the test was
+  reordered to catch it).
+- Build: exit 0, only warning `bundle initial exceeded maximum budget … total of 676.11 kB`. The
+  calculadora page is a lazy chunk; Wave 2's ledger already records the initial bundle at ~670 kB
+  (from 651.60 kB), so the CLAUDE.md "648 kB" figure is stale. Final audit must confirm
+  pre-existence by building `origin/develop`. `calculadora-page.component.css` 19 903 B minified
+  (untouched); `lotaje-cuentas.css` 4 657 B.
+- Interim gap handed to T4: `companion-window.ts` mounts with 3 args → companion opens with
+  `INITIAL_ACCOUNTS`; focus after removing an account in the companion is unmanaged
+  (`addButton` is null there).
+
 ## FINAL-AUDIT ATTENTION
+
+- T3 reparenting: `buildAccountsStructure` (`lotaje-view.ts`) + `renderAccountsSection`
+  (`accounts-view.ts`) — account 1's field wrappers must return to their summary cells before the
+  section is cleared, or `#lotaje-balance`/`#lotaje-risk` and their listeners die.
+- T3 rebuild-vs-sync: `accountsStructureKey` (`'single'` | `riskMode|ids`) and `render()`; manual
+  focus restoration after add/remove/mode switch; `.lotaje-summary-cell[hidden]{display:none}`.
+- T3 copy feedback: `clearCurrentCopyFeedback` now clears ALL rows (also runs on the single path).
+- T3 persistence choke points: `transitionAccounts`, `transitionBoth`, `mount` arity rule.
+- T3 owner-authorized spec amendment: `lotaje-view.spec.ts` IN-01/IN-10, exactly 4 changed lines +
+  1 import (`git show --ignore-cr-at-eol 91354ce -- emulador/src/app/lotaje/lotaje-view.spec.ts`).
 
 - `accounts-model.ts` `deriveAccounts` — the only arithmetic in the run (sums over valid enabled rows).
 - `accounts-model.ts` `removePrimaryAccount` — promotion semantics (per-account vs shared %, `primaryEnabled` when no extras remain) and `updateExtraAccount` (name cut after the patch spread).

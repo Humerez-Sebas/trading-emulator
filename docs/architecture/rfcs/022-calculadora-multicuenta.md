@@ -137,9 +137,17 @@ a la acompañante (D-7 de RFC-020), así que la página no cambia.
 
 ### D.22.8 — La ventana acompañante
 
-El editor de cuentas vive dentro del desplegable de ajustes de riesgo que ya existe en la cabecera.
-La respuesta muestra filas compactas (nombre · lotes · copiar) y el total en una línea. Mismo
-tamaño de ventana; sin controles nuevos fuera del desplegable.
+**Crear cuentas es tarea de la página**: «Agregar cuenta» no existe en la ventana acompañante, ni con
+una cuenta ni con varias. Crear una cuenta es un cambio de contexto poco frecuente (diseño de
+producto §11.3) y RFC-020 Q2 estableció que la acompañante se usa para copiar. Con varias cuentas,
+las filas de cuentas existentes (incluir, tamaño, %, quitar) viven dentro del desplegable de
+ajustes de riesgo que ya existe en la cabecera. La respuesta muestra filas compactas (nombre ·
+lotes · copiar) y el total en una línea. Mismo tamaño de ventana; sin controles nuevos fuera del
+desplegable.
+
+*Enmienda del 2026-12-04, durante T3:* la primera versión ponía «Agregar cuenta» también en la
+acompañante, y eso rompía un spec preexistente (`companion-window.spec.ts`, botones de la
+cabecera). Se resolvió cambiando el diseño, no el spec (PHILOSOPHY §5.7).
 
 ### D.22.9 — Fuera de alcance (congelado por este RFC)
 
@@ -153,6 +161,14 @@ El diseño es aditivo precisamente para que **ninguna aserción preexistente cam
 encuentra un spec preexistente que falla, se aplica la regla STOP (PHILOSOPHY §5.7): no se
 modifica; se escala al owner como hallazgo con su motivo, y la respuesta queda registrada en la
 bitácora.
+
+**Única excepción, autorizada por el owner el 2026-12-04.** Los tests IN-01 e IN-10 de
+`lotaje-view.spec.ts` (RFC-020 C-2) exigen que un montaje en frío lea el almacenamiento
+**exactamente una vez**. D.22.5 guarda las cuentas en una clave propia, así que un montaje en frío
+lee dos claves. La alternativa, meter las cuentas en la clave existente, rompía más specs de
+persistencia y mezclaba dos datos en un registro. Se cambió solo la cuenta de lecturas (1 → 2) y se
+añadió la aserción de que la segunda lectura es la clave de cuentas. El resto de lo que esos tests
+protegen sigue intacto: se lee la ventana recibida y no se escribe nada al montar.
 
 ## 6. Plan y verificación
 

@@ -153,7 +153,8 @@ must pass untouched.
 **UI (Spanish copy verbatim).**
 - Single-account (no extras): today's DOM plus ONE control, a secondary text button
   **«Agregar cuenta»** (class `lotaje-add-account`), placed after the summary row in zone 1 on
-  the page and at the end of the risk-settings panel in the companion. Nothing else changes.
+  the page. **Page only** — never built in the companion (orchestrator decision O1, RFC D.22.8
+  as amended 2026-12-04). Nothing else changes.
 - Multi-account (≥ 1 extra), zone 1:
   - Segmented control **«Mismo riesgo» / «Riesgo por cuenta»**, accessible name
     **«Modo de riesgo»**, same pattern and keyboard behaviour as the method toggle (roving
@@ -210,9 +211,10 @@ needed), `emulador/src/app/pages/calculadora/lotaje-cuentas.css`, new
 - `Alt+1`…`Alt+8` copy the figure of the Nth visible answer row, companion only, behind the same
   `isCompanionDocument` gate as `Alt+M`/`Alt+S`; `preventDefault` only when that row exists and
   has a figure. Page stays inert to them.
-- Compact companion layout (D.22.8): the accounts editor stays inside the risk-settings disclosure;
-  answer rows are one line each (name · figure · copy glyph); total on one line. Use the existing
-  `@container lotaje` pattern; no new tokens.
+- Compact companion layout (D.22.8, amended): no «Agregar cuenta» anywhere in the companion; in
+  multi mode the existing account rows (include, size, %, remove) stay inside the risk-settings
+  disclosure; answer rows are one line each (name · figure · copy glyph); total on one line. Use
+  the existing `@container lotaje` pattern; no new tokens.
 - Specs: carry-across in both directions with a typed-but-unsaved extra balance; `Alt+N` copies row
   N, ignores missing rows, page ignores it; single-account companion unchanged.
 
