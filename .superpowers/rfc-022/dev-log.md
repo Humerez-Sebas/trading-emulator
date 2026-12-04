@@ -59,7 +59,8 @@
 | F3 narrow editor row | done | `3ca9ca6` (browser NOT PASS) + `5c76748` | 209 / 2857 | size field clipped at a 327 px root; the first fix's `auto` track was inflated by the spanning % field (size input 0 px); `5c76748` fixed track `16px 1fr 5.5rem 28px` — browser PASS both modes, ≥ 560 px unchanged; orchestrator re-ran tsc app 0, tsc spec 0, lint 0, format:check 0 |
 | Final audit #3 | **NOT PASS** (1 High, 1 Medium, 3 Low) | audited `ce869c9` | re-verified 209 / 2857 (only failure: pre-existing `candles-writer` 25k timeout, reproduced at `bea7fac`); build 0, 676.11 kB initial (= base); 13 mutation checks all red | see "Final audit #3" below |
 | F4 audit #3 fixes | done | `2f8f710` (H-1) · `e1b842b` (L-1) · `059b3d4` (M-1 / O4) | **209 / 2860** (+3) — 2859 pass; the only failure is the pre-existing `candles-writer` 25k timeout (orchestrator: 2 of 2 runs with the dev server stopped and no node process running; implementer 3 of 3) | browser PASS (below); F4-b red → green (2 red against the old code); `lotaje-cuentas.css` 13 688 B minified |
-| Final audit #4 | pending | | | focused re-audit of F4 + whole-branch invariants |
+| Final audit #4 | **PASS** (3 Low) | audited `07b1e8b` | re-verified 209 / 2860: run 1 exit 1 (only `candles-writer` 25k, 5053 ms), run 2 exit 0 (2860/2860), file alone 9/9; build 0 (676.11 kB initial = base; calculadora chunk 78.02 kB); 3 mutation checks red | see "Final audit #4" below |
+| F5 audit #4 Lows | in progress | | | L4-1 dead `text-align`, L4-2 `(width < 560px)` (implementer); L4-3 RFC sentence (orchestrator, docs) |
 
 ## Wave 1 notes
 
@@ -264,6 +265,28 @@ pre-run specs (besides IN-01/IN-10) zero-diff vs `origin/develop`.
 - **This-run assertions changed:** none; F4-b adds 3 tests to `lotaje-view.redesign-b.spec.ts`
   (2 red against the old code, single-account guard green both ways).
 - The owner's calculator storage was restored after the checks.
+
+## Final audit #4 (branch-auditor, `07b1e8b`) — PASS
+
+H-1, L-1 and M-1/O4 verified closed. Narrow grid placement proven collision-free for every row
+variant (normal, honest, copied, copy-failed, floor warning, failure + floor). Companion DOM
+md5-identical to `add4723` in 8 scenarios, companion CSS section md5-identical; single-account page
+DOM identical to `bea7fac` in 7 scenarios except the intended «Agregar cuenta» section (D.22.8).
+10-case mount-focus matrix pass. Mutations: revert to `balanceInput` → 2 F4 tests red; always
+toggle → 1 red; drop the `bar !== null` guard → F4 single guard + 4 pre-run cold-start tests red.
+Whole-branch invariants clean (protected/package files, pre-run specs except IN-01/IN-10, no
+vitest in app code, no new dependency, 22 conventional commits, ledger hashes/counts match).
+
+**`candles-writer` 25k timeout classified:** pre-existing, load-sensitive timing flake — not
+deterministic (failed by 53 ms, then passed), passes alone in 1.98 s, branch touches nothing it
+imports, reproduced at `bea7fac` in audit #3. CI has passed this unchanged spec on every recent
+run. Follow-up outside RFC-022: explicit timeout on that one test (pre-run spec → not in this run).
+
+| ID | Sev | Finding | Disposition |
+| :--- | :--- | :--- | :--- |
+| L4-1 | Low | Narrow `.lotaje-copy-feedback { text-align: right }` is dead (a later same-specificity rule sets `left`) | F5: delete the dead declaration (no visual change; browser check was taken with the effective `left`) |
+| L4-2 | Low | `(max-width: 559px)` / `(min-width: 560px)` leave a fractional band (e.g. 559.09 px at zoom) where neither query matches | F5: `(width < 560px)` range syntax for every page pair in `lotaje-cuentas.css`; the page CSS's own 299/300 band is out of scope |
+| L4-3 | Low (docs) | O4 lived only in the ledger; RFC said nothing about cold-start focus in multi mode | Fixed: D.22.4 amendment now states the O4 rule and the narrow two-line answer layout; §6's stale «648 kB» → 676.11 kB measured at base |
 
 ## FINAL-AUDIT ATTENTION
 

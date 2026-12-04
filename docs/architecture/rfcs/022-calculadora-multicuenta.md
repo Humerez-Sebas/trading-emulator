@@ -132,7 +132,13 @@ En la **página**, con 1 o más cuentas adicionales:
 - **El editor de cuentas** se abre a pedido («Editar cuentas» ↔ «Listo», `Escape` lo cierra) y,
   sin pedirlo, solo al agregar una cuenta. Contiene el selector de modo (y, en modo compartido, el
   % común), el encabezado de columnas una sola vez (Cuenta · Tamaño USD · Riesgo % · Riesgo $) y
-  una línea por cuenta, sin tarjeta ni unidad repetida. Arranca cerrado al montar.
+  una línea por cuenta, sin tarjeta ni unidad repetida. Arranca cerrado al montar. Por eso, en un
+  arranque en frío con varias cuentas el foco no va a «Cuenta» (diseño de producto §7.1), que vive
+  dentro del editor cerrado: va al selector de activo si falta el activo y, si no, a «Editar
+  cuentas» (decisión O4 de la bitácora, auditoría final #3).
+- **En pantallas angostas** (contenedor de menos de 560 px), cada fila de la respuesta usa dos
+  líneas: nombre y lote arriba; riesgo real y «Copiado» abajo. Un error de copia ocupa su propia
+  línea. Ningún dato se recorta ni sale de la tarjeta.
 - **La respuesta** es la lista de cuentas activas: nombre, riesgo real en $, lote y copiar, una
   vez cada uno. El riesgo total aparece una sola vez, al pie. Con varias cuentas, la respuesta no
   muestra el título «Tamaño de posición» ni su texto explicativo.
@@ -226,7 +232,8 @@ El plan de implementación es la autoridad sobre tareas, olas y archivos. Resume
 | 4 | Auditoría final de rama, gates, `npm run build`, prueba en navegador, PR → `develop` | — |
 
 Verificación exigida antes del merge, toda con salida fresca: los cuatro gates de `CLAUDE.md`,
-`npm run format:check`, `npm run build` sin advertencias **nuevas** (la de 648 kB es conocida; la
+`npm run format:check`, `npm run build` sin advertencias **nuevas** (la del paquete inicial, 676.11 kB
+medidos en la base `bea7fac`, es conocida; la
 hoja de estilos de la calculadora está al borde de su presupuesto de 20 kB), los greps de
 invariantes de §3 y una auditoría final por un revisor que no escribió el cambio.
 
