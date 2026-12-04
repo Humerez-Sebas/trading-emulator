@@ -49,7 +49,7 @@
 | T2 persistence | done | `3e0ce09` (cherry-pick of `b11421d`) | 203 / 2700 in its worktree (+27) | 1 inert interpretation, below |
 | Wave 1 integrated | done | `3e0ce09` | **204 / 2745** (= 2673 + 45 + 27) | orchestrator re-ran all gates: tsc app 0, tsc spec 0, ng test 0, lint 0, prettier 0, import-only framework-free grep empty |
 | T3 page integration | done | `91354ce` (one commit: the owner-authorized IN-01/IN-10 amendment could not be split out green) | **205 / 2793** (+1 file, +48) | first dispatch STOPPED on 3 pre-existing specs → O1 (design) + owner amendment; orchestrator re-ran all gates: tsc app 0, tsc spec 0, ng test 0, lint 0, format:check 0, import grep empty; pre-existing companion/persistence/sizing/page-css/page-spec/package files zero-diff |
-| T4 companion | pending | | | |
+| T4 companion | done | `3b8b392` | **207 / 2809** (+2 files, +16) | no STOP; orchestrator re-ran all gates: tsc app 0, tsc spec 0, ng test 0, lint 0, format:check 0, import grep empty; only NEW spec files among specs in the diff |
 | Final audit | pending | | | |
 
 ## Wave 1 notes
@@ -88,7 +88,32 @@
   `INITIAL_ACCOUNTS`; focus after removing an account in the companion is unmanaged
   (`addButton` is null there).
 
+## T4 notes
+
+- Inert: `Alt+N` reads the digit from `event.code` (`Digit1`…`Digit8`) first, then `event.key`
+  (macOS rewrites `event.key` under Alt); returns null with Shift held (Alt+Shift+1 untested).
+- **Requires attention (UX, owner-visible):** in COMPANION multi-account answer rows the
+  «Copiado» word is visually clipped (still announced by the aria-live region); the visible
+  success cue is the existing `--copied` accent on figure + glyph, to keep each row on one line.
+  A copy FAILURE message still shows, on its own line. Product design §7.5 says «Copiado» appears
+  beside the figure — this deviates in companion multi mode only (page and single-account
+  companion unchanged). Surface to owner.
+- Inert: a transient CRLF rewrite of `companion-window.ts` was reverted before commit; committed
+  diff is minimal.
+- Not provable in jsdom (browser check list): one-line rows at ~304 px incl. long names and
+  7-digit figures; total line fit; failure line placement; `display: contents` on
+  `.lotaje-answer-figure`; panel width `calc(100cqw - 2 * var(--space-3))` via `:has()`; 8 rows
+  scroll without clipping the total; focus ring after remove; Alt+1…8 vs browser shortcuts in a
+  real PiP window; real clipboard write from keydown.
+
 ## FINAL-AUDIT ATTENTION
+
+- T4 `onRootKeyDown` companion Alt branch + `answerShortcutIndex`: ordering vs Alt+M/Alt+S;
+  `preventDefault` only when an enabled action exists; selector scoped to `refs.answerContainer`.
+- T4 `onAccountRemove` / `focusAfterCompanionRemove`: index read BEFORE the rebuild; page path
+  unchanged (early return on `addButton`); primary-removal path also flows through it.
+- T4 `companion-window.ts`: exactly two `getMountedAccounts()` reads, each beside an existing
+  `getMountedState()` read, passed as `mount`'s 4th argument on both legs.
 
 - T3 reparenting: `buildAccountsStructure` (`lotaje-view.ts`) + `renderAccountsSection`
   (`accounts-view.ts`) — account 1's field wrappers must return to their summary cells before the
