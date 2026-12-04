@@ -52,7 +52,7 @@
 | T4 companion | done | `3b8b392` | **207 / 2809** (+2 files, +16) | no STOP; orchestrator re-ran all gates: tsc app 0, tsc spec 0, ng test 0, lint 0, format:check 0, import grep empty; only NEW spec files among specs in the diff |
 | Final audit #1 | **NOT PASS** (1 High, 4 Low) | audited `26632fd` | re-verified 207 / 2809; base build + base tests run by the auditor (202 / 2673, 676.11 kB) | see "Final audit #1" below |
 | F1 audit fixes | done | `5d4c7e7` (one commit: F1-c shares files with F1-a/b) | **208 / 2824** (+1 file, +15) | H-1 + O2 + O3; orchestrator re-ran all gates: tsc app 0, tsc spec 0, ng test 0, lint 0, format:check 0; pre-run specs zero-diff; one this-run assertion changed (below) |
-| Final audit #2 | pending | | | focused re-check of F1 |
+| Final audit #2 | **PASS** (1 Low, docs) | audited `add4723` | re-verified 208 / 2824; build 0 (only the known 676.11 kB initial warning; lazy calculadora chunk 66.54 → 67.38 kB) | see "Final audit #2" below |
 
 ## Wave 1 notes
 
@@ -119,7 +119,7 @@ follow-up; protected file).
 | :--- | :--- | :--- | :--- |
 | H-1 | High | `Alt+N` indexed the Nth `.lotaje-copy-action`, so an honest-state row shifted later figures: `Alt+2` copied account 3's lots (reproduced) | F1-a: resolve ROW N, copy only its own figure |
 | L-1 | Low | Companion multi rows hide «Copiado»; colour-only success cue | F1-c (O3): `check` glyph while copied; visible-word question surfaced to owner |
-| L-2 | Low | Single-account companion `Alt+1` now copies the hero (was inert) — unrecorded | Recorded: inert, consistent with D.22.7; RFC D.22.7 now says so |
+| L-2 | Low | Single-account companion `Alt+1` now copies the hero (was inert) — unrecorded | Recorded as intended: single-account `Alt+1` copies the only figure, `Alt+2…8` inert; RFC D.22.7 now says so (wording fixed after audit #2, L2-1) |
 | L-3 | Low | Removing account 1 in shared mode drops the promoted extra's own % | Docs: RFC D.22.2 exception sentence (contract-frozen consequence of D.22.1) |
 | L-4 | Low | Over-long stored ids (`/^a\d+$/`, `Number()` > 2^53) | **Ruled no-fix:** unreachable via product paths (ids grow by 1 per add); only hand-edited same-origin storage reaches it; damage is one in-session duplicate dropped on next load |
 
@@ -144,6 +144,29 @@ follow-up; protected file).
   untouched.
 - TDD: new spec `lotaje-view.copy-targeting.spec.ts` run red against the stashed implementation
   (8 of 15 red for the right reasons; 7 are guards that hold both ways).
+
+## Final audit #2 (branch-auditor, `add4723`) — PASS
+
+All gates re-run raw, exit 0 (tsc app, tsc spec, ng test 208 / 2824, lint, format:check, build).
+H-1 independently reproduced closed (13 throwaway scenarios, deleted after). Builder predicate
+and `answerRowCopyAction` share `isMultiAccount(currentAccounts)` and every write to it is
+followed by `render()`. Mutation checks: Nth-action revert → 3 H-1 specs red; first-action Enter
+revert → 5 red; always-multi branch → T4 single-account `Alt+1` spec red. CSS swap scoped to
+companion rows; `lotaje-cuentas.css` 6 657 B minified; `calculadora-page.component.css` zero-diff.
+Scope: protected paths, package files and pre-run specs (besides the audited IN-01/IN-10
+amendment) zero-diff vs `origin/develop`.
+
+| ID | Sev | Finding | Disposition |
+| :--- | :--- | :--- | :--- |
+| L2-1 | Low (docs) | Ledger L-2 cell said "inert"; code + RFC copy the only figure on `Alt+1` | Fixed in this ledger commit |
+
+- **Owner-visible semantics:** `Alt+N` addresses row N of the ACTIVE accounts (disabled accounts
+  render no row), not the account's position in the settings list. Matches D.22.7 «fila N de las
+  cuentas activas»; the row shows the account name.
+- **L-4 re-affirmed:** id duplicates (hand-edited storage only) would also make `Enter` match the
+  first duplicate — same accepted risk; every id-keyed path already behaves this way.
+- Browser-only: glyph swap in a real companion; real clipboard from `Alt+N`/`Enter`; `Alt+digit`
+  vs browser/OS shortcuts.
 
 ## FINAL-AUDIT ATTENTION
 
