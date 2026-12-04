@@ -388,7 +388,13 @@
      (and %) under the name. The base card grid left the size field ~80 px wide
      and clipped a 6-digit value next to its unit. */
   .lotaje-accounts-editor .lotaje-account {
-    grid-template-columns: 16px minmax(0, 1fr) auto 28px;
+    /* Fixed third track: an `auto` one is inflated by a spanning input's
+       intrinsic width and starves the 1fr column. */
+    grid-template-columns: 16px minmax(0, 1fr) 5.5rem 28px;
+  }
+  .lotaje-accounts-editor .lotaje-account > .lotaje-field {
+    min-width: 0;
+    padding: 0 var(--space-2);
   }
   .lotaje-accounts-editor .lotaje-account > .lotaje-field-account-name {
     grid-column: 2;
