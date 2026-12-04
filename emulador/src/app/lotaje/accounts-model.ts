@@ -124,10 +124,14 @@ export function nextAccountId(a: AccountsState): string {
   return `a${max + 1}`;
 }
 
-/** Smallest `Cuenta N` (N ≥ 2) not already used by account 1 or any extra. */
+/**
+ * `Cuenta {position}`: the new account's 1-based position in the list (account 1
+ * is 1, so the first extra is 2) because `Alt+N` counts by position; incremented
+ * only while the name is already taken by account 1 or any extra.
+ */
 function nextDefaultName(a: AccountsState): string {
   const used = new Set<string>([a.primaryName, ...a.extras.map((e) => e.name)]);
-  let n = 2;
+  let n = 2 + a.extras.length;
   while (used.has(`Cuenta ${n}`)) n++;
   return `Cuenta ${n}`;
 }

@@ -88,6 +88,7 @@ import {
   buildMultiAnswerBody,
   isAccountNumericInput,
   renderAccountsSection,
+  syncAccountsEditorOpen,
   syncAccountsSection,
   type AccountsCallbacks,
   type AccountsSectionRefs,
@@ -135,6 +136,13 @@ let activeFeedbackTimer: { window: Window; id: number } | null = null;
 let assetMenuOpen = false;
 let assetDismissHandler: ((event: Event) => void) | null = null;
 let riskSettingsOpen = false;
+/**
+ * RFC-022 D.22.4 amendment — the page's account editor. False at every mount
+ * (never persisted), reset when the view returns to a single account, set by
+ * the toggle and, without being asked, by adding an account. The companion
+ * never reads it: its accounts live in the risk-settings disclosure.
+ */
+let accountsEditorOpen = false;
 let riskSettingsDismissHandler: ((event: Event) => void) | null = null;
 /**
  * `isCompanionDocument(doc)` resolved once by `mount()`. Zone 3 is rebuilt on
@@ -187,6 +195,8 @@ interface Refs {
   methodOptions: Readonly<Record<Method, HTMLButtonElement>>;
   // Zone 3 — no input lives here; render invalidates its async copy lifecycle before rebuilding.
   answerContainer: HTMLElement;
+  /** The `.lotaje-result` card: the page marks it `--multi` while several accounts answer. */
+  result: HTMLElement;
 }
 
 /** Retrieves the active realm used by clipboard and feedback timers, and by D-6's companion adapter. */
@@ -688,6 +698,9 @@ function onMethodToggleKeyDown(event: KeyboardEvent): void {
 function onAddAccountClick(): void {
   const next = addAccount(currentAccounts, currentState.riskPctText);
   if (next === currentAccounts) return;
+  // Adding is the one thing that opens the editor unasked (D.22.4 amendment):
+  // the new row's size is missing and must be reachable.
+  accountsEditorOpen = true;
   transitionAccounts(next);
   // The size is the one thing a new account is missing.
   refs?.accounts.rows[refs.accounts.rows.length - 1]?.balanceInput.focus();
@@ -767,8 +780,14 @@ function focusAfterCompanionRemove(removedIndex: number): void {
   (riskSettingsOpen ? refs.balanceInput : refs.riskSettingsTrigger)?.focus();
 }
 
+function setAccountsEditorOpen(open: boolean): void {
+  accountsEditorOpen = open;
+  if (refs) syncAccountsEditorOpen(refs.accounts, open);
+}
+
 const ACCOUNTS_CALLBACKS: AccountsCallbacks = {
   onAdd: onAddAccountClick,
+  onEditorToggle: () => setAccountsEditorOpen(!accountsEditorOpen),
   onModeSelect: onRiskModeSelect,
   onModeKeyDown: onRiskModeKeyDown,
   onToggle: onAccountToggle,
@@ -803,15 +822,22 @@ function buildAccountsStructure(
 
   const several = isMultiAccount(currentAccounts);
   const perAccount = several && currentAccounts.riskMode === 'per-account';
+  // On the page the summary shows only the asset and the accounts bar (status +
+  // toggle): size, risk and total all move into the editor / the answer.
+  const pageMulti = several && !companionHost;
   fields.balanceCell.hidden = several;
-  fields.riskCell.hidden = perAccount;
+  fields.riskCell.hidden = perAccount || pageMulti;
+  fields.riskUsdCell.hidden = pageMulti;
   fields.riskUsdLabel.textContent = several ? 'Riesgo total' : 'Riesgo en USD';
-  fields.balanceCell.parentElement?.classList.toggle('lotaje-summary--multi', several);
+  const summary = fields.balanceCell.parentElement;
+  summary?.classList.toggle('lotaje-summary--multi', several);
+  // The previous bar belongs to the previous structure; a new one is built below.
+  summary?.querySelector(':scope > .lotaje-summary-cell--accounts')?.remove();
 
-  return renderAccountsSection(
+  const section = renderAccountsSection(
     doc,
     root,
-    { accounts: currentAccounts, derived: multi },
+    { accounts: currentAccounts, derived: multi, riskPctText: currentState.riskPctText },
     ACCOUNTS_CALLBACKS,
     buildIcon,
     {
@@ -820,8 +846,10 @@ function buildAccountsStructure(
       riskField: fields.riskField,
       riskInput: fields.riskPctInput,
     },
-    !companionHost,
+    companionHost ? { kind: 'companion' } : { kind: 'page', editorOpen: accountsEditorOpen },
   );
+  if (section.bar) summary?.append(section.bar.root);
+  return section;
 }
 
 /**
@@ -982,6 +1010,15 @@ function onRootKeyDown(event: KeyboardEvent): void {
     if (riskSettingsOpen) {
       event.preventDefault();
       closeRiskSettings(true);
+      return;
+    }
+    // Page only (the companion has no editor): the same «dismiss the open
+    // surface first» rule for the account editor, landing on its toggle.
+    const editorEl = refs.accounts.editor;
+    if (accountsEditorOpen && editorEl && editorEl.contains(event.target as Node | null)) {
+      event.preventDefault();
+      setAccountsEditorOpen(false);
+      refs.accounts.bar?.toggle.focus();
       return;
     }
     if (currentState.method === 'distance') {
@@ -1869,13 +1906,19 @@ function render(): void {
   // added/removed or the risk mode switched: discrete actions, never a
   // keystroke); otherwise values are synced in place so the field being typed
   // into keeps its focus and caret.
+  if (!several) accountsEditorOpen = false;
   const accountsKey = accountsStructureKey(currentAccounts);
   if (accountsKey !== refs.accountsKey) {
     refs.accounts = buildAccountsStructure(currentDoc, refs.riskFields, refs.accountsRoot, multi);
     refs.accountsKey = accountsKey;
   } else {
-    syncAccountsSection(refs.accounts, { accounts: currentAccounts, derived: multi });
+    syncAccountsSection(refs.accounts, {
+      accounts: currentAccounts,
+      derived: multi,
+      riskPctText: currentState.riskPctText,
+    });
   }
+  if (!companionHost) refs.result.classList.toggle('lotaje-result--multi', several);
 
   // Zone 2 — rebuilt ONLY on an actual method change (a discrete click, never
   // an implicit side effect of typing a keystroke); otherwise synced in place
@@ -1987,6 +2030,7 @@ export function mount(doc: Document, win: Window, ...rest: [LotajeState?, Accoun
         : INITIAL_ACCOUNTS;
   assetMenuOpen = false;
   riskSettingsOpen = false;
+  accountsEditorOpen = false;
   companionHost = isCompanionDocument(doc);
 
   const balance = parseDecimal(currentState.balanceText);
@@ -2049,6 +2093,7 @@ export function mount(doc: Document, win: Window, ...rest: [LotajeState?, Accoun
     questionFields: zone2.questionFields,
     methodOptions: zone2.methodOptions,
     answerContainer: zone3.body,
+    result: zone3.body.parentElement as HTMLElement,
   };
 
   root.addEventListener('focusin', onRootFocusIn);
@@ -2103,5 +2148,6 @@ export function unmount(): void {
   currentAccounts = INITIAL_ACCOUNTS;
   assetMenuOpen = false;
   riskSettingsOpen = false;
+  accountsEditorOpen = false;
   companionHost = false;
 }

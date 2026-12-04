@@ -299,7 +299,9 @@ describe('lotaje-view: copy targeting (RFC-022 audit F1)', () => {
     it('the page host renders no check glyph in its rows', () => {
       const { doc } = mounted(three(), XAU, false);
 
-      expect(doc.querySelectorAll('.lotaje-answer-row .lotaje-copy-glyph')).toHaveLength(0);
+      // T5: page rows carry the decorative copy glyph, never the check variant
+      // (the visible «Copiado» word is the page's success cue).
+      expect(doc.querySelectorAll('.lotaje-answer-row .lotaje-copy-glyph--check')).toHaveLength(0);
     });
   });
 });

@@ -70,12 +70,14 @@ describe('addAccount', () => {
     expect(INITIAL_ACCOUNTS.extras).toEqual([]);
   });
 
-  it('picks the smallest unused Cuenta N >= 2, honouring primaryName and gaps', () => {
+  it('names the new account by its position (T5), skipping any name already taken, honouring primaryName', () => {
     let a = addAccount(INITIAL_ACCOUNTS, '1'); // Cuenta 2
     a = addAccount(a, '1'); // Cuenta 3
     a = addAccount(a, '1'); // Cuenta 4
-    a = removeExtraAccount(a, 'a2'); // frees Cuenta 3
-    expect(addAccount(a, '1').extras.at(-1)?.name).toBe('Cuenta 3');
+    a = removeExtraAccount(a, 'a2'); // extras: Cuenta 2, Cuenta 4
+    // Position 4 is taken by the surviving Cuenta 4, so the name moves on to 5
+    // (it is no longer «the smallest free number»: Alt+N counts by position).
+    expect(addAccount(a, '1').extras.at(-1)?.name).toBe('Cuenta 5');
     const b = setPrimaryName(INITIAL_ACCOUNTS, 'Cuenta 2');
     expect(addAccount(b, '1').extras[0].name).toBe('Cuenta 3');
   });

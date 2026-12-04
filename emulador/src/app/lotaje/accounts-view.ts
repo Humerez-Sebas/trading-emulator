@@ -29,6 +29,7 @@ import {
   type RiskMode,
 } from './accounts-model';
 import { DASH, formatLots, formatMoney } from './format';
+import { parseDecimal } from './parse-decimal';
 
 /** Same signature as `lotaje-view`'s `buildIcon`; passed in so this file imports nothing from it. */
 export type AccountsIconFactory = (
@@ -41,6 +42,8 @@ export interface AccountsCallbacks {
   onAdd(): void;
   onModeSelect(mode: RiskMode): void;
   onModeKeyDown(event: KeyboardEvent): void;
+  /** Page only: opens/closes the account editor (D.22.4 amendment). */
+  onEditorToggle(): void;
   onToggle(id: string, enabled: boolean): void;
   onName(id: string, value: string): void;
   /** Extra accounts only: account 1's inputs keep their own handlers. */
@@ -69,18 +72,44 @@ export interface AccountRowRefs {
   readonly remove: HTMLButtonElement;
 }
 
+/** The page's rest-state context line: «3 cuentas · riesgo por cuenta» + the editor toggle. */
+export interface AccountsBarRefs {
+  /** A summary cell; the CALLER attaches it to the summary row (it lives beside the asset). */
+  readonly root: HTMLElement;
+  readonly status: HTMLElement;
+  readonly toggle: HTMLButtonElement;
+}
+
 export interface AccountsSectionRefs {
   /** `null` while there is a single account (D.22.4). */
   readonly modeOptions: Readonly<Record<RiskMode, HTMLButtonElement>> | null;
   readonly rows: readonly AccountRowRefs[];
   /** `null` in the companion: «Agregar cuenta» is page-only (D.22.8, amended). */
   readonly addButton: HTMLButtonElement | null;
+  /** Page with several accounts only (D.22.4 amendment); `null` otherwise. */
+  readonly bar: AccountsBarRefs | null;
+  readonly editor: HTMLElement | null;
 }
 
 export interface AccountsSectionInput {
   readonly accounts: AccountsState;
   readonly derived: MultiAccountDerived;
+  /** Account 1's / the shared risk text, for the status line («1 % cada una»). */
+  readonly riskPctText: string;
 }
+
+/**
+ * Which host the section is built for. The companion keeps the accounts inside
+ * its risk-settings disclosure exactly as T4 left them (D.22.8); the page uses
+ * the «Respuesta primero» composition (D.22.4 amendment).
+ */
+export type AccountsLayout =
+  | { readonly kind: 'companion' }
+  | { readonly kind: 'page'; readonly editorOpen: boolean };
+
+export const ACCOUNTS_EDITOR_ID = 'lotaje-accounts-editor';
+const TOGGLE_LABEL_CLOSED = 'Editar cuentas';
+const TOGGLE_LABEL_OPEN = 'Listo';
 
 const MODE_LABELS: Readonly<Record<RiskMode, string>> = {
   shared: 'Mismo riesgo',
@@ -111,6 +140,60 @@ export function accountsStructureKey(a: AccountsState): string {
 export function isAccountNumericInput(target: EventTarget | null): boolean {
   const el = target as Element | null;
   return el !== null && typeof el.hasAttribute === 'function' && el.hasAttribute('data-numeric');
+}
+
+/**
+ * «3 cuentas · riesgo por cuenta» / «2 de 3 cuentas activas · 1 % cada una».
+ * Shared mode names the % only when it parses positive, else «mismo riesgo».
+ */
+export function accountsStatusText(
+  accounts: AccountsState,
+  derived: MultiAccountDerived,
+  riskPctText: string,
+): string {
+  const total = derived.rows.length;
+  const active = derived.enabledCount;
+  const count = active === total ? `${total} cuentas` : `${active} de ${total} cuentas activas`;
+  let mode = 'riesgo por cuenta';
+  if (accounts.riskMode === 'shared') {
+    const pct = parseDecimal(riskPctText);
+    mode = Number.isFinite(pct) && pct > 0 ? `${riskPctText.trim()} % cada una` : 'mismo riesgo';
+  }
+  return `${count} · ${mode}`;
+}
+
+function buildAccountsBar(
+  doc: Document,
+  text: string,
+  open: boolean,
+  cb: AccountsCallbacks,
+): AccountsBarRefs {
+  const root = doc.createElement('div');
+  root.className = 'lotaje-summary-cell lotaje-summary-cell--accounts';
+  const status = doc.createElement('span');
+  status.className = 'lotaje-accounts-status';
+  status.textContent = text;
+  const toggle = doc.createElement('button');
+  toggle.type = 'button';
+  toggle.className = 'lotaje-accounts-toggle';
+  toggle.setAttribute('aria-controls', ACCOUNTS_EDITOR_ID);
+  toggle.addEventListener('click', () => cb.onEditorToggle());
+  root.append(status, toggle);
+  const bar = { root, status, toggle };
+  syncAccountsEditorOpen({ bar, editor: null }, open);
+  return bar;
+}
+
+/** Applies the open state to the toggle and, when present, the editor region. */
+export function syncAccountsEditorOpen(
+  refs: Pick<AccountsSectionRefs, 'bar' | 'editor'>,
+  open: boolean,
+): void {
+  if (refs.editor) refs.editor.hidden = !open;
+  if (refs.bar) {
+    refs.bar.toggle.textContent = open ? TOGGLE_LABEL_OPEN : TOGGLE_LABEL_CLOSED;
+    refs.bar.toggle.setAttribute('aria-expanded', String(open));
+  }
 }
 
 function buildInputField(
@@ -195,6 +278,7 @@ function buildAccountRow(
   cb: AccountsCallbacks,
   icon: AccountsIconFactory,
   primary: PrimaryFields,
+  page: boolean,
 ): AccountRowRefs {
   const isPrimary = row.id === PRIMARY_ACCOUNT_ID;
   const item = doc.createElement('li');
@@ -225,7 +309,7 @@ function buildAccountRow(
     : buildNumericInput(doc, row.id, 'balance', row.balanceText, (v) => cb.onBalance(row.id, v));
   const balanceField = isPrimary
     ? primary.balanceField
-    : buildInputField(doc, balanceInput, 'USD', 'balance');
+    : buildInputField(doc, balanceInput, page ? null : 'USD', 'balance');
   // The `data-field` hook is how specs and the Enter/select-on-focus rules find
   // account inputs; account 1's elements get it too (attribute only — they keep
   // their ids, names, classes and listeners).
@@ -239,7 +323,9 @@ function buildAccountRow(
       : buildNumericInput(doc, row.id, 'risk', row.effectiveRiskPctText, (v) =>
           cb.onRisk(row.id, v),
         );
-    riskField = isPrimary ? primary.riskField : buildInputField(doc, riskInput, '%', 'risk');
+    riskField = isPrimary
+      ? primary.riskField
+      : buildInputField(doc, riskInput, page ? null : '%', 'risk');
     riskInput.setAttribute('data-field', 'risk');
   }
 
@@ -293,10 +379,62 @@ function syncAccountRow(refs: AccountRowRefs, row: AccountRow, isPrimary: boolea
   refs.remove.title = `Quitar ${name}`;
 }
 
+/** Account 1's reparented risk field in shared mode: beside the mode control, never inside an account row. */
+function buildSharedRiskSlot(doc: Document, primary: PrimaryFields): HTMLElement {
+  const slot = doc.createElement('div');
+  slot.className = 'lotaje-shared-risk';
+  const label = doc.createElement('label');
+  label.className = 'lotaje-shared-risk-label';
+  label.htmlFor = primary.riskInput.id;
+  label.textContent = 'Riesgo común';
+  primary.riskInput.setAttribute('aria-label', 'Riesgo común');
+  slot.append(label, primary.riskField);
+  return slot;
+}
+
+/** Column captions, once (D.22.4 amendment). Decorative: inputs keep their own names. */
+function buildColumnHead(doc: Document, perAccountRisk: boolean): HTMLElement {
+  const head = doc.createElement('div');
+  head.className = 'lotaje-accounts-head';
+  head.classList.toggle('lotaje-accounts-head--risk', perAccountRisk);
+  head.setAttribute('aria-hidden', 'true');
+  const captions = ['Cuenta', 'Tamaño · USD'];
+  if (perAccountRisk) captions.push('Riesgo · %');
+  captions.push('Riesgo · $');
+  for (const text of captions) {
+    const cell = doc.createElement('span');
+    cell.className = 'lotaje-accounts-head-cell';
+    cell.textContent = text;
+    head.append(cell);
+  }
+  return head;
+}
+
+function buildAddButton(
+  doc: Document,
+  accounts: AccountsState,
+  cb: AccountsCallbacks,
+): HTMLButtonElement {
+  const addButton = doc.createElement('button');
+  addButton.type = 'button';
+  addButton.className = 'lotaje-add-account';
+  addButton.textContent = 'Agregar cuenta';
+  if (1 + accounts.extras.length >= MAX_ACCOUNTS) {
+    addButton.disabled = true;
+    addButton.title = `Máximo ${MAX_ACCOUNTS} cuentas`;
+  }
+  addButton.addEventListener('click', () => cb.onAdd());
+  return addButton;
+}
+
 /**
- * Clears `root` and builds the section for the current accounts. In single
- * mode that is just «Agregar cuenta» (D.22.4); account 1's inputs are then left
+ * Clears `root` and builds the section for the current accounts. In single mode
+ * that is just «Agregar cuenta» (D.22.4); account 1's inputs are then left
  * untouched wherever the caller put them.
+ *
+ * `layout.kind === 'page'` with several accounts builds the «Respuesta primero»
+ * composition: `root` holds only the (hideable) editor region, and the status
+ * line + toggle come back as `bar`, for the caller to attach beside the asset.
  */
 export function renderAccountsSection(
   doc: Document,
@@ -305,12 +443,13 @@ export function renderAccountsSection(
   cb: AccountsCallbacks,
   icon: AccountsIconFactory,
   primary: PrimaryFields,
-  allowAdd: boolean,
+  layout: AccountsLayout,
 ): AccountsSectionRefs {
   root.innerHTML = '';
   const { accounts, derived } = input;
   const multi = isMultiAccount(accounts);
   const perAccountRisk = multi && accounts.riskMode === 'per-account';
+  const page = layout.kind === 'page';
 
   // Account 1's inputs carry an account-specific name only when they sit in a
   // list of several; alone they keep the plain `<label for>` they were built with.
@@ -327,37 +466,72 @@ export function renderAccountsSection(
 
   let modeOptions: Record<RiskMode, HTMLButtonElement> | null = null;
   const rows: AccountRowRefs[] = [];
+  let bar: AccountsBarRefs | null = null;
+  let editor: HTMLElement | null = null;
+  // The page's editor wraps mode control, list and add; the companion appends
+  // them straight into the root, as before.
+  let host: HTMLElement = root;
+  if (multi && page) {
+    bar = buildAccountsBar(
+      doc,
+      accountsStatusText(accounts, derived, input.riskPctText),
+      layout.editorOpen,
+      cb,
+    );
+    editor = doc.createElement('div');
+    editor.id = ACCOUNTS_EDITOR_ID;
+    editor.className = 'lotaje-accounts-editor';
+    editor.setAttribute('role', 'group');
+    editor.setAttribute('aria-label', 'Cuentas');
+    editor.hidden = !layout.editorOpen;
+    root.append(editor);
+    host = editor;
+  }
+
   if (multi) {
     const mode = buildModeControl(doc, accounts.riskMode, cb);
     modeOptions = mode.options;
-    root.append(mode.root);
+    if (page) {
+      const top = doc.createElement('div');
+      top.className = 'lotaje-accounts-editor-top';
+      top.append(mode.root);
+      if (!perAccountRisk) top.append(buildSharedRiskSlot(doc, primary));
+      host.append(top, buildColumnHead(doc, perAccountRisk));
+    } else {
+      host.append(mode.root);
+    }
 
     const list = doc.createElement('ul');
     list.className = 'lotaje-accounts';
     for (const row of derived.rows) {
-      const refs = buildAccountRow(doc, row, perAccountRisk, cb, icon, primary);
+      const refs = buildAccountRow(doc, row, perAccountRisk, cb, icon, primary, page);
       rows.push(refs);
       list.append(refs.row);
     }
-    root.append(list);
+    host.append(list);
   }
 
   // Creating accounts is a rare context change; the companion is for copying.
   let addButton: HTMLButtonElement | null = null;
-  if (allowAdd) {
-    addButton = doc.createElement('button');
-    addButton.type = 'button';
-    addButton.className = 'lotaje-add-account';
-    addButton.textContent = 'Agregar cuenta';
-    if (1 + accounts.extras.length >= MAX_ACCOUNTS) {
-      addButton.disabled = true;
-      addButton.title = `Máximo ${MAX_ACCOUNTS} cuentas`;
+  if (page) {
+    addButton = buildAddButton(doc, accounts, cb);
+    if (editor) {
+      const foot = doc.createElement('div');
+      foot.className = 'lotaje-accounts-foot';
+      foot.append(addButton);
+      if (addButton.disabled) {
+        const limit = doc.createElement('span');
+        limit.className = 'lotaje-add-limit';
+        limit.textContent = `Máximo ${MAX_ACCOUNTS} cuentas`;
+        foot.append(limit);
+      }
+      editor.append(foot);
+    } else {
+      root.append(addButton);
     }
-    addButton.addEventListener('click', () => cb.onAdd());
-    root.append(addButton);
   }
 
-  return { modeOptions, rows, addButton };
+  return { modeOptions, rows, addButton, bar, editor };
 }
 
 /** In-place sync for edits that never change the section's structure. */
@@ -368,6 +542,9 @@ export function syncAccountsSection(refs: AccountsSectionRefs, input: AccountsSe
     const row = derived.rows[index];
     if (row) syncAccountRow(rowRefs, row, rowRefs.id === PRIMARY_ACCOUNT_ID);
   });
+  if (refs.bar) {
+    refs.bar.status.textContent = accountsStatusText(accounts, derived, input.riskPctText);
+  }
 }
 
 // ---- Zone 3 · multi-row answer ---------------------------------------------
@@ -419,6 +596,14 @@ function buildAnswerRow(doc: Document, row: AccountRow, deps: MultiAnswerDeps): 
   }
 
   const payload = formatLots(d.lots);
+  if (!deps.companion) {
+    // The page answers with the ACTUAL risk after lot rounding (D.22.4 amendment):
+    // the number the trader is really exposed to, one column to the left of the lots.
+    const risk = doc.createElement('span');
+    risk.className = 'lotaje-answer-risk';
+    risk.textContent = formatMoney(d.actualRiskUsd);
+    item.append(risk);
+  }
   const figure = doc.createElement('div');
   figure.className = 'lotaje-answer-figure';
   const feedback = buildFeedback(doc);
@@ -447,6 +632,10 @@ function buildAnswerRow(doc: Document, row: AccountRow, deps: MultiAnswerDeps): 
       deps.icon(doc, 'copy', 'lotaje-copy-glyph lotaje-copy-glyph--copy'),
       deps.icon(doc, 'check', 'lotaje-copy-glyph lotaje-copy-glyph--check'),
     );
+  } else {
+    // Page rows: the figure is the control, and the glyph is its decorative cue.
+    // «Copiado» stays visible as the feedback word, so there is no check variant.
+    copyAction.append(deps.icon(doc, 'copy', 'lotaje-copy-glyph'));
   }
   copyAction.addEventListener('click', () => deps.onCopy(copyAction, feedback, payload));
   figure.append(copyAction, feedback);
@@ -492,16 +681,30 @@ export function buildMultiAnswerBody(
 
   const list = doc.createElement('ul');
   list.className = 'lotaje-answer-rows';
+  list.classList.toggle('lotaje-answer-rows--page', !deps.companion);
   for (const row of enabled) list.append(buildAnswerRow(doc, row, deps));
   container.append(list);
 
   if (multi.validEnabledCount > 0) {
     const n = multi.validEnabledCount;
-    const total = doc.createElement('p');
-    total.className = 'lotaje-answer-total';
-    total.textContent = `Riesgo total: ${formatMoney(multi.totalActualRiskUsd)} en ${n} ${
-      n === 1 ? 'cuenta' : 'cuentas'
-    }`;
-    container.append(total);
+    const noun = n === 1 ? 'cuenta' : 'cuentas';
+    if (deps.companion) {
+      const total = doc.createElement('p');
+      total.className = 'lotaje-answer-total';
+      total.textContent = `Riesgo total: ${formatMoney(multi.totalActualRiskUsd)} en ${n} ${noun}`;
+      container.append(total);
+    } else {
+      // Once, at the foot, as label + value so the value lines up under the risk column.
+      const total = doc.createElement('div');
+      total.className = 'lotaje-answer-total lotaje-answer-total--page';
+      const label = doc.createElement('span');
+      label.className = 'lotaje-answer-total-label';
+      label.textContent = `Riesgo total · ${n} ${noun}`;
+      const value = doc.createElement('span');
+      value.className = 'lotaje-answer-total-value';
+      value.textContent = formatMoney(multi.totalActualRiskUsd);
+      total.append(label, value);
+      container.append(total);
+    }
   }
 }
