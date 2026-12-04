@@ -15,7 +15,7 @@
  * `emulador.calculadora` key. Only accounts 2…N, the risk mode and account 1's
  * name/enabled flag live in `AccountsState`.
  */
-import type { LotajeDerived } from './sizing-view-model';
+import { deriveLots, type LotajeDerived, type LotajeState } from './sizing-view-model';
 
 /**
  * D.22.2. `shared` = «Mismo riesgo para todas»: `LotajeState.riskPctText` is
@@ -100,4 +100,162 @@ export interface MultiAccountDerived {
   readonly totalRequestedRiskUsd: number;
   /** Sum of `derived.actualRiskUsd` (after 0.01 rounding) over the valid enabled rows. */
   readonly totalActualRiskUsd: number;
+}
+
+// ---------------------------------------------------------------------------
+// Task 1 — pure operations and `deriveAccounts`. Every operation returns the
+// SAME reference when nothing changes, so callers can compare by identity.
+// ---------------------------------------------------------------------------
+
+const EXTRA_ID_PATTERN = /^a(\d+)$/;
+
+/** D.22.4 — the section stays hidden (today's single-account tool) until an extra exists. */
+export function isMultiAccount(a: AccountsState): boolean {
+  return a.extras.length > 0;
+}
+
+/** `a<max+1>` over the existing `a<n>` ids; `a1` when there are none. */
+export function nextAccountId(a: AccountsState): string {
+  let max = 0;
+  for (const e of a.extras) {
+    const m = EXTRA_ID_PATTERN.exec(e.id);
+    if (m !== null) max = Math.max(max, Number(m[1]));
+  }
+  return `a${max + 1}`;
+}
+
+/** Smallest `Cuenta N` (N ≥ 2) not already used by account 1 or any extra. */
+function nextDefaultName(a: AccountsState): string {
+  const used = new Set<string>([a.primaryName, ...a.extras.map((e) => e.name)]);
+  let n = 2;
+  while (used.has(`Cuenta ${n}`)) n++;
+  return `Cuenta ${n}`;
+}
+
+/** Appends a blank enabled account that inherits the current risk text. No-op at `MAX_ACCOUNTS`. */
+export function addAccount(a: AccountsState, inheritedRiskPctText: string): AccountsState {
+  if (1 + a.extras.length >= MAX_ACCOUNTS) return a;
+  const added: ExtraAccount = {
+    id: nextAccountId(a),
+    name: nextDefaultName(a),
+    balanceText: '',
+    riskPctText: inheritedRiskPctText,
+    enabled: true,
+  };
+  return { ...a, extras: [...a.extras, added] };
+}
+
+export type ExtraAccountPatch = Partial<
+  Pick<ExtraAccount, 'name' | 'balanceText' | 'riskPctText' | 'enabled'>
+>;
+
+export function updateExtraAccount(
+  a: AccountsState,
+  id: string,
+  patch: ExtraAccountPatch,
+): AccountsState {
+  const index = a.extras.findIndex((e) => e.id === id);
+  if (index < 0) return a;
+  const next: ExtraAccount = {
+    ...a.extras[index],
+    ...patch,
+    ...(patch.name !== undefined ? { name: patch.name.slice(0, ACCOUNT_NAME_MAX) } : {}),
+  };
+  const extras = a.extras.map((e, i) => (i === index ? next : e));
+  return { ...a, extras };
+}
+
+export function removeExtraAccount(a: AccountsState, id: string): AccountsState {
+  if (!a.extras.some((e) => e.id === id)) return a;
+  const extras = a.extras.filter((e) => e.id !== id);
+  return { ...a, extras, primaryEnabled: extras.length === 0 ? true : a.primaryEnabled };
+}
+
+/**
+ * Removing account 1 promotes `extras[0]` into its place (D.22.1: account 1
+ * lives in `LotajeState`). The shared risk % stays in `shared` mode; in
+ * `per-account` mode the promoted account's own % moves into `riskPctText`.
+ */
+export function removePrimaryAccount(
+  state: LotajeState,
+  a: AccountsState,
+): { readonly state: LotajeState; readonly accounts: AccountsState } {
+  if (a.extras.length === 0) return { state, accounts: a };
+  const [promoted, ...rest] = a.extras;
+  return {
+    state: {
+      ...state,
+      balanceText: promoted.balanceText,
+      riskPctText: a.riskMode === 'per-account' ? promoted.riskPctText : state.riskPctText,
+    },
+    accounts: {
+      ...a,
+      primaryName: promoted.name,
+      primaryEnabled: rest.length === 0 ? true : promoted.enabled,
+      extras: rest,
+    },
+  };
+}
+
+/** Never touches any `riskPctText` (D.22.2): switching back restores per-account figures. */
+export function setRiskMode(a: AccountsState, mode: RiskMode): AccountsState {
+  return a.riskMode === mode ? a : { ...a, riskMode: mode };
+}
+
+export function setPrimaryName(a: AccountsState, name: string): AccountsState {
+  const cut = name.slice(0, ACCOUNT_NAME_MAX);
+  return a.primaryName === cut ? a : { ...a, primaryName: cut };
+}
+
+/** Ignored while `extras` is empty: account 1 alone is always enabled (D.22.4). */
+export function setPrimaryEnabled(a: AccountsState, enabled: boolean): AccountsState {
+  if (a.extras.length === 0 || a.primaryEnabled === enabled) return a;
+  return { ...a, primaryEnabled: enabled };
+}
+
+/**
+ * D.22.3 — one formula: every row is exactly `deriveLots` of the shared
+ * calculator state with that account's balance and effective risk %. No money
+ * arithmetic of its own except summing the already-derived figures.
+ */
+export function deriveAccounts(state: LotajeState, a: AccountsState): MultiAccountDerived {
+  const rows: AccountRow[] = [
+    {
+      id: PRIMARY_ACCOUNT_ID,
+      name: a.primaryName,
+      enabled: a.extras.length === 0 ? true : a.primaryEnabled,
+      balanceText: state.balanceText,
+      effectiveRiskPctText: state.riskPctText,
+      derived: deriveLots(state),
+    },
+  ];
+  for (const e of a.extras) {
+    const effectiveRiskPctText = a.riskMode === 'shared' ? state.riskPctText : e.riskPctText;
+    rows.push({
+      id: e.id,
+      name: e.name,
+      enabled: e.enabled,
+      balanceText: e.balanceText,
+      effectiveRiskPctText,
+      derived: deriveLots({
+        ...state,
+        balanceText: e.balanceText,
+        riskPctText: effectiveRiskPctText,
+      }),
+    });
+  }
+
+  let enabledCount = 0;
+  let validEnabledCount = 0;
+  let totalRequestedRiskUsd = 0;
+  let totalActualRiskUsd = 0;
+  for (const row of rows) {
+    if (!row.enabled) continue;
+    enabledCount++;
+    if (row.derived.invalidReason !== null || !Number.isFinite(row.derived.lots)) continue;
+    validEnabledCount++;
+    totalRequestedRiskUsd += row.derived.requestedRiskUsd;
+    totalActualRiskUsd += row.derived.actualRiskUsd;
+  }
+  return { rows, enabledCount, validEnabledCount, totalRequestedRiskUsd, totalActualRiskUsd };
 }
