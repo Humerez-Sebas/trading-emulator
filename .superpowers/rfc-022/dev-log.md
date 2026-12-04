@@ -37,13 +37,32 @@
 
 | Task | Status | Commit(s) | Tests (files / tests) | Notes |
 | :--- | :--- | :--- | :--- | :--- |
-| W0 contract + docs | done | (this commit) | 202 / 2673 | — |
-| T1 model + derivation | pending | | | |
-| T2 persistence | pending | | | |
+| W0 contract + docs | done | `45003a2` | 202 / 2673 | — |
+| T1 model + derivation | done | `7ff81bc` (cherry-pick of `211ea25`) | 203 / 2718 in its worktree (+45) | 3 inert deviations, below |
+| T2 persistence | done | `3e0ce09` (cherry-pick of `b11421d`) | 203 / 2700 in its worktree (+27) | 1 inert interpretation, below |
+| Wave 1 integrated | done | `3e0ce09` | **204 / 2745** (= 2673 + 45 + 27) | orchestrator re-ran all gates: tsc app 0, tsc spec 0, ng test 0, lint 0, prettier 0, import-only framework-free grep empty |
 | T3 page integration | pending | | | |
 | T4 companion | pending | | | |
 | Final audit | pending | | | |
 
+## Wave 1 notes
+
+- **T1 deviations (all inert):** (1) the contract's import line became
+  `import { deriveLots, type LotajeDerived, type LotajeState } from './sizing-view-model'` (runtime
+  need); no declared type/constant/doc changed — verified by the orchestrator with
+  `git diff --ignore-cr-at-eol 45003a2 HEAD -- accounts-model.ts` (only that line removed).
+  (2) New exported alias `ExtraAccountPatch`. (3) `setPrimaryName`/`setPrimaryEnabled` return the
+  same reference when unchanged.
+- **T2 interpretation (inert):** an empty-string `primaryName` is kept; names are cut, not trimmed.
+- **Line endings:** the implementers wrote CRLF, matching the repo's existing blobs
+  (`sizing-view-model.ts` is CRLF in git); the orchestrator's scaffold was LF, so the raw diff of
+  `accounts-model.ts` shows a whole-file rewrite. Use `--ignore-cr-at-eol` when reviewing it.
+- **Plan detector correction:** shared rule 2's grep matches prose comments (`no \`state/*\``) in
+  three files. The import-only form is the real detector:
+  `grep -rnE "^import .*from '(@angular|@ngrx|[./]*(state|components|domain/chart)/)" emulador/src/app/lotaje/ --include=*.ts | grep -v '\.spec\.ts'` → empty.
+
 ## FINAL-AUDIT ATTENTION
 
-(filled as tasks report)
+- `accounts-model.ts` `deriveAccounts` — the only arithmetic in the run (sums over valid enabled rows).
+- `accounts-model.ts` `removePrimaryAccount` — promotion semantics (per-account vs shared %, `primaryEnabled` when no extras remain) and `updateExtraAccount` (name cut after the patch spread).
+- `accounts-persistence.ts` `guardExtras` — the cap counts only VALID entries (junk never consumes slots); `primaryEnabled` read after extras are guarded; degrade paths return the shared `INITIAL_ACCOUNTS` reference.
