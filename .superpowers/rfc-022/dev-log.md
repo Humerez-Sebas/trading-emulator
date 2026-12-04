@@ -50,7 +50,9 @@
 | Wave 1 integrated | done | `3e0ce09` | **204 / 2745** (= 2673 + 45 + 27) | orchestrator re-ran all gates: tsc app 0, tsc spec 0, ng test 0, lint 0, prettier 0, import-only framework-free grep empty |
 | T3 page integration | done | `91354ce` (one commit: the owner-authorized IN-01/IN-10 amendment could not be split out green) | **205 / 2793** (+1 file, +48) | first dispatch STOPPED on 3 pre-existing specs → O1 (design) + owner amendment; orchestrator re-ran all gates: tsc app 0, tsc spec 0, ng test 0, lint 0, format:check 0, import grep empty; pre-existing companion/persistence/sizing/page-css/page-spec/package files zero-diff |
 | T4 companion | done | `3b8b392` | **207 / 2809** (+2 files, +16) | no STOP; orchestrator re-ran all gates: tsc app 0, tsc spec 0, ng test 0, lint 0, format:check 0, import grep empty; only NEW spec files among specs in the diff |
-| Final audit | pending | | | |
+| Final audit #1 | **NOT PASS** (1 High, 4 Low) | audited `26632fd` | re-verified 207 / 2809; base build + base tests run by the auditor (202 / 2673, 676.11 kB) | see "Final audit #1" below |
+| F1 audit fixes | done | `5d4c7e7` (one commit: F1-c shares files with F1-a/b) | **208 / 2824** (+1 file, +15) | H-1 + O2 + O3; orchestrator re-ran all gates: tsc app 0, tsc spec 0, ng test 0, lint 0, format:check 0; pre-run specs zero-diff; one this-run assertion changed (below) |
+| Final audit #2 | pending | | | focused re-check of F1 |
 
 ## Wave 1 notes
 
@@ -105,6 +107,43 @@
   `.lotaje-answer-figure`; panel width `calc(100cqw - 2 * var(--space-3))` via `:has()`; 8 rows
   scroll without clipping the total; focus ring after remove; Alt+1…8 vs browser shortcuts in a
   real PiP window; real clipboard write from keydown.
+
+## Final audit #1 (branch-auditor, `26632fd`) — NOT PASS
+
+All gates re-run green by the auditor; test arithmetic verified per spec file; bundle 676.11 kB
+proven PRE-EXISTING (base build identical initial chunks; RFC-022 strings only in the lazy
+`calculadora-page-component` chunk, 47.28 → 66.54 kB). CLAUDE.md's "648 kB" is stale (owner doc
+follow-up; protected file).
+
+| ID | Sev | Finding | Disposition |
+| :--- | :--- | :--- | :--- |
+| H-1 | High | `Alt+N` indexed the Nth `.lotaje-copy-action`, so an honest-state row shifted later figures: `Alt+2` copied account 3's lots (reproduced) | F1-a: resolve ROW N, copy only its own figure |
+| L-1 | Low | Companion multi rows hide «Copiado»; colour-only success cue | F1-c (O3): `check` glyph while copied; visible-word question surfaced to owner |
+| L-2 | Low | Single-account companion `Alt+1` now copies the hero (was inert) — unrecorded | Recorded: inert, consistent with D.22.7; RFC D.22.7 now says so |
+| L-3 | Low | Removing account 1 in shared mode drops the promoted extra's own % | Docs: RFC D.22.2 exception sentence (contract-frozen consequence of D.22.1) |
+| L-4 | Low | Over-long stored ids (`/^a\d+$/`, `Number()` > 2^53) | **Ruled no-fix:** unreachable via product paths (ids grow by 1 per add); only hand-edited same-origin storage reaches it; damage is one in-session duplicate dropped on next load |
+
+| ID | Orchestrator decision |
+| :--- | :--- |
+| O2 | `Enter` in an account's OWN input copies that account's figure (or nothing); shared fields keep "first visible figure". Same wrong-account class as H-1, surfaced by the auditor's owner note. RFC D.22.7 amended |
+| O3 | Non-colour success cue in compact companion rows: `check` glyph while `--copied` (audit L-1 suggestion) |
+
+## F1 notes (`5d4c7e7`)
+
+- F1-a: `answerRowCopyAction(index)` resolves `.lotaje-answer-row[index]`, then THAT row's own
+  `.lotaje-copy-action`; honest-state row → null → no copy, no `preventDefault`. Single-account:
+  `Alt+1` = hero, other digits inert.
+- F1-b (O2): `enterCopyAction(root, target)` — inside `.lotaje-account` (multi mode) it matches the
+  answer row by `data-account-id`, else null; shared fields keep the first visible figure.
+- F1-c (O3): companion multi rows carry `--copy` + `--check` glyphs (`aria-hidden`); CSS in
+  `lotaje-cuentas.css` swaps them on `--copied`, scoped to `html[data-lotaje-companion]
+  .lotaje-answer-row`. Visibility of the swap is browser-only (no layout engine).
+- **This-run assertion changed (one):** `lotaje-view.accounts.spec.ts` «Enter in account inputs
+  copies the first visible figure» → «…copies that account figure»; expected payloads
+  `formatLots(2)` → `formatLots(0.5)` (Cuenta 2 = 50 000 @ 0.5 %). Required by O2; pre-run specs
+  untouched.
+- TDD: new spec `lotaje-view.copy-targeting.spec.ts` run red against the stashed implementation
+  (8 of 15 red for the right reasons; 7 are guards that hold both ways).
 
 ## FINAL-AUDIT ATTENTION
 

@@ -96,6 +96,11 @@ alquiler (§2.8); esta no lo pagaría.
 El porcentaje propio de cada cuenta se conserva mientras el modo es `shared` y reaparece al volver a
 `per-account` (P4: convertir, nunca resetear). Una cuenta nueva hereda el porcentaje vigente.
 
+*Única excepción, consecuencia de D.22.1:* si se quita la cuenta 1 en modo `shared`, la primera
+cuenta adicional pasa a ser la cuenta 1 y su % propio se descarta, porque la cuenta 1 tiene un
+solo campo de riesgo y en modo `shared` ese campo es el % común. Al volver a `per-account`, esa
+cuenta muestra el % común.
+
 ### D.22.3 — Una sola fórmula: cada cuenta pasa por `deriveLots`
 
 Cada cuenta se calcula llamando a la `deriveLots` existente con su tamaño y su riesgo efectivo. No
@@ -131,9 +136,21 @@ del navegador: la sincronización entre dispositivos queda fuera (D.22.9).
 ### D.22.7 — Copiado por fila
 
 Cada fila copia **su** cifra, con el mismo payload y la misma semántica de hoy (diseño de producto
-§7.5). `Enter` en un campo copia la primera cifra visible, como hoy. En la ventana acompañante,
-`Alt+1`…`Alt+8` copian la fila N; quedan detrás del mismo control que ya limita `Alt+M`/`Alt+S`
-a la acompañante (D-7 de RFC-020), así que la página no cambia.
+§7.5). En la ventana acompañante, `Alt+1`…`Alt+8` copian la fila N; quedan detrás del mismo
+control que ya limita `Alt+M`/`Alt+S` a la acompañante (D-7 de RFC-020), así que la página no
+cambia. Con una sola cuenta, `Alt+1` copia la única cifra.
+
+**Regla de seguridad (enmienda del 2026-12-04, tras la auditoría final):** un atajo nunca copia la
+cifra de otra cuenta.
+
+- `Alt+N` apunta a la **fila** N de las cuentas activas, no a la N-ésima cifra visible. Si la fila
+  N no muestra cifra (tamaño en blanco, % inválido), no copia nada.
+- `Enter` en un campo **de una cuenta** (su tamaño o su %) copia la cifra de **esa** cuenta, o
+  nada si no la tiene. `Enter` en un campo **compartido** (stop, entrada, SL, riesgo común) copia
+  la primera cifra visible, como hoy.
+
+*Motivo:* la primera versión contaba cifras, y una fila sin cifra desplazaba las siguientes. La
+auditoría lo reprodujo (`Alt+2` copiaba el lote de la cuenta 3), que es justo el riesgo de §8.
 
 ### D.22.8 — La ventana acompañante
 
