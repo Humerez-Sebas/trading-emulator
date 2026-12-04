@@ -732,6 +732,7 @@ function onAccountName(id: string, name: string): void {
 }
 
 function onAccountRemove(id: string): void {
+  const removedIndex = refs?.accounts.rows.findIndex((row) => row.id === id) ?? -1;
   if (id === PRIMARY_ACCOUNT_ID) {
     const removed = removePrimaryAccount(currentState, currentAccounts);
     if (removed.state === currentState && removed.accounts === currentAccounts) return;
@@ -741,8 +742,29 @@ function onAccountRemove(id: string): void {
     if (next === currentAccounts) return;
     transitionAccounts(next);
   }
-  // The row that held focus is gone; the add control is the stable landing spot.
-  refs?.accounts.addButton?.focus();
+  // The row that held focus is gone. On the page the add control is the stable
+  // landing spot; the companion has none (D.22.8), so it lands on the row that
+  // took the removed position.
+  if (refs?.accounts.addButton) {
+    refs.accounts.addButton.focus();
+    return;
+  }
+  focusAfterCompanionRemove(removedIndex);
+}
+
+/**
+ * Companion-only: the row now at the removed position (or the previous one when
+ * the last row went); with no rows left (single mode) the balance field when the
+ * risk-settings panel is open, otherwise its trigger.
+ */
+function focusAfterCompanionRemove(removedIndex: number): void {
+  if (!refs) return;
+  const rows = refs.accounts.rows;
+  if (rows.length > 0) {
+    rows[Math.min(Math.max(removedIndex, 0), rows.length - 1)].include.focus();
+    return;
+  }
+  (riskSettingsOpen ? refs.balanceInput : refs.riskSettingsTrigger)?.focus();
 }
 
 const ACCOUNTS_CALLBACKS: AccountsCallbacks = {
@@ -850,6 +872,13 @@ function onRootFocusIn(event: FocusEvent): void {
   if (numericTarget) (target as HTMLInputElement).select();
 }
 
+/** The zero-based answer row an `Alt+1`…`Alt+8` keydown addresses, else `null`. */
+function answerShortcutIndex(event: KeyboardEvent): number | null {
+  if (event.shiftKey) return null;
+  const match = /^Digit([1-8])$/.exec(event.code) ?? /^([1-8])$/.exec(event.key);
+  return match ? Number(match[1]) - 1 : null;
+}
+
 function onRootKeyDown(event: KeyboardEvent): void {
   const root = currentRoot;
   if (!root || root !== event.currentTarget || !refs || !currentDoc) return;
@@ -886,6 +915,22 @@ function onRootKeyDown(event: KeyboardEvent): void {
     if (key === 's') {
       event.preventDefault();
       refs.assetTrigger.focus();
+      return;
+    }
+
+    // RFC-022 D.22.7: `Alt+1`…`Alt+8` copy the figure of the Nth visible answer
+    // row. The digit comes from `event.code` first because Alt changes
+    // `event.key` on some layouts (macOS). Nothing is prevented unless that row
+    // exists and shows a figure — a missing row leaves the combo to the browser.
+    const digit = answerShortcutIndex(event);
+    if (digit !== null) {
+      const action =
+        refs.answerContainer.querySelectorAll<HTMLButtonElement>('.lotaje-copy-action')[digit];
+      if (!action || action.disabled) return;
+      // `.click()` runs the row's own handler synchronously inside this trusted
+      // keydown stack, which is what the clipboard write requires.
+      event.preventDefault();
+      action.click();
       return;
     }
 

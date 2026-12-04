@@ -263,3 +263,102 @@
     grid-auto-columns: minmax(0, 1fr);
   }
 }
+
+/* ============================================================
+   COMPANION (T4) — compact multi-account composition at ~304 px
+
+   `html[data-lotaje-companion]` is stamped on the companion document only, so
+   everything below is inert on the page. Each rule carries the attribute
+   selector, which also outranks the page rules above and the companion block in
+   `calculadora-page.component.css` (whose `.lotaje-copy-action { width: 100% }`
+   is for the single hero figure).
+   ============================================================ */
+
+/* Answer rows: ONE line each — name · figure · copy glyph. The `Copiado`
+   confirmation is the figure turning accent (the existing `--copied` state);
+   its text stays in the DOM, visually clipped, so the live region still
+   announces it. A FAILURE has no `--copied` class, so its message is the one
+   case that gets a line of its own. */
+html[data-lotaje-companion] .lotaje-answer-rows {
+  gap: 0;
+}
+html[data-lotaje-companion] .lotaje-answer-row {
+  gap: 0 var(--space-2);
+  padding: 2px 0;
+}
+html[data-lotaje-companion] .lotaje-answer-name {
+  font-size: var(--text-xs);
+}
+html[data-lotaje-companion] .lotaje-answer-figure {
+  display: contents;
+}
+html[data-lotaje-companion] .lotaje-answer-row .lotaje-copy-action {
+  width: auto;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 2px var(--space-1);
+}
+html[data-lotaje-companion] .lotaje-answer-row .lotaje-copy-content {
+  flex: none;
+  gap: var(--space-1);
+}
+html[data-lotaje-companion] .lotaje-answer-row .lotaje-lots-value {
+  font-size: var(--text-md);
+}
+html[data-lotaje-companion] .lotaje-answer-row .lotaje-copy-glyph {
+  width: 14px;
+  height: 14px;
+}
+html[data-lotaje-companion] .lotaje-answer-row .lotaje-copy-feedback {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  min-width: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+html[data-lotaje-companion]
+  .lotaje-answer-row
+  .lotaje-copy-action:not(.lotaje-copy-action--copied)
+  + .lotaje-copy-feedback:not(:empty) {
+  position: static;
+  grid-column: 1 / -1;
+  width: auto;
+  height: auto;
+  margin: 0;
+  overflow: visible;
+  clip-path: none;
+  white-space: normal;
+  text-align: right;
+}
+
+/* Total on one line. */
+html[data-lotaje-companion] .lotaje-answer-total {
+  margin-top: var(--space-1);
+  overflow: hidden;
+  font-size: var(--text-2xs);
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The account editor lives in the risk-settings panel. With several accounts
+   the panel's 208 px floor is too narrow for a size + % row, so it spans the
+   window (container width less the header padding on both sides) and the rows
+   trade a little padding for room. */
+html[data-lotaje-companion] .lotaje-settings-panel:has(.lotaje-accounts) {
+  width: calc(100cqw - 2 * var(--space-3));
+  gap: var(--space-2);
+  padding: var(--space-2);
+}
+html[data-lotaje-companion] .lotaje-account {
+  gap: var(--space-1) var(--space-2);
+  padding: var(--space-1) var(--space-2);
+}
+html[data-lotaje-companion] .lotaje-account-remove {
+  width: 24px;
+  height: 24px;
+}
