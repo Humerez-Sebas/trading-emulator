@@ -1,0 +1,240 @@
+# RFC-022 Implementation Plan — Calculadora multicuenta
+
+- **RFC (authority on decisions):** `docs/architecture/rfcs/022-calculadora-multicuenta.md` (D.22.1–D.22.9)
+- **Ledger:** `.superpowers/rfc-022/dev-log.md`
+- **Branch:** `feature/rfc-022-calculadora-multicuenta` from `origin/develop` @ `bea7fac` → PR to `develop`
+- **Baseline:** 202 test files / 2673 tests (`npx ng test --watch=false` @ `bea7fac`, 2026-12-04)
+- **Contract:** `emulador/src/app/lotaje/accounts-model.ts` (committed in Wave 0). Its types and
+  constants are FROZEN for the run; changing one is an orchestrator decision recorded in the ledger.
+
+## Shared rules for every task
+
+1. Read before coding: `CLAUDE.md`, `docs/engineering/PHILOSOPHY.md`, `docs/engineering/testing.md`,
+   the RFC, and this plan. UI tasks also read `PRODUCT.md`, `DESIGN.md` and
+   `docs/superpowers/specs/2026-08-02-position-sizer-product-design.md` (§3, §5, §6, §7, §8).
+2. Everything under `emulador/src/app/lotaje/` stays framework-free: no imports from Angular, NgRx,
+   `state/*`, `components/*`, `domain/chart/*`. Detector:
+   `grep -rnE "from '@angular|from '@ngrx|state/|components/|domain/chart" emulador/src/app/lotaje/ --include=*.ts | grep -v '\.spec\.ts'` → empty.
+3. Realm discipline (RFC-020 D-6): never reference the bare globals `document`, `window`,
+   `localStorage`, `navigator` in app code under `lotaje/`; always the `doc`/`win` passed in.
+4. **One formula.** No new money arithmetic. Every lot figure comes from the existing `deriveLots`
+   (D.22.3). Detector: the new files import nothing from `@humerez-sebas/sizing-kernel` except
+   types, or nothing at all.
+5. **STOP rule.** Pre-existing specs are authority (PHILOSOPHY §5.7). If one fails, do not edit it:
+   stop, report the exact failure and why, and let the orchestrator escalate to the owner.
+6. **TDD.** Write the failing spec first, watch it fail for the right reason, then implement.
+7. New spec files that touch `localStorage` clear BOTH keys (`emulador.calculadora`,
+   `emulador.calculadora.cuentas`) in `afterEach` — the suite runs with `isolate: false`.
+8. Commit with pathspecs only (`git add <explicit paths>`; never `-A`), conventional messages
+   (`feat(rfc-022): …`, `test(rfc-022): …`), ending with the attribution trailer
+   `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
+9. Gates before reporting, from `emulador/`, raw (never piped through `head`/`tail`):
+   `npx tsc -p tsconfig.app.json --noEmit`, `npx tsc -p tsconfig.spec.json --noEmit`,
+   `npx ng test --watch=false` (record files/tests), `npm run lint` (0 problems),
+   `npx prettier --check <your files>`. Focused runs during TDD:
+   `npx ng test --watch=false --include=<spec path>`.
+10. Angular-touching code (only T3's host component change, if any) consults the `context7` MCP for
+    Angular 21 docs first.
+11. Report: files touched, test count before → after, gate outputs, deviations (inert /
+    requires-attention), and anything the final auditor should read line by line.
+
+## Waves
+
+| Wave | Tasks | Runs | Files |
+| :--- | :--- | :--- | :--- |
+| 0 | Contract + RFC + plan + ledger + doc annotations | orchestrator | docs, `accounts-model.ts` (types only) |
+| 1 | **T1** model & derivation ∥ **T2** persistence | parallel, separate git worktrees | disjoint (below) |
+| 2 | **T3** page integration | sequential | `lotaje-view.ts`, new `accounts-view.ts`, CSS |
+| 3 | **T4** companion | sequential (shares `lotaje-view.ts`) | `companion-window.ts`, `lotaje-view.ts`, CSS |
+| 4 | Final whole-branch audit, build, browser check, PR → develop | auditor + orchestrator | — |
+
+---
+
+## T1 — Pure model operations and `deriveAccounts`
+
+**Files (only these):** `emulador/src/app/lotaje/accounts-model.ts` (append below the contract; do
+not change the contract block), `emulador/src/app/lotaje/accounts-model.spec.ts` (new).
+
+**Functions to add (all pure; return the SAME reference when nothing changes):**
+
+| Function | Behaviour |
+| :--- | :--- |
+| `isMultiAccount(a)` | `a.extras.length > 0` |
+| `nextAccountId(a)` | `a<max+1>` over extras ids matching `/^a(\d+)$/`; `a1` when none |
+| `addAccount(a, inheritedRiskPctText)` | Appends `{ id: nextAccountId(a), name, balanceText: '', riskPctText: inheritedRiskPctText, enabled: true }`. `name` = `Cuenta N` with the smallest N ≥ 2 not already used by `primaryName` or any extra name. No-op (same ref) when `1 + extras.length >= MAX_ACCOUNTS` |
+| `updateExtraAccount(a, id, patch)` | `patch: Partial<Pick<ExtraAccount, 'name' \| 'balanceText' \| 'riskPctText' \| 'enabled'>>`. `name` is cut to `ACCOUNT_NAME_MAX` characters. Unknown id → same ref |
+| `removeExtraAccount(a, id)` | Removes it. If `extras` becomes empty, `primaryEnabled` becomes `true` (D.22.4). Unknown id → same ref |
+| `removePrimaryAccount(state, a)` | Returns `{ state, accounts }`. No extras → both same refs. Otherwise promotes `extras[0]` into account 1: `state.balanceText = e.balanceText`; `state.riskPctText = a.riskMode === 'per-account' ? e.riskPctText : state.riskPctText` (the shared % stays); `primaryName = e.name`; `primaryEnabled = rest.length === 0 ? true : e.enabled`; `extras = rest` |
+| `setRiskMode(a, mode)` | Same ref when equal. Never touches any `riskPctText` (D.22.2) |
+| `setPrimaryName(a, name)` | Cut to `ACCOUNT_NAME_MAX` |
+| `setPrimaryEnabled(a, enabled)` | Ignored (same ref) while `extras` is empty — account 1 is always enabled alone |
+| `deriveAccounts(state, a)` | Builds `MultiAccountDerived`. Row 0: `{ id: PRIMARY_ACCOUNT_ID, name: primaryName, enabled: extras.length === 0 ? true : primaryEnabled, balanceText: state.balanceText, effectiveRiskPctText: state.riskPctText, derived: deriveLots(state) }`. Each extra: `effective = riskMode === 'shared' ? state.riskPctText : e.riskPctText`, `derived = deriveLots({ ...state, balanceText: e.balanceText, riskPctText: effective })`. Totals per the contract's doc comments |
+
+**Specs to write first (hard TDD), at minimum:**
+- Golden values with the real registry, method `distance`, symbol `XAUUSD`, `distanceText: '5'`:
+  shared 1 %: 100 000 → 2 lots, 50 000 → 1 lot, total actual risk $1 500; per-account with the
+  extra at `0.5` → 0.5 lots and total $1 250. 10 000 @ 1 % → 0.2.
+- **D.22.3 detector:** for several states, every row's `derived` deep-equals
+  `deriveLots({ ...state, balanceText: row.balanceText, riskPctText: row.effectiveRiskPctText })`,
+  and row 0's deep-equals `deriveLots(state)`.
+- Mode switching never changes any stored `riskPctText`; switching back restores the per-account
+  figures.
+- Disabled rows are excluded from counts and totals; invalid rows (blank balance, `1e400`) are
+  excluded from `validEnabledCount` and totals but still present in `rows`.
+- Cap at `MAX_ACCOUNTS`; name uniqueness after removals; id generation; same-reference no-ops;
+  `removePrimaryAccount` in both modes; `primaryEnabled` reset when the last extra goes.
+
+**Out of scope:** any DOM, persistence, `lotaje-view.ts`, `sizing-view-model.ts` (read-only).
+
+---
+
+## T2 — Persistence of `AccountsState`
+
+**Files (only these):** `emulador/src/app/lotaje/accounts-persistence.ts` (new),
+`emulador/src/app/lotaje/accounts-persistence.spec.ts` (new). Imports only types/constants from
+`./accounts-model`. Model it on `./persistence.ts` (read it), which stays UNCHANGED.
+
+**API:**
+- `export const LOTAJE_ACCOUNTS_STORAGE_KEY = 'emulador.calculadora.cuentas';`
+- `export function loadLotajeAccounts(win: Window): AccountsState`
+- `export function saveLotajeAccounts(win: Window, accounts: AccountsState): void`
+
+**Load guards (parse, don't trust — PHILOSOPHY §2.4).** Every failure degrades, never throws:
+- Missing key, malformed JSON, non-object / array / `null` root, any thrown access → `INITIAL_ACCOUNTS`.
+- `riskMode` ∈ {`'shared'`, `'per-account'`} else `'shared'`.
+- `primaryName`: string → cut to `ACCOUNT_NAME_MAX`; else `DEFAULT_PRIMARY_NAME`.
+- `primaryEnabled`: boolean else `true`.
+- `extras`: array else `[]`. Each entry is kept only if it is a non-null non-array object with
+  `id` a string matching `/^a\d+$/` and not a duplicate of an earlier kept id, `name`,
+  `balanceText`, `riskPctText` strings, `enabled` boolean. Invalid entries are dropped
+  INDIVIDUALLY. Kept names are cut to `ACCOUNT_NAME_MAX`. At most `MAX_ACCOUNTS - 1` entries are
+  kept (the first ones).
+- If the kept `extras` is empty, `primaryEnabled` is `true`.
+- The root is never spread and never indexed by anything but the named fields.
+
+**Save:** best-effort, silent on any failure (quota, private mode, throwing getter or
+`JSON.stringify`). Payload is exactly, in this order:
+`{"v":1,"riskMode":…,"primaryName":…,"primaryEnabled":…,"extras":[{"id","name","balanceText","riskPctText","enabled"}]}`.
+`v` is written as the literal `1` and never read (PHILOSOPHY §2.6).
+
+**Specs to write first, at minimum:** round trip (`save` → `load` deep-equals) for single and
+multi states; each guard above with one malformed field at a time; duplicate ids; cap; per-entry
+drop; throwing `localStorage` getter / `getItem` / `setItem`; exact payload string; the module
+never reads or writes `emulador.calculadora` (spy on the storage).
+
+**Out of scope:** `persistence.ts`, `lotaje-view.ts`, any DOM.
+
+---
+
+## T3 — Page integration (both hosts stay working)
+
+**Files:** `emulador/src/app/lotaje/lotaje-view.ts` (modify), `emulador/src/app/lotaje/accounts-view.ts`
+(new: DOM builders for the accounts section and the multi-row answer — **no module-level state**;
+receives `doc`, data and callbacks), `emulador/src/app/lotaje/lotaje-view.accounts.spec.ts` (new),
+a NEW stylesheet `emulador/src/app/pages/calculadora/lotaje-cuentas.css` wired into
+`calculadora-page.component.ts` (`styleUrls`/`styleUrl` per Angular 21 docs via context7). Do not
+grow `calculadora-page.component.css`: it sits at its 20 kB budget (see memory note in the plan
+risks). Pre-existing specs, including `lotaje-view.spec.ts` and `calculadora-page.component.spec.ts`,
+must pass untouched.
+
+**State wiring.**
+- New module-level `currentAccounts: AccountsState = INITIAL_ACCOUNTS`, reset in `unmount()`.
+- New choke point `transitionAccounts(next)`: assign, `render()`, then `saveLotajeAccounts` when
+  `next !== previous`. `transitionState` is unchanged. An operation that changes both (only
+  `removePrimaryAccount`) sets both, renders once, and persists each changed side.
+- `export function getMountedAccounts(): AccountsState`.
+- `mount(doc, win, state?, accounts?)`: arity 2 → load BOTH from storage (`loadLotajeContext` as
+  today + `loadLotajeAccounts`). Arity ≥ 3 → no storage at all; accounts = the 4th argument when it
+  is a non-null object, else `INITIAL_ACCOUNTS`. (Pre-existing specs call `mount(doc, win, state)`
+  and must stay single-account.)
+- `render()` derives with `deriveAccounts(currentState, currentAccounts)`; row 0's `derived` is
+  what every single-account path already uses.
+
+**UI (Spanish copy verbatim).**
+- Single-account (no extras): today's DOM plus ONE control, a secondary text button
+  **«Agregar cuenta»** (class `lotaje-add-account`), placed after the summary row in zone 1 on
+  the page and at the end of the risk-settings panel in the companion. Nothing else changes.
+- Multi-account (≥ 1 extra), zone 1:
+  - Segmented control **«Mismo riesgo» / «Riesgo por cuenta»**, accessible name
+    **«Modo de riesgo»**, same pattern and keyboard behaviour as the method toggle (roving
+    tabindex, arrows).
+  - Shared mode: the summary keeps the existing `#lotaje-risk` cell («Riesgo por operación», now the
+    % applied to every account); the USD cell is relabelled **«Riesgo total»** and shows
+    `totalRequestedRiskUsd`.
+  - An accounts list (class `lotaje-accounts`), one row per account, account 1 first. Row: include
+    checkbox (aria-label «Incluir <nombre>»), name input (aria-label «Nombre de la cuenta»,
+    `maxlength` = `ACCOUNT_NAME_MAX`), size input + «USD» suffix, risk % input + «%» suffix ONLY in
+    per-account mode, the row's requested risk USD, remove button (aria-label «Quitar <nombre>»).
+    Account 1's size input IS the existing `#lotaje-balance` element, reparented (not recreated);
+    in per-account mode account 1's risk input IS `#lotaje-risk`, reparented into its row.
+  - «Agregar cuenta» after the list; disabled with title **«Máximo 8 cuentas»** at the cap.
+- Multi-account, zone 3: one row per ENABLED account: name + the figure button (class
+  `lotaje-copy-action`, aria-label `Copiar <cifra> lotes de <nombre>`, payload = `formatLots(lots)`,
+  same copy lifecycle as today) + its own `lotaje-copy-feedback` status. A row's honest state
+  (`invalidReason`, non-finite lots) REPLACES its figure; its `minLotWarning` accompanies it. When
+  every enabled row has the same `invalidReason`, render that message once instead of per row.
+  Footer: **«Riesgo total: <formatMoney(totalActualRiskUsd)> en <n> cuentas»** (`1 cuenta` when n
+  = 1). No enabled account → `MSG_NO_ENABLED_ACCOUNT` in place of the figures.
+- Structure rebuilds only on discrete actions (add, remove, toggle mode, toggle include); typing
+  syncs values in place and never clobbers focus or caret (same rule as zone 2).
+- Focus: after «Agregar cuenta», the new row's size input; after removing a row, «Agregar cuenta».
+  Numeric account inputs select-on-focus and `Enter` in them copies the first figure, exactly like
+  the existing fields. The copy-feedback lifecycle must clear EVERY row's feedback, not only the
+  first match.
+
+**Specs to write first, at minimum:** single-account DOM identical apart from the add button
+(no extra rows, no mode control); add → multi DOM; golden figures per row for both modes; mode
+switch preserves per-account %; include toggle drives rows and total; remove (extra and account 1)
+incl. return to single DOM; per-row copy payload and accessible name; persistence write on account
+changes and restore on arity-2 mount; arity-3 mount ignores stored accounts; cap behaviour;
+`getMountedAccounts`.
+
+**Verify CSS budget:** run `npm run build` and confirm no NEW `anyComponentStyle` warning (the
+648 kB initial-bundle warning is known-accepted). Report minified sizes of both stylesheets.
+
+**Out of scope:** `companion-window.ts`, `Alt+digit` shortcuts, companion-specific layout polish
+(T4), `persistence.ts`, `sizing-view-model.ts`.
+
+---
+
+## T4 — Companion window
+
+**Files:** `emulador/src/app/lotaje/companion-window.ts`, `emulador/src/app/lotaje/lotaje-view.ts`
+(the companion `Alt` branch of `onRootKeyDown` only, plus companion-only builder branches if
+needed), `emulador/src/app/pages/calculadora/lotaje-cuentas.css`, new
+`emulador/src/app/lotaje/companion-window.accounts.spec.ts` and/or
+`lotaje-view.companion-accounts.spec.ts`.
+
+- Both legs of the move carry accounts: read `getMountedAccounts()` next to the existing
+  `getMountedState()` read and pass it as `mount`'s 4th argument, on the way in AND back.
+- `Alt+1`…`Alt+8` copy the figure of the Nth visible answer row, companion only, behind the same
+  `isCompanionDocument` gate as `Alt+M`/`Alt+S`; `preventDefault` only when that row exists and
+  has a figure. Page stays inert to them.
+- Compact companion layout (D.22.8): the accounts editor stays inside the risk-settings disclosure;
+  answer rows are one line each (name · figure · copy glyph); total on one line. Use the existing
+  `@container lotaje` pattern; no new tokens.
+- Specs: carry-across in both directions with a typed-but-unsaved extra balance; `Alt+N` copies row
+  N, ignores missing rows, page ignores it; single-account companion unchanged.
+
+**Out of scope:** page layout, model, persistence.
+
+---
+
+## Wave 4 — Close-out (orchestrator + auditor)
+
+1. Orchestrator runs all gates on the integrated branch + `npm run format:check` + `npm run build`.
+2. Final whole-branch audit (`branch-auditor`, a reviewer that wrote none of it): re-runs every
+   gate, the invariant greps (framework-free `lotaje/`, no new deps, kernel version unchanged,
+   `persistence.ts` and the pre-existing specs zero-diff), ledger arithmetic, line-by-line read of
+   the attention-flagged diffs. PASS = zero Critical/High/Medium.
+3. Orchestrator browser check on `/calculadora` (owner session in the built-in browser): single
+   account unchanged, add two accounts, both modes, copy, refresh restores, companion round trip.
+4. PR `feature/rfc-022-calculadora-multicuenta` → `develop`. Release to `main` follows the
+   `develop → main` playbook (`docs/engineering/git-workflow.md`) as an owner decision.
+
+## Risks carried from the RFC
+
+- `calculadora-page.component.css` was ~19.2 kB minified of a 20 000-byte warning budget in August
+  2026: new rules go in `lotaje-cuentas.css` and the build is checked for NEW warnings.
+- jsdom has no layout engine: CSS cannot be proven by unit tests; layout is checked in the browser
+  in Wave 4.
