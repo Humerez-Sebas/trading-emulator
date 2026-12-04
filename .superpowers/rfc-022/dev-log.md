@@ -57,7 +57,8 @@
 | T5 page redesign B | done | `33d4d11` | **209 / 2856** (+1 file, +32) | owner-chosen redesign (D.22.4 amendment); orchestrator re-ran tsc app 0, tsc spec 0, ng test 0, lint 0, format:check 0, import grep empty; no pre-run spec in the T5 diff; 7 this-run assertions changed (below) |
 | F2 T5 browser fixes | done | `8c621fc` | **209 / 2857** (+1) | toggle look, total alignment, status row, narrow units; desktop re-verified in the browser |
 | F3 narrow editor row | done | `3ca9ca6` (browser NOT PASS) + `5c76748` | 209 / 2857 | size field clipped at a 327 px root; the first fix's `auto` track was inflated by the spanning % field (size input 0 px); `5c76748` fixed track `16px 1fr 5.5rem 28px` — browser PASS both modes, ≥ 560 px unchanged; orchestrator re-ran tsc app 0, tsc spec 0, lint 0, format:check 0 |
-| Final audit #3 | pending | | | whole-branch re-audit after T5 |
+| Final audit #3 | **NOT PASS** (1 High, 1 Medium, 3 Low) | audited `ce869c9` | re-verified 209 / 2857 (only failure: pre-existing `candles-writer` 25k timeout, reproduced at `bea7fac`); build 0, 676.11 kB initial (= base); 13 mutation checks all red | see "Final audit #3" below |
+| F4 audit #3 fixes | in progress | | | H-1 narrow answer rows, M-1 mount focus (O4), L-1 narrow asset cell |
 
 ## Wave 1 notes
 
@@ -175,13 +176,19 @@ amendment) zero-diff vs `origin/develop`.
 
 ## T5 notes (`33d4d11`)
 
-- **This-run assertions changed (7, none removed):** `accounts-model.spec.ts` default-name case
+- **This-run assertions changed (8, none removed; count corrected by audit #3 L-2, was "7"):**
+  `accounts-model.spec.ts` default-name case
   now expects `Cuenta 5` (extras `[Cuenta 2, Cuenta 4]`: position 4 taken → 5; deliberate rule
   change); `lotaje-view.accounts.spec.ts` `totalLine` helper reads label + value; four total-text
   expectations `Riesgo total: $X en N cuenta(s)` → `Riesgo total · N cuenta(s) $X`; summary risk
-  cell now hidden in page multi mode (+ risk-USD cell hidden, + shared `#lotaje-risk` lives in the
+  cell `hidden` false → true in page multi mode in TWO tests (`lotaje-view.accounts.spec.ts:243`
+  and `:307`; + risk-USD cell hidden, + shared `#lotaje-risk` lives in the
   editor); `lotaje-view.copy-targeting.spec.ts` «page host renders no check glyph» selector
   `.lotaje-copy-glyph` → `.lotaje-copy-glyph--check` (page rows now carry a decorative copy glyph).
+- **F2 changed one T5 (this-run) assertion** (missed in the ledger, audit #3 L-2):
+  `lotaje-view.redesign-b.spec.ts:299` «extra accounts carry no per-field unit suffix»
+  (`toBeNull()`) → «extra accounts build their unit suffixes» (`toEqual(['USD','%'])`) — the narrow
+  editor needs the units (F2 defect «narrow editor loses the units»).
 - Deviations (inert): visible «Riesgo común» `<label for="lotaje-risk">` besides the aria-label;
   status bar is built per structure and attached to the summary row (single mode has no extra DOM);
   TDD red step not run against missing implementation (spec written first, first run after).
@@ -208,6 +215,36 @@ amendment) zero-diff vs `origin/develop`.
   `18px 1fr 136px 88px 88px 28px`. Minified `lotaje-cuentas.css` 12 794 B.
 - Out of scope, pre-existing: at 375 px the app top nav (`.user-menu`) overflows the viewport
   (document scrollWidth 702). Not RFC-022.
+
+## Final audit #3 (branch-auditor, `ce869c9`) — NOT PASS
+
+Gates re-run raw: tsc app 0, tsc spec 0, lint 0, format:check 0, build 0 (initial 676.11 kB =
+base build; lazy calculadora chunk 47.28 kB at base → 77.03 kB; 40 JS files both, no vitest
+string in `dist`), import grep empty. `ng test` 209 / 2857 with exit 1 in 4 of 4 runs, always
+and only `workers/candles-writer.spec.ts` «25k rows» timing out at ~5 s; reproduced at `bea7fac`
+and with all RFC-022 specs excluded, under a loaded machine (dev server running) — pre-existing,
+not RFC-022. 13 mutation checks (H-1, O2, T3 reparenting, Escape scope, auto-open, risk cell,
+persistence, remove focus, default names, companion class, open-state on rebuild, Escape focus,
+status sync) all red. Companion DOM byte-identical to `add4723` in 5 scenarios; companion CSS
+section byte-identical; `calculadora-page.component.css` zero-diff; protected/package files and
+pre-run specs (besides IN-01/IN-10) zero-diff vs `origin/develop`.
+
+| ID | Sev | Finding | Disposition |
+| :--- | :--- | :--- | :--- |
+| H-1 | High | Page answer-row tracks (`minmax(0,1fr) 6.5rem 9rem 5rem`) are outside any container query: below a ~417 px root the name column is 0 px, feedback and the honest message are clipped by `.lotaje-result { overflow:hidden }` — lots with no account names on a phone (RFC §8 «right figure, wrong row»). The T5 375 px check ran with a blank stop, so no rows rendered | F4-a: tracks move into `@container (min-width: 560px)`; narrow rows get their own two-line arrangement; browser re-check with a stop set |
+| M-1 | Medium | `!restored` mount focus targets `#lotaje-balance`, which in page multi mode lives inside the editor that is `hidden` at mount → no-op in a real browser (jsdom accepts it) | F4-b + **O4**: page multi + `!restored` → asset trigger if the asset is missing, else the «Editar cuentas» toggle; reachable-focus spec (no `[hidden]` ancestor) |
+| L-1 | Low | < 560 px the accounts bar is 12 px narrower than the asset cell (page `span 2` meets the one-column narrow grid → implicit 0 px column) | F4-c, page-scoped CSS |
+| L-2 | Low (ledger) | Changed-assertion list incomplete (8 in T5, +1 inverted by F2) | Fixed in this ledger commit (T5 notes) |
+| L-3 | Low (test realism) | Page-mode T3/F1 specs act on controls inside the hidden editor; two tests name CSS behaviour jsdom can't see | **No-fix** (§3.5, logic coverage valid), on condition F4-b adds the reachable-focus assertion |
+
+| ID | Orchestrator decision |
+| :--- | :--- |
+| O4 | Page multi mode keeps the editor closed at mount (D.22.4); an unrestored context focuses the first VISIBLE control that leads to the missing piece: asset trigger if no asset, else the «Editar cuentas» toggle. Single-account page and companion unchanged |
+
+- **Lesson:** a browser check is only as good as the state it runs in. T5's 375 px pass had no
+  stop value, so the rows the defect lives in never rendered.
+- `candles-writer` 25k timeout: no-fix in RFC-022 (pre-run spec, untouched file, pre-existing);
+  follow-up outside the run = an explicit timeout on that test.
 
 ## FINAL-AUDIT ATTENTION
 
