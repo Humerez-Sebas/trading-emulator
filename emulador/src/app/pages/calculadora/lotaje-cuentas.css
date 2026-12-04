@@ -380,7 +380,8 @@
   .lotaje-summary:has(> .lotaje-summary-cell--accounts) {
     grid-template-columns: minmax(0, 1fr);
   }
-  .lotaje-summary-cell--accounts {
+  .lotaje-summary-cell--accounts,
+  .lotaje-summary:has(> .lotaje-summary-cell--accounts) > .lotaje-summary-cell--asset {
     grid-column: 1 / -1;
   }
 
