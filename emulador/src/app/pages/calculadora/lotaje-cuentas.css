@@ -510,14 +510,58 @@
 }
 
 /* Row: name · actual risk $ · lots + «lotes» + copy glyph · «Copiado». The
-   figure wrapper dissolves so the four pieces are columns shared by every row
-   (and by the total below, whose value sits under the risk column). */
+   figure wrapper dissolves so its pieces are grid items of the row. Wide: four
+   columns shared by every row and by the total below (its value sits under the
+   risk column). Narrow: two lines, see the max-width block below. */
 .lotaje-answer-rows--page .lotaje-answer-row,
 .lotaje-answer-total--page {
-  /* rem, not ch: `ch` resolves against each element's own font size and made
-     the total's tracks differ from the rows'. */
-  grid-template-columns: minmax(0, 1fr) 6.5rem 9rem 5rem;
   column-gap: var(--space-3);
+}
+@container lotaje (min-width: 560px) {
+  .lotaje-answer-rows--page .lotaje-answer-row,
+  .lotaje-answer-total--page {
+    /* rem, not ch: `ch` resolves against each element's own font size and made
+       the total's tracks differ from the rows'. */
+    grid-template-columns: minmax(0, 1fr) 6.5rem 9rem 5rem;
+  }
+}
+/* Narrow: everything stays inside the card. Line 1 = name · lots + copy; line 2
+   = actual risk · «Copiado»; a failure message and the honest states take a
+   full line and wrap. */
+@container lotaje (max-width: 559px) {
+  .lotaje-answer-rows--page .lotaje-answer-row,
+  .lotaje-answer-total--page {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .lotaje-answer-rows--page .lotaje-answer-name {
+    grid-column: 1;
+    grid-row: 1;
+    overflow: visible;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .lotaje-answer-rows--page .lotaje-copy-action {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .lotaje-answer-rows--page .lotaje-answer-risk {
+    grid-column: 1;
+    grid-row: 2;
+    text-align: left;
+  }
+  .lotaje-answer-rows--page .lotaje-copy-feedback {
+    grid-column: 2;
+    grid-row: 2;
+    text-align: right;
+  }
+  .lotaje-answer-rows--page
+    .lotaje-copy-action:not(.lotaje-copy-action--copied)
+    + .lotaje-copy-feedback:not(:empty) {
+    grid-row: 3;
+  }
+  .lotaje-answer-total-label {
+    overflow-wrap: anywhere;
+  }
 }
 .lotaje-answer-rows--page .lotaje-answer-name {
   font-size: var(--text-sm);
