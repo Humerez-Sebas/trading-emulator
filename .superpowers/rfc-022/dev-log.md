@@ -53,9 +53,11 @@
 | T4 companion | done | `3b8b392` | **207 / 2809** (+2 files, +16) | no STOP; orchestrator re-ran all gates: tsc app 0, tsc spec 0, ng test 0, lint 0, format:check 0, import grep empty; only NEW spec files among specs in the diff |
 | Final audit #1 | **NOT PASS** (1 High, 4 Low) | audited `26632fd` | re-verified 207 / 2809; base build + base tests run by the auditor (202 / 2673, 676.11 kB) | see "Final audit #1" below |
 | F1 audit fixes | done | `5d4c7e7` (one commit: F1-c shares files with F1-a/b) | **208 / 2824** (+1 file, +15) | H-1 + O2 + O3; orchestrator re-ran all gates: tsc app 0, tsc spec 0, ng test 0, lint 0, format:check 0; pre-run specs zero-diff; one this-run assertion changed (below) |
-| T5 page redesign B | in progress | | | owner-chosen redesign (D.22.4 amendment); this-run specs may change (listed), pre-run specs may not |
-| Final audit #3 | pending | | | whole-branch re-audit after T5 |
 | Final audit #2 | **PASS** (1 Low, docs) | audited `add4723` | re-verified 208 / 2824; build 0 (only the known 676.11 kB initial warning; lazy calculadora chunk 66.54 → 67.38 kB) | see "Final audit #2" below |
+| T5 page redesign B | done | `33d4d11` | **209 / 2856** (+1 file, +32) | owner-chosen redesign (D.22.4 amendment); orchestrator re-ran tsc app 0, tsc spec 0, ng test 0, lint 0, format:check 0, import grep empty; no pre-run spec in the T5 diff; 7 this-run assertions changed (below) |
+| F2 T5 browser fixes | done | `8c621fc` | **209 / 2857** (+1) | toggle look, total alignment, status row, narrow units; desktop re-verified in the browser |
+| F3 narrow editor row | done | `3ca9ca6` (browser NOT PASS) + `5c76748` | 209 / 2857 | size field clipped at a 327 px root; the first fix's `auto` track was inflated by the spanning % field (size input 0 px); `5c76748` fixed track `16px 1fr 5.5rem 28px` — browser PASS both modes, ≥ 560 px unchanged; orchestrator re-ran tsc app 0, tsc spec 0, lint 0, format:check 0 |
+| Final audit #3 | pending | | | whole-branch re-audit after T5 |
 
 ## Wave 1 notes
 
@@ -170,6 +172,42 @@ amendment) zero-diff vs `origin/develop`.
   first duplicate — same accepted risk; every id-keyed path already behaves this way.
 - Browser-only: glyph swap in a real companion; real clipboard from `Alt+N`/`Enter`; `Alt+digit`
   vs browser/OS shortcuts.
+
+## T5 notes (`33d4d11`)
+
+- **This-run assertions changed (7, none removed):** `accounts-model.spec.ts` default-name case
+  now expects `Cuenta 5` (extras `[Cuenta 2, Cuenta 4]`: position 4 taken → 5; deliberate rule
+  change); `lotaje-view.accounts.spec.ts` `totalLine` helper reads label + value; four total-text
+  expectations `Riesgo total: $X en N cuenta(s)` → `Riesgo total · N cuenta(s) $X`; summary risk
+  cell now hidden in page multi mode (+ risk-USD cell hidden, + shared `#lotaje-risk` lives in the
+  editor); `lotaje-view.copy-targeting.spec.ts` «page host renders no check glyph» selector
+  `.lotaje-copy-glyph` → `.lotaje-copy-glyph--check` (page rows now carry a decorative copy glyph).
+- Deviations (inert): visible «Riesgo común» `<label for="lotaje-risk">` besides the aria-label;
+  status bar is built per structure and attached to the summary row (single mode has no extra DOM);
+  TDD red step not run against missing implementation (spec written first, first run after).
+- **Browser check (orchestrator, 800 px and 375 px):** rest state, editor open/close, `Escape`,
+  shared ↔ per-account, position names (`Cuenta 5…8`), visible «Máximo 8 cuentas», auto-open +
+  focus on add, actual risk per row, total once — all correct. Defects sent back as F2: toggle
+  looks disabled (muted text + `--border`), total value 19 px off the risk column, status wraps
+  at desktop and overlaps the toggle below 560 px, narrow editor loses the units.
+- Copy shows «No se pudo copiar» in the orchestrator's tab: a trusted-click
+  `navigator.clipboard.writeText` probe fails there too (`NotAllowedError`), so it is the tab's
+  clipboard permission, not the code; the honest failure path rendered correctly.
+- **F2 (`8c621fc`) browser re-check:** status on one line at desktop; toggle `--text` on
+  `--border-strong`; every risk value's right edge = total value's right edge (501 px); below
+  560 px the status takes the full row with no toggle overlap and the units are visible.
+- **F3 (narrow editor row):** at a 327 px root the editor row fell back to the base card grid
+  (`16px 80px 67px 88px`), so a 6-digit size showed as «100(». First fix (`3ca9ca6`) used
+  `16px minmax(0,1fr) auto 28px`; the % field spans the `auto` track and its input's intrinsic
+  width grew that track to 159 px, leaving the size input at 0 px — browser NOT PASS, sent back
+  with a fixed track. Lesson: a spanning item that crosses no flexible track sizes `auto` tracks
+  with its max-content width, and inputs have a ~150 px intrinsic width.
+- **F3 (`5c76748`) browser re-check at a 327 px root:** grid `16px 119px 88px 28px`. Per-account:
+  size input 70/70 (client/scroll) for «100000» and «200000», % 87/87, name 101 px, units
+  visible. Shared: size spans to 202/202, common % 59/59. At 771 px the editor grid is still
+  `18px 1fr 136px 88px 88px 28px`. Minified `lotaje-cuentas.css` 12 794 B.
+- Out of scope, pre-existing: at 375 px the app top nav (`.user-menu`) overflows the viewport
+  (document scrollWidth 702). Not RFC-022.
 
 ## FINAL-AUDIT ATTENTION
 
