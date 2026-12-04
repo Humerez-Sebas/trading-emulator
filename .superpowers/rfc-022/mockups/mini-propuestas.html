@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>RFC-022 · Propuestas · Mini calculadora multicuenta</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#000;--surface:#0a0a0a;--surface-2:#181818;--border:#222;--border-strong:#333;--text:#d1d4dc;--muted:#787b86;--accent:#2962ff;--accent-text:#7fa0ff;--mono:'Geist Mono','JetBrains Mono',ui-monospace,Menlo,Consolas,monospace}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--text);font:13px/1.5 Inter,system-ui,sans-serif;margin:0;padding:40px 24px}
+.wrap{max-width:1080px;margin:0 auto}
+h1{font-size:20px;font-weight:600;color:#fff;margin:0 0 6px}
+.intro{color:var(--muted);max-width:760px;margin:0 0 40px}
+.opt{margin:0 0 72px}
+.opt-head{display:flex;align-items:baseline;gap:12px;margin:0 0 6px}
+.opt-head h2{font-size:18px;font-weight:600;margin:0;color:#fff}
+.tag{font-size:11px;font-weight:500;color:var(--accent);border:1px solid #2962ff55;border-radius:999px;padding:1px 8px}
+.opt-sub{color:var(--muted);margin:0 0 16px;max-width:760px}
+.states{display:flex;gap:24px;flex-wrap:wrap}
+.state{font-size:11px;font-weight:500;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin:0 0 8px}
+/* The real companion window: 320×340 CSS px of content (Document PiP). */
+.win{width:320px;height:340px;overflow:auto;background:var(--surface);border:1px solid var(--border-strong);border-radius:8px;padding:8px;display:flex;flex-direction:column;gap:6px}
+.ctx{display:flex;align-items:center;justify-content:space-between;font-size:11px;color:var(--muted)}
+.ctx b{color:var(--text);font-weight:600;font-family:var(--mono);font-size:12px}
+.sl{display:flex;align-items:center;gap:6px}
+.sl label{font-size:11px;font-weight:500;color:var(--muted);width:34px}
+.step{width:32px;height:36px;border:1px solid var(--border);border-radius:6px;background:#000;color:var(--muted);display:flex;align-items:center;justify-content:center;font-size:16px}
+.field{flex:1;height:36px;display:flex;align-items:center;gap:6px;background:#000;border:1px solid var(--accent);box-shadow:0 0 0 1px var(--accent);border-radius:6px;padding:0 10px}
+.field .v{font:600 16px var(--mono);color:#fff;font-variant-numeric:tabular-nums}
+.field .v.ph{color:#555;font-weight:500}
+.field .u{margin-left:auto;font-size:11px;color:var(--muted)}
+.num{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.ico{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.kbd{font:600 10px var(--mono);color:var(--muted);border:1px solid var(--border-strong);border-radius:3px;min-width:16px;height:16px;display:inline-flex;align-items:center;justify-content:center;flex:none}
+.foot{margin-top:auto;display:flex;justify-content:space-between;font-size:11px;color:var(--muted);border-top:1px solid var(--border);padding-top:6px}
+.foot .num{color:var(--text)}
+.hint{font-size:11px;color:var(--muted);text-align:center;padding:10px 0}
+/* A — big buttons */
+.a-list{display:flex;flex-direction:column;gap:4px}
+.a-btn{display:grid;grid-template-columns:16px minmax(0,1fr) auto 14px;align-items:center;gap:8px;height:40px;padding:0 10px;background:#000;border:1px solid var(--border-strong);border-radius:6px;color:var(--text);text-align:left}
+.a-name{font-size:12px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.a-name small{display:block;font:500 10px var(--mono);color:var(--muted)}
+.a-lots{font:600 17px var(--mono);color:#fff;font-variant-numeric:tabular-nums}
+.a-lots i{font:500 11px Inter,sans-serif;color:var(--accent-text);font-style:normal;margin-left:3px}
+.a-btn.ok{border-color:var(--accent);background:#2962ff14}
+.a-btn.ok .a-lots{color:var(--accent-text)}
+.a-btn.off{border-style:dashed;color:var(--muted)}
+.a-btn.off .a-lots{font:500 11px Inter,sans-serif;color:var(--muted)}
+/* B — tiles */
+.b-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.b-tile{position:relative;height:50px;padding:6px 8px;background:#000;border:1px solid var(--border-strong);border-radius:6px;display:flex;flex-direction:column;justify-content:space-between}
+.b-tile .kbd{position:absolute;top:6px;right:6px}
+.b-name{font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-right:20px}
+.b-lots{font:600 18px var(--mono);color:#fff;font-variant-numeric:tabular-nums;line-height:1}
+.b-lots i{font:500 10px Inter,sans-serif;color:var(--accent-text);font-style:normal;margin-left:3px}
+.b-tile.ok{border-color:var(--accent);background:#2962ff14}
+.b-tile.ok .b-lots{color:var(--accent-text);font-size:13px;font-family:Inter,sans-serif}
+.b-tile.off{border-style:dashed}
+.b-tile.off .b-lots{font:500 11px Inter,sans-serif;color:var(--muted)}
+/* C — page list */
+.c-list{display:flex;flex-direction:column}
+.c-row{display:grid;grid-template-columns:16px minmax(0,1fr) auto auto 14px;align-items:center;gap:8px;height:28px;padding:0 6px;border-bottom:1px solid #161616;border-radius:4px}
+.c-row:hover{background:var(--surface-2)}
+.c-name{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.c-risk{font:500 11px var(--mono);color:var(--muted)}
+.c-lots{font:600 15px var(--mono);color:#fff;font-variant-numeric:tabular-nums;min-width:64px;text-align:right}
+.c-lots i{font:500 10px Inter,sans-serif;color:var(--accent-text);font-style:normal;margin-left:3px}
+.c-row.ok{background:#2962ff14;box-shadow:inset 2px 0 0 var(--accent)}
+.c-row.ok .c-lots{color:var(--accent-text);font:500 12px Inter,sans-serif}
+.c-row.off .c-name{color:var(--muted)}
+.c-row.off .c-lots{font:500 11px Inter,sans-serif;color:var(--muted);min-width:0}
+.legend{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:16px 0 0;max-width:1032px}
+.legend div{border:1px solid var(--border);border-radius:8px;padding:10px 12px;background:var(--surface)}
+.legend b{display:block;font-size:11px;font-weight:500;color:var(--muted);margin:0 0 4px}
+.legend p{margin:0;font-size:12px}
+.common{border:1px solid var(--border);border-radius:10px;padding:16px 20px;background:var(--surface);max-width:1032px}
+.common h2{font-size:15px;color:#fff;margin:0 0 8px}
+.common ul{margin:0;padding-left:18px;color:var(--text)}
+.common li{margin:2px 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Mini calculadora con varias cuentas — tres propuestas</h1>
+<p class="intro">La ventana real mide 320 × 340 px. Cada marco de abajo tiene exactamente ese tamaño. Ejemplo: US30, stop de 150 pts, riesgo por cuenta. Todo se edita en la página; la mini solo pide el stop y copia el lote de cada cuenta.</p>
+
+<section class="opt">
+  <div class="opt-head"><h2>A · Botones grandes</h2></div>
+  <p class="opt-sub">Un botón de ancho completo por cuenta, con nombre y riesgo a la izquierda y el lote grande a la derecha. Es la forma más obvia de «botón para copiar». Con 8 cuentas hay que desplazarse.</p>
+  <div class="states">
+    <div><p class="state">3 cuentas · FTMO copiado</p><div class="win" id="a1"></div></div>
+    <div><p class="state">8 cuentas · una sin tamaño</p><div class="win" id="a2"></div></div>
+    <div><p class="state">Sin stop todavía</p><div class="win" id="a3"></div></div>
+  </div>
+  <div class="legend">
+    <div><b>A favor</b><p>Cada cuenta es claramente un botón; blanco grande (40 px), imposible errar el clic.</p></div>
+    <div><b>En contra</b><p>Con 6 o más cuentas aparece scroll: la cuenta 7 queda fuera de vista justo cuando hay que copiarla.</p></div>
+    <div><b>Teclado</b><p>Alt+1…8 copia la fila N; Enter copia la primera. El número se ve en cada botón.</p></div>
+  </div>
+</section>
+
+<section class="opt">
+  <div class="opt-head"><h2>B · Fichas en dos columnas</h2></div>
+  <p class="opt-sub">Cada cuenta es una ficha con el nombre arriba y el lote grande abajo. Caben 8 cuentas sin desplazarse, pero el riesgo en $ no se muestra y los nombres largos se recortan.</p>
+  <div class="states">
+    <div><p class="state">3 cuentas · FTMO copiado</p><div class="win" id="b1"></div></div>
+    <div><p class="state">8 cuentas · una sin tamaño</p><div class="win" id="b2"></div></div>
+  </div>
+  <div class="legend">
+    <div><b>A favor</b><p>8 cuentas sin scroll; el lote es lo más grande de la ventana.</p></div>
+    <div><b>En contra</b><p>Se pierde el riesgo real en $ por cuenta. Leer en dos columnas es más lento que en una. Los nombres de más de ~16 letras se recortan.</p></div>
+    <div><b>Teclado</b><p>Igual que A. El orden de Alt+N va por filas: 1 2 / 3 4 / …</p></div>
+  </div>
+</section>
+
+<section class="opt">
+  <div class="opt-head"><h2>C · La lista de la página</h2><span class="tag">recomendada</span></div>
+  <p class="opt-sub">Las mismas filas que la respuesta de la página: nombre · riesgo $ · lote · copiar. Toda la fila es el botón. Filas de 28 px: caben 8 cuentas sin scroll y se lee igual que en la página.</p>
+  <div class="states">
+    <div><p class="state">3 cuentas · FTMO copiado</p><div class="win" id="c1"></div></div>
+    <div><p class="state">8 cuentas · una sin tamaño</p><div class="win" id="c2"></div></div>
+    <div><p class="state">Sin stop todavía</p><div class="win" id="c3"></div></div>
+  </div>
+  <div class="legend">
+    <div><b>A favor</b><p>Misma gramática que la página (lo aprendido allí sirve aquí). 8 cuentas sin scroll, con nombre completo y riesgo $.</p></div>
+    <div><b>En contra</b><p>Las filas se ven menos «botón» que en A; el resaltado al pasar el ratón y el número de atajo lo compensan.</p></div>
+    <div><b>Teclado</b><p>Alt+1…8 y Enter, como hoy. «Copiado» se lee como palabra (hoy solo se ve un ✓).</p></div>
+  </div>
+</section>
+
+<div class="common">
+  <h2>Común a las tres</h2>
+  <ul>
+    <li><b>Se queda:</b> el campo de stop en puntos (con − / +), Alt+1…8, Enter, «Copiado» como palabra visible y un error de copia en su propia línea.</li>
+    <li><b>Sale de la mini:</b> el selector de activo (queda como texto: se cambia en la página), el modo Precios, los ajustes de riesgo y la gestión de cuentas.</li>
+    <li><b>Con una sola cuenta:</b> la misma composición con una fila; la mini deja de tener dos diseños distintos.</li>
+    <li><b>Cuenta incompleta:</b> la fila dice qué falta («Falta el tamaño») y no copia nada.</li>
+  </ul>
+</div>
+</div>
+
+<script>
+const COPY='<svg class="ico" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
+const CHECK='<svg class="ico" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>';
+const THREE=[['The 5%ers 100k','1000.50','6.67'],['FTMO 50k','499.50','3.33',1],['Cuenta 3','100.50','0.67']];
+const EIGHT=[['The 5%ers 100k','1000.50','6.67'],['FTMO 50k','499.50','3.33'],['Cuenta 3','100.50','0.67'],['Cuenta 4','250.50','1.67'],['Cuenta 5',null,null],['Cuenta 6','250.50','1.67'],['Cuenta 7','100.50','0.67'],['Cuenta 8','499.50','3.33']];
+const total=rows=>rows.filter(r=>r[1]).reduce((s,r)=>s+parseFloat(r[1]),0).toFixed(2);
+const head=(n)=>`<div class="ctx"><span><b>US30</b> · ${n} cuentas · riesgo por cuenta</span><span>Alt+1…${n}</span></div>`;
+const sl=(v)=>`<div class="sl"><label>Stop</label><span class="step">−</span><div class="field"><span class="v${v?'':' ph'}">${v||'0'}</span><span class="u">pts</span></div><span class="step">+</span></div>`;
+const foot=(rows)=>`<div class="foot"><span>Riesgo total · ${rows.filter(r=>r[1]).length} cuentas</span><span class="num">$${total(rows)}</span></div>`;
+const A=(rows,stop)=>head(rows.length)+sl(stop)+`<div class="a-list">${rows.map((r,i)=>{
+  if(!stop) return `<div class="a-btn off"><span class="kbd">${i+1}</span><span class="a-name">${r[0]}</span><span class="a-lots">—</span><span></span></div>`;
+  if(!r[1]) return `<div class="a-btn off"><span class="kbd">${i+1}</span><span class="a-name">${r[0]}</span><span class="a-lots">Falta el tamaño</span><span></span></div>`;
+  return `<div class="a-btn${r[3]?' ok':''}"><span class="kbd">${i+1}</span><span class="a-name">${r[0]}<small>$${r[1]}</small></span><span class="a-lots">${r[3]?'Copiado':r[2]+'<i>lotes</i>'}</span>${r[3]?CHECK:COPY}</div>`;}).join('')}</div>`+(stop?foot(rows):'<p class="hint">Escribe la distancia del stop para ver los lotes.</p>');
+const B=(rows,stop)=>head(rows.length)+sl(stop)+`<div class="b-grid">${rows.map((r,i)=>{
+  if(!r[1]) return `<div class="b-tile off"><span class="kbd">${i+1}</span><span class="b-name">${r[0]}</span><span class="b-lots">Falta el tamaño</span></div>`;
+  return `<div class="b-tile${r[3]?' ok':''}"><span class="kbd">${i+1}</span><span class="b-name">${r[0]}</span><span class="b-lots">${r[3]?'Copiado ✓':r[2]+'<i>lotes</i>'}</span></div>`;}).join('')}</div>`+foot(rows);
+const C=(rows,stop)=>head(rows.length)+sl(stop)+`<div class="c-list">${rows.map((r,i)=>{
+  if(!stop) return `<div class="c-row off"><span class="kbd">${i+1}</span><span class="c-name">${r[0]}</span><span></span><span class="c-lots">—</span><span></span></div>`;
+  if(!r[1]) return `<div class="c-row off"><span class="kbd">${i+1}</span><span class="c-name">${r[0]}</span><span></span><span class="c-lots">Falta el tamaño</span><span></span></div>`;
+  return `<div class="c-row${r[3]?' ok':''}"><span class="kbd">${i+1}</span><span class="c-name">${r[0]}</span><span class="c-risk">$${r[1]}</span><span class="c-lots">${r[3]?'Copiado':r[2]+'<i>lotes</i>'}</span>${r[3]?CHECK:COPY}</div>`;}).join('')}</div>`+(stop?foot(rows):'<p class="hint">Escribe la distancia del stop para ver los lotes.</p>');
+const put=(id,html)=>document.getElementById(id).innerHTML=html;
+put('a1',A(THREE,'150'));put('a2',A(EIGHT,'150'));put('a3',A(THREE,''));
+put('b1',B(THREE,'150'));put('b2',B(EIGHT,'150'));
+put('c1',C(THREE,'150'));put('c2',C(EIGHT,'150'));put('c3',C(THREE,''));
+</script>
+</body>
+</html>

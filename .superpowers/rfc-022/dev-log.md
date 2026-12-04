@@ -18,6 +18,7 @@
 | 2026-12-04 | «1 % para todas» means 1 % OF EACH account (option A of three); fixed USD and equal split rejected |
 | 2026-12-04 | Write the freeze revocation as RFC-022 and start; dispatch subagents in parallel |
 | 2026-12-04 | Final step: review the git workflow for the release path (develop → main + back-merge) |
+| 2026-12-04 | Owner direction for the companion (mini calculadora): it keeps ONLY the stop-distance field (points); everything else is a copy button per account, as in the page's answer rows (risk, accounts and asset are edited on the page). Three mockups via ui-ux-pro-max in `.superpowers/rfc-022/mockups/mini-propuestas.html` (A big buttons · B two-column tiles · C the page's list, recommended); fit verified in a 320×340 frame (8 accounts: A scrolls, B and C fit). **Owner choice pending; implementation (T6) and the PR wait for the next session** (token budget) |
 | 2026-12-04 | After the browser check, owner found the multi-account page repetitive ("repite demasiada información") and asked for redesign mockups via the ui-ux-pro-max skill; three proposals (`.superpowers/rfc-022/mockups/cuentas-propuestas.html`); owner chose **B · Respuesta primero**. Recorded as the RFC D.22.4 amendment; executed as T5. Companion review postponed by the owner |
 | 2026-12-04 | **Owner-authorized spec amendment (STOP escalation from T3):** `lotaje-view.spec.ts` IN-01 and IN-10 read-count `toHaveBeenCalledTimes(1)` → `(2)` + `toHaveBeenCalledWith(LOTAJE_ACCOUNTS_STORAGE_KEY)`; no other pre-existing assertion may change |
 
