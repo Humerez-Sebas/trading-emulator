@@ -60,7 +60,7 @@
 | Final audit #3 | **NOT PASS** (1 High, 1 Medium, 3 Low) | audited `ce869c9` | re-verified 209 / 2857 (only failure: pre-existing `candles-writer` 25k timeout, reproduced at `bea7fac`); build 0, 676.11 kB initial (= base); 13 mutation checks all red | see "Final audit #3" below |
 | F4 audit #3 fixes | done | `2f8f710` (H-1) · `e1b842b` (L-1) · `059b3d4` (M-1 / O4) | **209 / 2860** (+3) — 2859 pass; the only failure is the pre-existing `candles-writer` 25k timeout (orchestrator: 2 of 2 runs with the dev server stopped and no node process running; implementer 3 of 3) | browser PASS (below); F4-b red → green (2 red against the old code); `lotaje-cuentas.css` 13 688 B minified |
 | Final audit #4 | **PASS** (3 Low) | audited `07b1e8b` | re-verified 209 / 2860: run 1 exit 1 (only `candles-writer` 25k, 5053 ms), run 2 exit 0 (2860/2860), file alone 9/9; build 0 (676.11 kB initial = base; calculadora chunk 78.02 kB); 3 mutation checks red | see "Final audit #4" below |
-| F5 audit #4 Lows | in progress | | | L4-1 dead `text-align`, L4-2 `(width < 560px)` (implementer); L4-3 RFC sentence (orchestrator, docs) |
+| F5 audit #4 Lows | done | `1169a25` (L4-1, L4-2) · `6541af8` (L4-3, docs) | **209 / 2860** | orchestrator re-ran ALL gates fresh: tsc app 0, tsc spec 0, ng test 0 (2860/2860, flake did not fire), lint 0, format:check 0, build 0 (676.11 kB initial, calculadora chunk 78.00 kB, no vitest in `dist`), import grep empty; built chunk keeps `@container lotaje (width < 560px)`; browser: narrow rows still apply at a 327 px root (`144px 118px`, all right edges = body right); `lotaje-cuentas.css` 13 665 B minified. Per audit #4, no re-audit needed for these Lows |
 
 ## Wave 1 notes
 
