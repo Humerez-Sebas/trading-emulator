@@ -296,10 +296,20 @@ describe('lotaje-view: page redesign B (RFC-022 T5)', () => {
       expect(all(doc, '.lotaje-add-limit')).toHaveLength(0);
     });
 
-    it('extra accounts carry no per-field unit suffix', () => {
+    it('extra accounts build their unit suffixes (CSS shows them only below 560 px)', () => {
       const doc = mountPage(multi());
       const row = all<HTMLElement>(doc, '.lotaje-accounts > li')[1];
-      expect(row.querySelector('.lotaje-field-suffix')).toBeNull();
+      expect(all<HTMLElement>(row, '.lotaje-field-suffix').map((n) => n.textContent)).toEqual([
+        'USD',
+        '%',
+      ]);
+    });
+
+    it('the toggle is a plain button carrying its own class', () => {
+      const doc = mountPage(multi());
+      expect(toggle(doc).type).toBe('button');
+      expect(toggle(doc).classList.contains('lotaje-accounts-toggle')).toBe(true);
+      expect(toggle(doc).disabled).toBe(false);
     });
   });
 

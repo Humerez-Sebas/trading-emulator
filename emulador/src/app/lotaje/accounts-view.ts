@@ -278,7 +278,6 @@ function buildAccountRow(
   cb: AccountsCallbacks,
   icon: AccountsIconFactory,
   primary: PrimaryFields,
-  page: boolean,
 ): AccountRowRefs {
   const isPrimary = row.id === PRIMARY_ACCOUNT_ID;
   const item = doc.createElement('li');
@@ -309,7 +308,7 @@ function buildAccountRow(
     : buildNumericInput(doc, row.id, 'balance', row.balanceText, (v) => cb.onBalance(row.id, v));
   const balanceField = isPrimary
     ? primary.balanceField
-    : buildInputField(doc, balanceInput, page ? null : 'USD', 'balance');
+    : buildInputField(doc, balanceInput, 'USD', 'balance');
   // The `data-field` hook is how specs and the Enter/select-on-focus rules find
   // account inputs; account 1's elements get it too (attribute only — they keep
   // their ids, names, classes and listeners).
@@ -323,9 +322,7 @@ function buildAccountRow(
       : buildNumericInput(doc, row.id, 'risk', row.effectiveRiskPctText, (v) =>
           cb.onRisk(row.id, v),
         );
-    riskField = isPrimary
-      ? primary.riskField
-      : buildInputField(doc, riskInput, page ? null : '%', 'risk');
+    riskField = isPrimary ? primary.riskField : buildInputField(doc, riskInput, '%', 'risk');
     riskInput.setAttribute('data-field', 'risk');
   }
 
@@ -504,7 +501,7 @@ export function renderAccountsSection(
     const list = doc.createElement('ul');
     list.className = 'lotaje-accounts';
     for (const row of derived.rows) {
-      const refs = buildAccountRow(doc, row, perAccountRisk, cb, icon, primary, page);
+      const refs = buildAccountRow(doc, row, perAccountRisk, cb, icon, primary);
       rows.push(refs);
       list.append(refs.row);
     }

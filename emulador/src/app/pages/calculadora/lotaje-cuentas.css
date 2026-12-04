@@ -276,12 +276,13 @@
    opens on demand; the answer is the list of accounts.
    ============================================================ */
 .lotaje-summary-cell--accounts {
-  flex-direction: row;
+  flex-flow: row wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-3);
+  gap: var(--space-2) var(--space-3);
 }
 .lotaje-accounts-status {
+  flex: 1 1 auto;
   min-width: 0;
   font-size: var(--text-sm);
   font-variant-numeric: tabular-nums;
@@ -290,6 +291,16 @@
 .lotaje-accounts-toggle {
   flex: none;
   align-self: center;
+  color: var(--text);
+  border-color: var(--border-strong);
+  white-space: nowrap;
+}
+.lotaje-accounts-toggle:hover {
+  background: var(--surface-3);
+  border-color: var(--text-muted);
+}
+.lotaje-accounts-toggle:active {
+  background: var(--surface-2);
 }
 
 .lotaje-accounts-editor {
@@ -351,9 +362,6 @@
 .lotaje-accounts-editor .lotaje-account:last-child {
   border-bottom: 0;
 }
-.lotaje-accounts-editor .lotaje-account .lotaje-field-suffix {
-  display: none;
-}
 .lotaje-accounts-editor .lotaje-account .lotaje-field-balance .ui-input,
 .lotaje-accounts-editor .lotaje-account .lotaje-field-risk .ui-input {
   text-align: right;
@@ -367,7 +375,26 @@
   display: none;
 }
 
+/* Narrow: the column header is hidden, so each field shows its own unit. */
+@container lotaje (max-width: 559px) {
+  .lotaje-summary:has(> .lotaje-summary-cell--accounts) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .lotaje-summary-cell--accounts {
+    grid-column: 1 / -1;
+  }
+}
+
 @container lotaje (min-width: 560px) {
+  /* Wide: asset sized to its content, the status takes the rest of the row. */
+  .lotaje-summary.lotaje-summary--multi:has(> .lotaje-summary-cell--accounts) {
+    grid-auto-flow: row;
+    grid-template-columns: minmax(9rem, max-content) minmax(0, 1fr);
+  }
+  /* Wide: the header carries the units, so the per-field suffix goes. */
+  .lotaje-accounts-editor .lotaje-account .lotaje-field-suffix {
+    display: none;
+  }
   .lotaje-accounts-editor .lotaje-account,
   .lotaje-accounts-head {
     display: grid;
@@ -450,7 +477,10 @@
    (and by the total below, whose value sits under the risk column). */
 .lotaje-answer-rows--page .lotaje-answer-row,
 .lotaje-answer-total--page {
-  grid-template-columns: minmax(0, 1fr) 6.5rem 9rem 7.5ch;
+  /* rem, not ch: `ch` resolves against each element's own font size and made
+     the total's tracks differ from the rows'. */
+  grid-template-columns: minmax(0, 1fr) 6.5rem 9rem 5rem;
+  column-gap: var(--space-3);
 }
 .lotaje-answer-rows--page .lotaje-answer-name {
   font-size: var(--text-sm);
