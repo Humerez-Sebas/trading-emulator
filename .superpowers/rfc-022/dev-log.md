@@ -18,6 +18,7 @@
 | 2026-12-04 | «1 % para todas» means 1 % OF EACH account (option A of three); fixed USD and equal split rejected |
 | 2026-12-04 | Write the freeze revocation as RFC-022 and start; dispatch subagents in parallel |
 | 2026-12-04 | Final step: review the git workflow for the release path (develop → main + back-merge) |
+| 2026-12-04 | After the browser check, owner found the multi-account page repetitive ("repite demasiada información") and asked for redesign mockups via the ui-ux-pro-max skill; three proposals (`.superpowers/rfc-022/mockups/cuentas-propuestas.html`); owner chose **B · Respuesta primero**. Recorded as the RFC D.22.4 amendment; executed as T5. Companion review postponed by the owner |
 | 2026-12-04 | **Owner-authorized spec amendment (STOP escalation from T3):** `lotaje-view.spec.ts` IN-01 and IN-10 read-count `toHaveBeenCalledTimes(1)` → `(2)` + `toHaveBeenCalledWith(LOTAJE_ACCOUNTS_STORAGE_KEY)`; no other pre-existing assertion may change |
 
 ## Orchestrator decisions
@@ -52,6 +53,8 @@
 | T4 companion | done | `3b8b392` | **207 / 2809** (+2 files, +16) | no STOP; orchestrator re-ran all gates: tsc app 0, tsc spec 0, ng test 0, lint 0, format:check 0, import grep empty; only NEW spec files among specs in the diff |
 | Final audit #1 | **NOT PASS** (1 High, 4 Low) | audited `26632fd` | re-verified 207 / 2809; base build + base tests run by the auditor (202 / 2673, 676.11 kB) | see "Final audit #1" below |
 | F1 audit fixes | done | `5d4c7e7` (one commit: F1-c shares files with F1-a/b) | **208 / 2824** (+1 file, +15) | H-1 + O2 + O3; orchestrator re-ran all gates: tsc app 0, tsc spec 0, ng test 0, lint 0, format:check 0; pre-run specs zero-diff; one this-run assertion changed (below) |
+| T5 page redesign B | in progress | | | owner-chosen redesign (D.22.4 amendment); this-run specs may change (listed), pre-run specs may not |
+| Final audit #3 | pending | | | whole-branch re-audit after T5 |
 | Final audit #2 | **PASS** (1 Low, docs) | audited `add4723` | re-verified 208 / 2824; build 0 (only the known 676.11 kB initial warning; lazy calculadora chunk 66.54 → 67.38 kB) | see "Final audit #2" below |
 
 ## Wave 1 notes

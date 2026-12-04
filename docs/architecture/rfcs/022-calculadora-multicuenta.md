@@ -118,6 +118,32 @@ se escribe ninguna fórmula de dinero nueva (PHILOSOPHY §2.5; congelado 5). El 
   cuenta.»).
 - Quitar la última cuenta adicional devuelve la vista de hoy.
 
+**Enmienda del 2026-12-04 (rediseño «Respuesta primero», elegido por el owner entre tres
+propuestas):** el primer diseño repetía los nombres (en la lista y en la respuesta), las unidades
+(«USD» y «%» en cada campo) y el riesgo total (en el resumen y en la respuesta), y la lista de
+cuentas, que cambia cada varias semanas, empujaba la distancia y el lote, que cambian en cada
+operación, fuera de la pantalla. Se reordena por frecuencia de cambio (diseño de producto §2).
+En la **página**, con 1 o más cuentas adicionales:
+
+- **En reposo**, la zona de contexto muestra el activo y una línea de estado: «3 cuentas · riesgo
+  por cuenta» o «3 cuentas · 1 % cada una» (con alguna excluida, «2 de 3 cuentas activas · …»),
+  y el botón «Editar cuentas». Las celdas de tamaño, riesgo y riesgo total del resumen no se
+  muestran.
+- **El editor de cuentas** se abre a pedido («Editar cuentas» ↔ «Listo», `Escape` lo cierra) y,
+  sin pedirlo, solo al agregar una cuenta. Contiene el selector de modo (y, en modo compartido, el
+  % común), el encabezado de columnas una sola vez (Cuenta · Tamaño USD · Riesgo % · Riesgo $) y
+  una línea por cuenta, sin tarjeta ni unidad repetida. Arranca cerrado al montar.
+- **La respuesta** es la lista de cuentas activas: nombre, riesgo real en $, lote y copiar, una
+  vez cada uno. El riesgo total aparece una sola vez, al pie. Con varias cuentas, la respuesta no
+  muestra el título «Tamaño de posición» ni su texto explicativo.
+- **El nombre por defecto** de una cuenta nueva es su posición («Cuenta 3»), no el primer número
+  libre, porque `Alt+N` cuenta por posición.
+- **Con el máximo de cuentas**, «Agregar cuenta» queda desactivado con el aviso visible «Máximo 8
+  cuentas» (antes solo era un tooltip).
+
+La ventana acompañante no cambia (D.22.8); su revisión queda para después. La vista con una sola
+cuenta tampoco cambia.
+
 ### D.22.5 — Persistencia aditiva en una clave nueva
 
 Las cuentas adicionales, el modo y el nombre/estado de la cuenta 1 se guardan en

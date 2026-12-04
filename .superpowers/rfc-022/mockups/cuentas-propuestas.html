@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>RFC-022 · Propuestas de rediseño · Cuentas</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#000;--surface:#0a0a0a;--surface-2:#181818;--surface-3:#1f1f1f;--border:#222;--border-strong:#333;--text:#d1d4dc;--muted:#787b86;--accent:#2962ff;--mono:'Geist Mono','JetBrains Mono',ui-monospace,Menlo,Consolas,monospace}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--text);font:13px/1.5 Inter,system-ui,sans-serif;margin:0;padding:40px 24px}
+.wrap{max-width:780px;margin:0 auto}
+.opt{margin:0 0 72px}
+.opt-head{display:flex;align-items:baseline;gap:12px;margin:0 0 6px}
+.opt-head h2{font-size:18px;font-weight:600;margin:0;color:#fff}
+.tag{font-size:11px;font-weight:500;color:var(--accent);border:1px solid #2962ff55;border-radius:999px;padding:1px 8px}
+.opt-sub{color:var(--muted);margin:0 0 16px;max-width:680px}
+.state{font-size:11px;font-weight:500;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin:18px 0 8px}
+.page{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:20px 24px}
+.top{display:flex;align-items:center;justify-content:space-between;margin:0 0 16px}
+.top h3{font-size:20px;font-weight:600;margin:0;color:#fff}
+.ghost{display:inline-flex;align-items:center;gap:6px;background:transparent;border:1px solid var(--border-strong);color:var(--text);border-radius:6px;height:30px;padding:0 12px;font:500 12px Inter,sans-serif}
+.ghost.accent{border-color:#2962ff66;color:#7fa0ff}
+.ctx{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:10px 0;border-bottom:1px solid var(--border)}
+.chip{display:inline-flex;align-items:center;gap:8px;height:30px;padding:0 10px;border:1px solid var(--border);border-radius:6px;background:#000}
+.mark{font:600 10px var(--mono);color:#7fa0ff;background:#2962ff22;border-radius:4px;padding:1px 4px}
+.lbl{font-size:11px;font-weight:500;color:var(--muted)}
+.dim{color:var(--muted)}
+.num{font-variant-numeric:tabular-nums;font-family:var(--mono)}
+.f{display:inline-flex;align-items:center;gap:6px;height:32px;background:#000;border:1px solid var(--border);border-radius:6px;padding:0 10px;font-variant-numeric:tabular-nums}
+.f .v{font-family:var(--mono);color:var(--text)}
+.f .u{font-size:11px;color:var(--muted);margin-left:auto}
+.f.focus{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.seg{display:inline-flex;border:1px solid var(--border);border-radius:6px;overflow:hidden;height:26px}
+.seg span{padding:0 10px;display:flex;align-items:center;font-size:12px;color:var(--muted)}
+.seg span.on{background:#2962ff22;color:#a9bfff}
+.q{display:flex;align-items:center;gap:12px;padding:14px 0;border-bottom:1px solid var(--border)}
+.swap{font-size:12px;color:var(--muted);display:inline-flex;align-items:center;gap:4px}
+.lots{font:600 22px var(--mono);color:#fff;font-variant-numeric:tabular-nums}
+.lots.sm{font-size:17px}
+.lu{font-size:12px;color:#7fa0ff;margin-left:4px}
+.ico{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;vertical-align:-2px}
+.cpy{color:var(--muted)}
+.cb{width:14px;height:14px;border-radius:3px;border:1px solid var(--border-strong);display:inline-block;vertical-align:-2px}
+.cb.on{background:var(--accent);border-color:var(--accent);position:relative}
+.cb.on::after{content:"";position:absolute;left:4px;top:1px;width:4px;height:8px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg)}
+.x{color:#555}
+table{width:100%;border-collapse:collapse}
+th{font-size:11px;font-weight:500;color:var(--muted);text-align:left;padding:8px 8px;border-bottom:1px solid var(--border)}
+td{padding:7px 8px;border-bottom:1px solid #161616;vertical-align:middle}
+th.r,td.r{text-align:right}
+.cell{display:inline-block;min-width:84px;padding:4px 8px;border:1px solid transparent;border-bottom-color:var(--border-strong);border-radius:4px;font-family:var(--mono);font-variant-numeric:tabular-nums;text-align:right}
+.cell.name{font-family:Inter,sans-serif;text-align:left;min-width:150px}
+.off td{opacity:.42}
+.total{display:flex;justify-content:space-between;align-items:baseline;padding:12px 8px 0}
+.add{display:inline-flex;align-items:center;gap:6px;color:#7fa0ff;font-size:12px;font-weight:500;padding:10px 8px 0}
+.ans{padding:6px 0 0}
+.arow{display:grid;grid-template-columns:minmax(0,1fr) 110px 150px 20px;align-items:center;gap:12px;padding:10px 4px;border-bottom:1px solid #161616}
+.arow .r{text-align:right}
+.editor{background:#050505;border:1px solid var(--border);border-radius:8px;padding:12px 14px;margin:12px 0 0}
+.erow{display:grid;grid-template-columns:18px minmax(0,1fr) 130px 84px 84px 18px;align-items:center;gap:10px;padding:6px 0}
+.erow.h{padding:0 0 4px}
+.lrow{display:grid;grid-template-columns:18px minmax(0,1fr) 140px 90px 84px 18px;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid #161616}
+.lrow.h{border-bottom:1px solid var(--border);padding:0 0 6px}
+.note{font-size:11px;color:var(--muted);margin:10px 0 0;text-align:right}
+.legend{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:14px 0 0}
+.legend div{border:1px solid var(--border);border-radius:8px;padding:10px 12px;background:var(--surface)}
+.legend b{display:block;font-size:11px;font-weight:500;color:var(--muted);margin:0 0 4px}
+.legend p{margin:0;font-size:12px}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-swap" viewBox="0 0 24 24"><path d="M7 7h12l-3-3M17 17H5l3 3"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4z"/></symbol>
+  <symbol id="i-ext" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></symbol>
+</svg>
+<div class="wrap">
+
+<!-- ======================= A ======================= -->
+<section class="opt">
+  <div class="opt-head"><h2>A · Tabla única</h2></div>
+  <p class="opt-sub">Configuración y respuesta en la misma fila: cada cuenta aparece una sola vez, con su tamaño, su riesgo y su lote. Las unidades van en el encabezado, no en cada campo.</p>
+  <div class="page">
+    <div class="top"><h3>Calculadora de lotes</h3><span class="ghost accent"><svg class="ico"><use href="#i-ext"/></svg>Abrir mini calculadora</span></div>
+    <div class="ctx">
+      <span class="chip"><span class="mark">30</span>US30<svg class="ico dim"><use href="#i-chev"/></svg></span>
+      <span class="lbl">Riesgo</span>
+      <span class="seg"><span>Mismo</span><span class="on">Por cuenta</span></span>
+      <span style="margin-left:auto" class="lbl">Riesgo total</span><span class="num" style="color:#fff;font-weight:600">$1600.00</span>
+    </div>
+    <div class="q">
+      <span class="lbl" style="width:64px">Distancia</span>
+      <span class="f focus" style="width:200px"><span class="v">150</span><span class="u">pts</span></span>
+      <span class="swap"><svg class="ico"><use href="#i-swap"/></svg>Precios</span>
+    </div>
+    <table>
+      <thead><tr><th style="width:22px"></th><th>Cuenta</th><th class="r">Tamaño · USD</th><th class="r">Riesgo · %</th><th class="r">Riesgo · $</th><th class="r">Lotes</th><th style="width:20px"></th></tr></thead>
+      <tbody>
+        <tr><td><span class="cb on"></span></td><td><span class="cell name">The 5%ers 100k</span></td><td class="r"><span class="cell">100000</span></td><td class="r"><span class="cell" style="min-width:56px">1</span></td><td class="r num dim">$1000.00</td><td class="r"><span class="lots sm">6.67</span> <svg class="ico cpy"><use href="#i-copy"/></svg></td><td><svg class="ico x"><use href="#i-x"/></svg></td></tr>
+        <tr><td><span class="cb on"></span></td><td><span class="cell name">FTMO 50k</span></td><td class="r"><span class="cell">50000</span></td><td class="r"><span class="cell" style="min-width:56px">1</span></td><td class="r num dim">$500.00</td><td class="r"><span class="lots sm">3.33</span> <svg class="ico cpy"><use href="#i-copy"/></svg></td><td><svg class="ico x"><use href="#i-x"/></svg></td></tr>
+        <tr><td><span class="cb on"></span></td><td><span class="cell name">Cuenta 3</span></td><td class="r"><span class="cell">20000</span></td><td class="r"><span class="cell" style="min-width:56px">0.5</span></td><td class="r num dim">$100.00</td><td class="r"><span class="lots sm">0.67</span> <svg class="ico cpy"><use href="#i-copy"/></svg></td><td><svg class="ico x"><use href="#i-x"/></svg></td></tr>
+        <tr class="off"><td><span class="cb"></span></td><td><span class="cell name">Cuenta 4</span></td><td class="r"><span class="cell">10000</span></td><td class="r"><span class="cell" style="min-width:56px">1</span></td><td class="r num dim">—</td><td class="r dim">excluida</td><td><svg class="ico x"><use href="#i-x"/></svg></td></tr>
+      </tbody>
+    </table>
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <span class="add"><svg class="ico"><use href="#i-plus"/></svg>Agregar cuenta</span>
+      <span class="note" style="margin:10px 8px 0">Valor aproximado. Verifica siempre antes de operar.</span>
+    </div>
+  </div>
+  <div class="legend">
+    <div><b>Se elimina</b><p>Nombres repetidos en la respuesta, «USD»/«%» en cada campo, tarjeta por cuenta, segundo «Riesgo total».</p></div>
+    <div><b>A favor</b><p>Todo a la vista; se edita y se lee en la misma fila. Tab recorre la fila.</p></div>
+    <div><b>En contra</b><p>La configuración (cambia poco) ocupa lo mismo que el lote. El lote deja de ser lo más grande.</p></div>
+  </div>
+</section>
+
+<!-- ======================= B ======================= -->
+<section class="opt">
+  <div class="opt-head"><h2>B · Respuesta primero</h2><span class="tag">Recomendada</span></div>
+  <p class="opt-sub">Las cuentas cambian cada varias semanas; la distancia, en cada operación. Las cuentas quedan resumidas en una línea de estado y se editan a pedido. La respuesta es la lista de cuentas: nombre, riesgo y lote, una vez cada uno.</p>
+
+  <div class="state">En reposo (el 99 % de los usos)</div>
+  <div class="page">
+    <div class="top"><h3>Calculadora de lotes</h3><span class="ghost accent"><svg class="ico"><use href="#i-ext"/></svg>Abrir mini calculadora</span></div>
+    <div class="ctx">
+      <span class="chip"><span class="mark">30</span>US30<svg class="ico dim"><use href="#i-chev"/></svg></span>
+      <span>3 cuentas <span class="dim">· riesgo por cuenta</span></span>
+      <span class="ghost" style="margin-left:auto"><svg class="ico"><use href="#i-edit"/></svg>Editar cuentas</span>
+    </div>
+    <div class="q">
+      <span class="lbl" style="width:64px">Distancia</span>
+      <span class="f focus" style="width:200px"><span class="v">150</span><span class="u">pts</span></span>
+      <span class="swap"><svg class="ico"><use href="#i-swap"/></svg>Precios</span>
+    </div>
+    <div class="ans">
+      <div class="arow"><span>The 5%ers 100k</span><span class="r num dim">$1000.00</span><span class="r"><span class="lots">6.67</span><span class="lu">lotes</span></span><svg class="ico cpy"><use href="#i-copy"/></svg></div>
+      <div class="arow"><span>FTMO 50k</span><span class="r num dim">$500.00</span><span class="r"><span class="lots">3.33</span><span class="lu">lotes</span></span><svg class="ico cpy"><use href="#i-copy"/></svg></div>
+      <div class="arow"><span>Cuenta 3</span><span class="r num dim">$100.00</span><span class="r"><span class="lots">0.67</span><span class="lu">lotes</span></span><svg class="ico cpy"><use href="#i-copy"/></svg></div>
+      <div class="total"><span class="lbl">Riesgo total · 3 cuentas</span><span class="num" style="color:#fff;font-weight:600">$1600.00</span></div>
+      <p class="note">Valor aproximado. Verifica siempre antes de operar.</p>
+    </div>
+  </div>
+
+  <div class="state">Al pulsar «Editar cuentas»</div>
+  <div class="page">
+    <div class="ctx">
+      <span class="chip"><span class="mark">30</span>US30<svg class="ico dim"><use href="#i-chev"/></svg></span>
+      <span>3 cuentas <span class="dim">· riesgo por cuenta</span></span>
+      <span class="ghost accent" style="margin-left:auto">Listo</span>
+    </div>
+    <div class="editor">
+      <div style="display:flex;align-items:center;gap:10px;margin:0 0 10px"><span class="lbl">Riesgo</span><span class="seg"><span>Mismo para todas</span><span class="on">Por cuenta</span></span></div>
+      <div class="erow h"><span></span><span class="lbl">Cuenta</span><span class="lbl" style="text-align:right">Tamaño · USD</span><span class="lbl" style="text-align:right">Riesgo · %</span><span class="lbl" style="text-align:right">Riesgo · $</span><span></span></div>
+      <div class="erow"><span class="cb on"></span><span class="f"><span>The 5%ers 100k</span></span><span class="f"><span class="v" style="margin-left:auto">100000</span></span><span class="f"><span class="v" style="margin-left:auto">1</span></span><span class="num dim" style="text-align:right">$1000.00</span><svg class="ico x"><use href="#i-x"/></svg></div>
+      <div class="erow"><span class="cb on"></span><span class="f"><span>FTMO 50k</span></span><span class="f"><span class="v" style="margin-left:auto">50000</span></span><span class="f"><span class="v" style="margin-left:auto">1</span></span><span class="num dim" style="text-align:right">$500.00</span><svg class="ico x"><use href="#i-x"/></svg></div>
+      <div class="erow"><span class="cb on"></span><span class="f"><span>Cuenta 3</span></span><span class="f"><span class="v" style="margin-left:auto">20000</span></span><span class="f"><span class="v" style="margin-left:auto">0.5</span></span><span class="num dim" style="text-align:right">$100.00</span><svg class="ico x"><use href="#i-x"/></svg></div>
+      <div class="erow" style="opacity:.42"><span class="cb"></span><span class="f"><span>Cuenta 4</span></span><span class="f"><span class="v" style="margin-left:auto">10000</span></span><span class="f"><span class="v" style="margin-left:auto">1</span></span><span class="num dim" style="text-align:right">—</span><svg class="ico x"><use href="#i-x"/></svg></div>
+      <span class="add" style="padding-left:28px"><svg class="ico"><use href="#i-plus"/></svg>Agregar cuenta</span>
+    </div>
+    <div class="q" style="border-bottom:0;padding-bottom:0">
+      <span class="lbl" style="width:64px">Distancia</span>
+      <span class="f" style="width:200px"><span class="v">150</span><span class="u">pts</span></span>
+    </div>
+  </div>
+  <div class="legend">
+    <div><b>Se elimina</b><p>Todo lo de A, y además las cuentas dejan de empujar la distancia y el lote hacia abajo.</p></div>
+    <div><b>A favor</b><p>Página tan limpia como con una cuenta. Igual que la mini calculadora (cuentas dentro de un desplegable): un solo modelo mental.</p></div>
+    <div><b>En contra</b><p>Editar una cuenta cuesta un clic más. Los % no se ven en reposo (sí el riesgo en $, que es el ancla).</p></div>
+  </div>
+</section>
+
+<!-- ======================= C ======================= -->
+<section class="opt">
+  <div class="opt-head"><h2>C · Lista compacta</h2></div>
+  <p class="opt-sub">El orden de hoy, sin el ruido: una línea por cuenta sin tarjeta, encabezado de unidades una sola vez, modo de riesgo en la cabecera de la lista, y la respuesta a lo ancho sin el bloque explicativo.</p>
+  <div class="page">
+    <div class="top"><h3>Calculadora de lotes</h3><span class="ghost accent"><svg class="ico"><use href="#i-ext"/></svg>Abrir mini calculadora</span></div>
+    <div class="ctx" style="border-bottom:0;padding-bottom:4px">
+      <span class="chip"><span class="mark">30</span>US30<svg class="ico dim"><use href="#i-chev"/></svg></span>
+    </div>
+    <div style="display:flex;align-items:center;justify-content:space-between;margin:14px 0 8px">
+      <span class="lbl" style="font-size:12px;color:var(--text)">Cuentas</span>
+      <span class="seg"><span>Mismo riesgo</span><span class="on">Por cuenta</span></span>
+    </div>
+    <div class="lrow h"><span></span><span class="lbl">Nombre</span><span class="lbl" style="text-align:right">Tamaño · USD</span><span class="lbl" style="text-align:right">Riesgo · %</span><span class="lbl" style="text-align:right">Riesgo · $</span><span></span></div>
+    <div class="lrow"><span class="cb on"></span><span class="f"><span>The 5%ers 100k</span></span><span class="f"><span class="v" style="margin-left:auto">100000</span></span><span class="f"><span class="v" style="margin-left:auto">1</span></span><span class="num dim" style="text-align:right">$1000.00</span><svg class="ico x"><use href="#i-x"/></svg></div>
+    <div class="lrow"><span class="cb on"></span><span class="f"><span>FTMO 50k</span></span><span class="f"><span class="v" style="margin-left:auto">50000</span></span><span class="f"><span class="v" style="margin-left:auto">1</span></span><span class="num dim" style="text-align:right">$500.00</span><svg class="ico x"><use href="#i-x"/></svg></div>
+    <div class="lrow"><span class="cb on"></span><span class="f"><span>Cuenta 3</span></span><span class="f"><span class="v" style="margin-left:auto">20000</span></span><span class="f"><span class="v" style="margin-left:auto">0.5</span></span><span class="num dim" style="text-align:right">$100.00</span><svg class="ico x"><use href="#i-x"/></svg></div>
+    <span class="add" style="padding-left:28px"><svg class="ico"><use href="#i-plus"/></svg>Agregar cuenta</span>
+    <div class="q" style="border-top:1px solid var(--border);margin-top:14px">
+      <span class="lbl" style="width:64px">Distancia</span>
+      <span class="f focus" style="width:200px"><span class="v">150</span><span class="u">pts</span></span>
+      <span class="swap"><svg class="ico"><use href="#i-swap"/></svg>Precios</span>
+    </div>
+    <div class="ans">
+      <div class="arow" style="grid-template-columns:minmax(0,1fr) 150px 20px"><span>The 5%ers 100k</span><span class="r"><span class="lots">6.67</span><span class="lu">lotes</span></span><svg class="ico cpy"><use href="#i-copy"/></svg></div>
+      <div class="arow" style="grid-template-columns:minmax(0,1fr) 150px 20px"><span>FTMO 50k</span><span class="r"><span class="lots">3.33</span><span class="lu">lotes</span></span><svg class="ico cpy"><use href="#i-copy"/></svg></div>
+      <div class="arow" style="grid-template-columns:minmax(0,1fr) 150px 20px"><span>Cuenta 3</span><span class="r"><span class="lots">0.67</span><span class="lu">lotes</span></span><svg class="ico cpy"><use href="#i-copy"/></svg></div>
+      <div class="total"><span class="lbl">Riesgo total · 3 cuentas</span><span class="num" style="color:#fff;font-weight:600">$1600.00</span></div>
+    </div>
+  </div>
+  <div class="legend">
+    <div><b>Se elimina</b><p>Tarjeta por cuenta, «USD»/«%» repetidos, el bloque «Tamaño de posición», el segundo «Riesgo total».</p></div>
+    <div><b>A favor</b><p>El cambio más chico: misma estructura y mismos tests de comportamiento.</p></div>
+    <div><b>En contra</b><p>Los nombres siguen apareciendo dos veces (lista y respuesta). Con 8 cuentas, la distancia queda lejos.</p></div>
+  </div>
+</section>
+
+</div>
+</body>
+</html>

@@ -222,6 +222,59 @@ needed), `emulador/src/app/pages/calculadora/lotaje-cuentas.css`, new
 
 ---
 
+## T5 — Page redesign B «Respuesta primero» (added 2026-12-04, owner decision)
+
+Authority: RFC D.22.4 amendment of 2026-12-04. Visual target: proposal B in
+`.superpowers/rfc-022/mockups/cuentas-propuestas.html` (both states). PAGE ONLY: the companion
+DOM and behaviour do not change, and the single-account view does not change (pre-run specs are
+authority and stay zero-diff; this-run specs may change, each changed assertion listed).
+
+**Files:** `emulador/src/app/lotaje/lotaje-view.ts`, `accounts-view.ts`, `accounts-model.ts`
+(`nextDefaultName` only), `emulador/src/app/pages/calculadora/lotaje-cuentas.css`, this-run specs,
+new spec `lotaje-view.redesign-b.spec.ts`.
+
+- **Rest state (page, ≥1 extra):** context zone = asset + status line + «Editar cuentas» toggle.
+  Status text: all enabled → `«{N} cuentas»`; some excluded → `«{k} de {N} cuentas activas»`;
+  then ` · ` + mode text: per-account → `riesgo por cuenta`; shared → `{riskPctText.trim()} %
+  cada una` when it parses positive, else `mismo riesgo`. The summary balance, risk and risk-USD
+  cells are hidden (no «Riesgo total» in the summary).
+- **Editor:** a region with a stable id, `hidden` when closed; toggle button has `aria-expanded`
+  and `aria-controls`, text «Editar cuentas» closed / «Listo» open. Module state, false at every
+  mount; reset when the view returns to single mode. Opens on the toggle, and automatically when an
+  account is added (also from single mode); the new account's size input gets focus as today.
+  `Escape` with focus inside the editor closes it and focuses the toggle (no effect elsewhere,
+  and never in the companion). Contents: mode radiogroup (labels unchanged) + in shared mode
+  account 1's `#lotaje-risk` field beside it (accessible name «Riesgo común»; its `%` suffix
+  stays); a column header row once (`Cuenta · Tamaño · USD · Riesgo · % · Riesgo · $`, the % column
+  only per-account; `aria-hidden="true"`, inputs keep their own accessible names); one line per
+  account (include · name · size · % · requested $ · remove), no card border, no per-field unit
+  suffix (account 1's reparented fields hide theirs by CSS inside account rows), fixed-width
+  right-aligned tabular $ column so every row aligns; «Agregar cuenta» last, disabled at
+  `MAX_ACCOUNTS` with visible muted text «Máximo 8 cuentas».
+- **Answer (page, multi):** no target mark, no «Tamaño de posición» title or hint (class toggle
+  on `.lotaje-result`, single mode unchanged); the standing note stays. Each enabled row: name ·
+  ACTUAL risk $ (`derived.actualRiskUsd`, page only) · lots + «lotes» (the copy action) · copy
+  affordance; honest-state rows show the message instead. Total once, at the foot, as label
+  `Riesgo total · {n} cuenta(s)` + value `totalActualRiskUsd`, aligned with the risk column.
+  Companion rows and companion total text unchanged.
+- **Default name:** `Cuenta {position}` where position = `2 + extras.length`; if taken, increment
+  until unused.
+- **Unchanged rules:** D.22.7 (copy per row, `Alt+N` companion-only row targeting, Enter in an
+  account's own input copies that account, shared fields copy the first figure), D.22.5
+  persistence (editor open state is NOT persisted), mount focus, framework-free imports.
+- **Specs (new file):** status text (all enabled, some excluded, shared % text, invalid shared %),
+  summary cells hidden in multi and visible again in single, editor closed at mount / toggle /
+  labels / `aria-expanded` / Escape returns focus / auto-open on add from single and from inside,
+  header row present once with/without the % column, `Máximo 8 cuentas` visible at the cap, answer
+  rows carry actual risk, total present once with the new label, page result hides the lede only
+  in multi, default name by position (incl. collision), companion multi DOM unchanged (no status
+  line, no editor, old total text), Enter in the shared % inside the editor copies the first
+  figure.
+
+**Out of scope:** companion layout, model semantics beyond the default name, persistence.
+
+---
+
 ## Wave 4 — Close-out (orchestrator + auditor)
 
 1. Orchestrator runs all gates on the integrated branch + `npm run format:check` + `npm run build`.
