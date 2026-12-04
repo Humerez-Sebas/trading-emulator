@@ -570,7 +570,7 @@ describe('lotaje-view: multi-account (RFC-022 T3)', () => {
       expect(all(doc, '.lotaje-copy-action--copied')).toHaveLength(0);
     });
 
-    it('Enter in account inputs copies the first visible figure', async () => {
+    it('Enter in account inputs copies that account figure', async () => {
       const writeText = vi.fn<(text: string) => Promise<void>>().mockResolvedValue(undefined);
       const doc = freshDoc();
       mount(doc, targetWindow(writeText), XAU, multi({ riskMode: 'per-account' }));
@@ -583,9 +583,11 @@ describe('lotaje-view: multi-account (RFC-022 T3)', () => {
       }
       await settle();
       expect(writeText).toHaveBeenCalledTimes(2);
+      // O2: Enter in an account's own input copies THAT account's figure
+      // (Cuenta 2: 50 000 @ 0.5 % = 0.50), not the first row's.
       expect(writeText.mock.calls.map(([payload]) => payload)).toEqual([
-        formatLots(2),
-        formatLots(2),
+        formatLots(0.5),
+        formatLots(0.5),
       ]);
 
       // The name field is text, not numeric: Enter is left alone.

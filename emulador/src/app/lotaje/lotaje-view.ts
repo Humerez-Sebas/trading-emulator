@@ -879,6 +879,42 @@ function answerShortcutIndex(event: KeyboardEvent): number | null {
   return match ? Number(match[1]) - 1 : null;
 }
 
+/**
+ * The copy action of answer ROW `index` (the Nth VISIBLE row, never the Nth
+ * figure: a row in an honest state has no action and must not shift the rest —
+ * RFC-022 §8, «copiada de la fila equivocada»). Single-account mode has one
+ * figure, addressed by `Alt+1` only.
+ */
+function answerRowCopyAction(index: number): HTMLButtonElement | null {
+  if (!refs) return null;
+  if (isMultiAccount(currentAccounts)) {
+    const row = refs.answerContainer.querySelectorAll<HTMLElement>('.lotaje-answer-row')[index];
+    return row?.querySelector<HTMLButtonElement>('.lotaje-copy-action') ?? null;
+  }
+  return index === 0
+    ? refs.answerContainer.querySelector<HTMLButtonElement>('.lotaje-copy-action')
+    : null;
+}
+
+/**
+ * What `Enter` copies. In an account's own input (size, %), THAT account's
+ * answer row, or nothing when it has none / shows no figure. In a shared field
+ * (stop, entry, SL, the summary's risk) the first visible figure, as before.
+ */
+function enterCopyAction(root: HTMLElement, target: EventTarget | null): HTMLButtonElement | null {
+  const accountRow = isMultiAccount(currentAccounts)
+    ? (target as Element).closest?.('.lotaje-account')
+    : null;
+  if (!accountRow) return root.querySelector<HTMLButtonElement>('.lotaje-copy-action');
+  const id = accountRow.getAttribute('data-account-id');
+  for (const row of Array.from(root.querySelectorAll<HTMLElement>('.lotaje-answer-row'))) {
+    if (row.getAttribute('data-account-id') === id) {
+      return row.querySelector<HTMLButtonElement>('.lotaje-copy-action');
+    }
+  }
+  return null;
+}
+
 function onRootKeyDown(event: KeyboardEvent): void {
   const root = currentRoot;
   if (!root || root !== event.currentTarget || !refs || !currentDoc) return;
@@ -918,14 +954,13 @@ function onRootKeyDown(event: KeyboardEvent): void {
       return;
     }
 
-    // RFC-022 D.22.7: `Alt+1`…`Alt+8` copy the figure of the Nth visible answer
-    // row. The digit comes from `event.code` first because Alt changes
-    // `event.key` on some layouts (macOS). Nothing is prevented unless that row
-    // exists and shows a figure — a missing row leaves the combo to the browser.
+    // RFC-022 D.22.7: `Alt+1`…`Alt+8` copy the figure of answer ROW N. The
+    // digit comes from `event.code` first because Alt changes `event.key` on
+    // some layouts (macOS). Nothing is prevented unless that row exists and
+    // shows a figure — a missing row leaves the combo to the browser.
     const digit = answerShortcutIndex(event);
     if (digit !== null) {
-      const action =
-        refs.answerContainer.querySelectorAll<HTMLButtonElement>('.lotaje-copy-action')[digit];
+      const action = answerRowCopyAction(digit);
       if (!action || action.disabled) return;
       // `.click()` runs the row's own handler synchronously inside this trusted
       // keydown stack, which is what the clipboard write requires.
@@ -968,7 +1003,7 @@ function onRootKeyDown(event: KeyboardEvent): void {
         : event.target === refs.questionFields.entry || event.target === refs.questionFields.sl);
     if (!editableTarget) return;
 
-    const copyAction = root.querySelector<HTMLButtonElement>('.lotaje-copy-action');
+    const copyAction = enterCopyAction(root, event.target);
     if (!copyAction || copyAction.disabled) return;
     event.preventDefault();
     copyAction.click();

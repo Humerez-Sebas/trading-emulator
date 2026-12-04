@@ -33,7 +33,7 @@ import { DASH, formatLots, formatMoney } from './format';
 /** Same signature as `lotaje-view`'s `buildIcon`; passed in so this file imports nothing from it. */
 export type AccountsIconFactory = (
   doc: Document,
-  name: 'copy' | 'close',
+  name: 'copy' | 'check' | 'close',
   className: string,
 ) => Element;
 
@@ -439,7 +439,15 @@ function buildAnswerRow(doc: Document, row: AccountRow, deps: MultiAnswerDeps): 
   label.textContent = 'lotes';
   content.append(value, label);
   copyAction.append(content);
-  if (deps.companion) copyAction.append(deps.icon(doc, 'copy', 'lotaje-copy-glyph'));
+  if (deps.companion) {
+    // The compact row hides the «Copiado» word, so colour alone would be the
+    // only success cue: the check glyph replaces the copy glyph (CSS, keyed on
+    // `--copied`). Both are decorative; the live region still announces.
+    copyAction.append(
+      deps.icon(doc, 'copy', 'lotaje-copy-glyph lotaje-copy-glyph--copy'),
+      deps.icon(doc, 'check', 'lotaje-copy-glyph lotaje-copy-glyph--check'),
+    );
+  }
   copyAction.addEventListener('click', () => deps.onCopy(copyAction, feedback, payload));
   figure.append(copyAction, feedback);
   item.append(figure);

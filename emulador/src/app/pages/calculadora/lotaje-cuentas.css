@@ -310,6 +310,20 @@ html[data-lotaje-companion] .lotaje-answer-row .lotaje-copy-glyph {
   width: 14px;
   height: 14px;
 }
+/* Non-colour success cue: the check replaces the copy glyph while `--copied`. */
+html[data-lotaje-companion] .lotaje-answer-row .lotaje-copy-glyph--check,
+html[data-lotaje-companion]
+  .lotaje-answer-row
+  .lotaje-copy-action--copied
+  .lotaje-copy-glyph--copy {
+  display: none;
+}
+html[data-lotaje-companion]
+  .lotaje-answer-row
+  .lotaje-copy-action--copied
+  .lotaje-copy-glyph--check {
+  display: block;
+}
 html[data-lotaje-companion] .lotaje-answer-row .lotaje-copy-feedback {
   position: absolute;
   width: 1px;
