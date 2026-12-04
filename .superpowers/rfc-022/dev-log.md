@@ -58,7 +58,8 @@
 | F2 T5 browser fixes | done | `8c621fc` | **209 / 2857** (+1) | toggle look, total alignment, status row, narrow units; desktop re-verified in the browser |
 | F3 narrow editor row | done | `3ca9ca6` (browser NOT PASS) + `5c76748` | 209 / 2857 | size field clipped at a 327 px root; the first fix's `auto` track was inflated by the spanning % field (size input 0 px); `5c76748` fixed track `16px 1fr 5.5rem 28px` — browser PASS both modes, ≥ 560 px unchanged; orchestrator re-ran tsc app 0, tsc spec 0, lint 0, format:check 0 |
 | Final audit #3 | **NOT PASS** (1 High, 1 Medium, 3 Low) | audited `ce869c9` | re-verified 209 / 2857 (only failure: pre-existing `candles-writer` 25k timeout, reproduced at `bea7fac`); build 0, 676.11 kB initial (= base); 13 mutation checks all red | see "Final audit #3" below |
-| F4 audit #3 fixes | in progress | | | H-1 narrow answer rows, M-1 mount focus (O4), L-1 narrow asset cell |
+| F4 audit #3 fixes | done | `2f8f710` (H-1) · `e1b842b` (L-1) · `059b3d4` (M-1 / O4) | **209 / 2860** (+3) — 2859 pass; the only failure is the pre-existing `candles-writer` 25k timeout (orchestrator: 2 of 2 runs with the dev server stopped and no node process running; implementer 3 of 3) | browser PASS (below); F4-b red → green (2 red against the old code); `lotaje-cuentas.css` 13 688 B minified |
+| Final audit #4 | pending | | | focused re-audit of F4 + whole-branch invariants |
 
 ## Wave 1 notes
 
@@ -245,6 +246,24 @@ pre-run specs (besides IN-01/IN-10) zero-diff vs `origin/develop`.
   stop value, so the rows the defect lives in never rendered.
 - `candles-writer` 25k timeout: no-fix in RFC-022 (pre-run spec, untouched file, pre-existing);
   follow-up outside the run = an explicit timeout on that test.
+
+## F4 notes (`2f8f710`, `e1b842b`, `059b3d4`)
+
+- **Browser check (orchestrator), 8 accounts per-account, stop distance 150 set, rows rendered:**
+  - 327 px root: rows `144px 118px` (name · lots, then risk · feedback); every row's and the
+    total's right edge = result body's right edge (325); names 144/144 (client/scroll); the
+    honest-state row wraps in full; «No se pudo copiar — selecciona y copia» on its own full-width
+    line below the risk (top 471 > risk bottom 467); «Copiado» (clipboard stubbed in-page for
+    the check) on line 2 right, 207–325 vs risk 51–195 — no overlap.
+  - 430 px root: names 247/247, all right edges = body right (428); summary grid one 378 px
+    column, asset cell = accounts bar = 378 px (L-1 closed).
+  - 857 px root: rows and total `400px 104px 144px 80px`; every risk right edge = total value
+    right edge (767) — ≥ 560 px unchanged.
+  - Cold start (M-1/O4): no asset → `BUTTON.lotaje-asset-trigger`; asset set + account 1 size
+    blank → `BUTTON.lotaje-accounts-toggle`; both visible, no `[hidden]` ancestor.
+- **This-run assertions changed:** none; F4-b adds 3 tests to `lotaje-view.redesign-b.spec.ts`
+  (2 red against the old code, single-account guard green both ways).
+- The owner's calculator storage was restored after the checks.
 
 ## FINAL-AUDIT ATTENTION
 
