@@ -426,6 +426,29 @@ describe('lotaje-view: page redesign B (RFC-022 T5)', () => {
     });
   });
 
+  describe('mount focus is reachable (F4-b)', () => {
+    /** A hidden ancestor makes `focus()` a no-op in a real browser (jsdom accepts it). */
+    const reachable = (doc: Document) =>
+      doc.activeElement !== null && doc.activeElement.closest('[hidden]') === null;
+
+    it('multi + no asset: focuses the asset trigger', () => {
+      const doc = mountPage(multi(), { ...XAU, symbolText: '' });
+      expect(doc.activeElement).toBe(q(doc, '.lotaje-asset-trigger'));
+      expect(reachable(doc)).toBe(true);
+    });
+
+    it('multi + asset set + account 1 size blank: focuses the «Editar cuentas» toggle', () => {
+      const doc = mountPage(multi(), { ...XAU, balanceText: '' });
+      expect(doc.activeElement).toBe(toggle(doc));
+      expect(reachable(doc)).toBe(true);
+    });
+
+    it('single account cold start still focuses #lotaje-balance', () => {
+      const doc = mountPage(INITIAL_ACCOUNTS, { ...XAU, balanceText: '' });
+      expect(doc.activeElement).toBe(q(doc, '#lotaje-balance'));
+    });
+  });
+
   describe('companion is unchanged', () => {
     it('has no status line, no editor, no toggle, and keeps the old total text', () => {
       const doc = freshDoc(true);

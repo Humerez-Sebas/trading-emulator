@@ -2108,14 +2108,22 @@ export function mount(doc: Document, win: Window, ...rest: [LotajeState?, Accoun
   // COLLAPSED disclosure, where `focus()` is a no-op (a `hidden` subtree is
   // not focusable); the honest first stop there is the asset trigger, which
   // is also the one control an unrestored state is actually missing.
+  // Page with several accounts: account 1's size lives in the editor, which is
+  // `hidden` at mount, so `focus()` there is a no-op. Land on the asset trigger
+  // when the asset is what is missing, else on the toggle that reveals the field.
+  const pageMultiUnrestored = !restored && !companionHost && refs.accounts.bar !== null;
   const initialInput: HTMLInputElement | null = !restored
-    ? companionHost
+    ? companionHost || pageMultiUnrestored
       ? null
       : refs.balanceInput
     : refs.questionFields.method === 'distance'
       ? refs.questionFields.input
       : refs.questionFields.sl;
-  const initialFocus: HTMLElement = initialInput ?? refs.assetTrigger;
+  const initialFocus: HTMLElement =
+    initialInput ??
+    (pageMultiUnrestored && currentState.symbolText.trim() !== ''
+      ? (refs.accounts.bar?.toggle ?? refs.assetTrigger)
+      : refs.assetTrigger);
   initialFocus.focus();
   if (initialInput && doc.activeElement === initialInput) initialInput.select();
 }
