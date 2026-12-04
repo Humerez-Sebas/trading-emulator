@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GENERATED_ASSETS } from '@humerez-sebas/sizing-kernel';
 import { COMPANION_HEIGHT, COMPANION_WIDTH } from './companion-window';
 import { getMountedState, getMountedWindow, LOTAJE_MOUNT_ID, mount, unmount } from './lotaje-view';
+import { LOTAJE_ACCOUNTS_STORAGE_KEY } from './accounts-persistence';
 import { LOTAJE_STORAGE_KEY } from './persistence';
 import { INITIAL_STATE, type LotajeState } from './sizing-view-model';
 
@@ -1728,8 +1729,9 @@ describe('lotaje-view: mount/unmount', () => {
 
     mount(doc, win);
 
-    expect(storage.getItem).toHaveBeenCalledTimes(1);
+    expect(storage.getItem).toHaveBeenCalledTimes(2); // RFC-022 D.22.5: owner-authorized 2026-12-04 — second read is the accounts key
     expect(storage.getItem).toHaveBeenCalledWith(LOTAJE_STORAGE_KEY);
+    expect(storage.getItem).toHaveBeenCalledWith(LOTAJE_ACCOUNTS_STORAGE_KEY); // RFC-022 D.22.5: owner-authorized 2026-12-04 — second read is the accounts key
     expect(storage.setItem).not.toHaveBeenCalled();
     const balance = doc.querySelector<HTMLInputElement>('input[name="balance"]')!;
     expect(balance.value).toBe('10000');
@@ -2029,7 +2031,8 @@ describe('lotaje-view: mount/unmount', () => {
     mount(doc, win);
     setValue(doc, 'balance', '30000');
 
-    expect(storage.getItem).toHaveBeenCalledTimes(1);
+    expect(storage.getItem).toHaveBeenCalledTimes(2); // RFC-022 D.22.5: owner-authorized 2026-12-04 — second read is the accounts key
+    expect(storage.getItem).toHaveBeenCalledWith(LOTAJE_ACCOUNTS_STORAGE_KEY); // RFC-022 D.22.5: owner-authorized 2026-12-04 — second read is the accounts key
     expect(storage.setItem).toHaveBeenCalledTimes(1);
     expect(ambientGetItemSpy).not.toHaveBeenCalled();
     expect(ambientSetItemSpy).not.toHaveBeenCalled();

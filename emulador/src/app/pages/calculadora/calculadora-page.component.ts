@@ -48,7 +48,10 @@ import { isCompanionActive, reattachHost } from '../../lotaje/companion-window';
   // with the rest of the app.
   encapsulation: ViewEncapsulation.None,
   templateUrl: './calculadora-page.component.html',
-  styleUrl: './calculadora-page.component.css',
+  // RFC-022: the multi-account rules live in their own file — the main sheet sits at
+  // its 20 kB `anyComponentStyle` budget. `styleUrl` and `styleUrls` cannot be mixed, so both
+  // files are listed here, in cascade order.
+  styleUrls: ['./calculadora-page.component.css', './lotaje-cuentas.css'],
 })
 export class CalculadoraPageComponent implements AfterViewInit, OnDestroy {
   private readonly doc = inject(DOCUMENT);

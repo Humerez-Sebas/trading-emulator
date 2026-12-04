@@ -53,9 +53,45 @@
  *     gets back when it closes;
  *   - whether the result block carries its page-only title/hint/note.
  *
+ * RFC-022 (multi-account): a second module-level state, `currentAccounts`
+ * (`./accounts-model`), sits beside `currentState` with its own choke point
+ * (`transitionAccounts`) and its own persisted key (`./accounts-persistence`).
+ * Account 1 IS `currentState` (D.22.1): its size/risk inputs are the same
+ * `#lotaje-balance` / `#lotaje-risk` elements in every mode, reparented into
+ * its account row when there are several accounts. `./accounts-view` builds the
+ * accounts section and the multi-row answer; this file decides when to rebuild
+ * (discrete actions that change the section's structure) and when to sync in
+ * place (everything typed).
+ *
  * Still no second mount, no second state, no host-injected configuration.
  */
 import { GENERATED_ASSETS, resolveAsset } from '@humerez-sebas/sizing-kernel';
+import {
+  INITIAL_ACCOUNTS,
+  PRIMARY_ACCOUNT_ID,
+  addAccount,
+  deriveAccounts,
+  isMultiAccount,
+  removeExtraAccount,
+  removePrimaryAccount,
+  setPrimaryEnabled,
+  setPrimaryName,
+  setRiskMode,
+  updateExtraAccount,
+  type AccountsState,
+  type MultiAccountDerived,
+  type RiskMode,
+} from './accounts-model';
+import { loadLotajeAccounts, saveLotajeAccounts } from './accounts-persistence';
+import {
+  accountsStructureKey,
+  buildMultiAnswerBody,
+  isAccountNumericInput,
+  renderAccountsSection,
+  syncAccountsSection,
+  type AccountsCallbacks,
+  type AccountsSectionRefs,
+} from './accounts-view';
 import { assetDisplay } from './asset-catalog';
 import { openCompanionWindow } from './companion-window';
 import {
@@ -66,7 +102,7 @@ import {
   type LotajeState,
   type Method,
 } from './sizing-view-model';
-import { formatLots, formatMoney } from './format';
+import { DASH, formatLots, formatMoney } from './format';
 import { parseDecimal } from './parse-decimal';
 import { loadLotajeContext, saveLotajeContext } from './persistence';
 
@@ -88,6 +124,7 @@ export const LOTAJE_MOUNT_ID = 'lotaje-mount';
 // cycles across many test fixtures under the suite's isolate:false runner
 // (docs/engineering/testing.md) can never leak state between specs.
 let currentState: LotajeState = INITIAL_STATE;
+let currentAccounts: AccountsState = INITIAL_ACCOUNTS;
 let currentDoc: Document | null = null;
 let currentWindow: Window | null = null;
 let currentRoot: HTMLElement | null = null;
@@ -129,6 +166,13 @@ interface Refs {
   balanceInput: HTMLInputElement;
   riskPctInput: HTMLInputElement;
   riskUsd: HTMLElement;
+  /** The three risk cells plus account 1's field wrappers (RFC-022 reparents them). */
+  riskFields: RiskFields;
+  /** RFC-022 — host element of the accounts section; its CONTENT is rebuilt, never the element. */
+  accountsRoot: HTMLElement;
+  accounts: AccountsSectionRefs;
+  /** `accountsStructureKey` the current section was built for. */
+  accountsKey: string;
   /**
    * Companion-only (`null` on the page): the header disclosure that holds the
    * three risk cells there. Both refs are present or both are absent — the
@@ -163,6 +207,15 @@ export function getMountedWindow(): Window | null {
  */
 export function getMountedState(): LotajeState {
   return currentState;
+}
+
+/**
+ * RFC-022: the accounts counterpart of `getMountedState`. The companion adapter
+ * reads it next to the state, before `mount()` resets both, so typed-but-
+ * unsaved extra balances travel with the view (T4 wires the call sites).
+ */
+export function getMountedAccounts(): AccountsState {
+  return currentAccounts;
 }
 
 // ---- icons -----------------------------------------------------------------
@@ -313,18 +366,54 @@ function transitionState(next: LotajeState): void {
   const previous = currentState;
   currentState = next;
   render();
-  const contextChanged =
-    previous.balanceText !== currentState.balanceText ||
-    previous.riskPctText !== currentState.riskPctText ||
-    previous.symbolText !== currentState.symbolText ||
-    previous.method !== currentState.method;
-  if (contextChanged && currentWindow) {
+  if (hasContextChange(previous, currentState) && currentWindow) {
     saveLotajeContext(currentWindow, currentState);
   }
 }
 
+/** The persisted CONTEXT fields (balance/risk/symbol/method) — see `transitionState`. */
+function hasContextChange(previous: LotajeState, next: LotajeState): boolean {
+  return (
+    previous.balanceText !== next.balanceText ||
+    previous.riskPctText !== next.riskPctText ||
+    previous.symbolText !== next.symbolText ||
+    previous.method !== next.method
+  );
+}
+
 function setState(patch: Partial<LotajeState>): void {
   transitionState({ ...currentState, ...patch });
+}
+
+/**
+ * RFC-022 — the single choke point for every `AccountsState` change, the twin
+ * of `transitionState`: assign, render, then persist only when the reference
+ * actually changed (every model operation returns the SAME reference for a
+ * no-op). Best-effort like the context save; a failure never rolls back.
+ */
+function transitionAccounts(next: AccountsState): void {
+  const previous = currentAccounts;
+  currentAccounts = next;
+  render();
+  if (next !== previous && currentWindow) {
+    saveLotajeAccounts(currentWindow, next);
+  }
+}
+
+/**
+ * The one operation that changes both sides at once — removing account 1
+ * promotes an extra into `LotajeState` (D.22.1). One assignment pair, ONE
+ * render, then each changed side persists.
+ */
+function transitionBoth(nextState: LotajeState, nextAccounts: AccountsState): void {
+  const previousState = currentState;
+  const previousAccounts = currentAccounts;
+  currentState = nextState;
+  currentAccounts = nextAccounts;
+  render();
+  if (!currentWindow) return;
+  if (hasContextChange(previousState, currentState)) saveLotajeContext(currentWindow, currentState);
+  if (nextAccounts !== previousAccounts) saveLotajeAccounts(currentWindow, nextAccounts);
 }
 
 function onBalanceInput(e: Event): void {
@@ -588,6 +677,131 @@ function onMethodToggleKeyDown(event: KeyboardEvent): void {
   refs.methodOptions[next].focus();
 }
 
+// ---- accounts (RFC-022) -----------------------------------------------------
+/**
+ * Handlers read live module state at event time, like every other handler in
+ * this file. Account 1 (`PRIMARY_ACCOUNT_ID`) routes to `LotajeState`'s own
+ * fields or to the primary-only model operations; its size/risk INPUTS are the
+ * original elements with their original `input` listeners, so only name,
+ * include and remove arrive here for it.
+ */
+function onAddAccountClick(): void {
+  const next = addAccount(currentAccounts, currentState.riskPctText);
+  if (next === currentAccounts) return;
+  transitionAccounts(next);
+  // The size is the one thing a new account is missing.
+  refs?.accounts.rows[refs.accounts.rows.length - 1]?.balanceInput.focus();
+}
+
+function onRiskModeSelect(mode: RiskMode): void {
+  if (currentAccounts.riskMode === mode) return;
+  transitionAccounts(setRiskMode(currentAccounts, mode));
+  // The structure was rebuilt: the control the user just used is a new element.
+  refs?.accounts.modeOptions?.[mode].focus();
+}
+
+/** Same radio-group semantics as the method toggle: arrows select the other mode. */
+function onRiskModeKeyDown(event: KeyboardEvent): void {
+  if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+  if (
+    event.key !== 'ArrowLeft' &&
+    event.key !== 'ArrowRight' &&
+    event.key !== 'ArrowUp' &&
+    event.key !== 'ArrowDown'
+  ) {
+    return;
+  }
+  event.preventDefault();
+  onRiskModeSelect(currentAccounts.riskMode === 'shared' ? 'per-account' : 'shared');
+}
+
+function onAccountToggle(id: string, enabled: boolean): void {
+  transitionAccounts(
+    id === PRIMARY_ACCOUNT_ID
+      ? setPrimaryEnabled(currentAccounts, enabled)
+      : updateExtraAccount(currentAccounts, id, { enabled }),
+  );
+}
+
+function onAccountName(id: string, name: string): void {
+  transitionAccounts(
+    id === PRIMARY_ACCOUNT_ID
+      ? setPrimaryName(currentAccounts, name)
+      : updateExtraAccount(currentAccounts, id, { name }),
+  );
+}
+
+function onAccountRemove(id: string): void {
+  if (id === PRIMARY_ACCOUNT_ID) {
+    const removed = removePrimaryAccount(currentState, currentAccounts);
+    if (removed.state === currentState && removed.accounts === currentAccounts) return;
+    transitionBoth(removed.state, removed.accounts);
+  } else {
+    const next = removeExtraAccount(currentAccounts, id);
+    if (next === currentAccounts) return;
+    transitionAccounts(next);
+  }
+  // The row that held focus is gone; the add control is the stable landing spot.
+  refs?.accounts.addButton?.focus();
+}
+
+const ACCOUNTS_CALLBACKS: AccountsCallbacks = {
+  onAdd: onAddAccountClick,
+  onModeSelect: onRiskModeSelect,
+  onModeKeyDown: onRiskModeKeyDown,
+  onToggle: onAccountToggle,
+  onName: onAccountName,
+  onBalance: (id, balanceText) =>
+    transitionAccounts(updateExtraAccount(currentAccounts, id, { balanceText })),
+  onRisk: (id, riskPctText) =>
+    transitionAccounts(updateExtraAccount(currentAccounts, id, { riskPctText })),
+  onRemove: onAccountRemove,
+};
+
+/**
+ * Builds the accounts section for `currentAccounts` into `root` and arranges
+ * account 1's reparentable pieces to match. Called at mount and whenever the
+ * structure key changes — never while typing.
+ *
+ * Order matters: account 1's field wrappers are first returned to their
+ * summary cells, because the section's root is cleared inside
+ * `renderAccountsSection` and anything still parented there would be destroyed
+ * (taking its listeners with it). Then the cells that no longer own a control
+ * are hidden, the USD cell is relabelled, and the section re-adopts the
+ * wrappers into account 1's row.
+ */
+function buildAccountsStructure(
+  doc: Document,
+  fields: RiskFields,
+  root: HTMLElement,
+  multi: MultiAccountDerived,
+): AccountsSectionRefs {
+  fields.balanceCell.append(fields.balanceField);
+  fields.riskCell.append(fields.riskField);
+
+  const several = isMultiAccount(currentAccounts);
+  const perAccount = several && currentAccounts.riskMode === 'per-account';
+  fields.balanceCell.hidden = several;
+  fields.riskCell.hidden = perAccount;
+  fields.riskUsdLabel.textContent = several ? 'Riesgo total' : 'Riesgo en USD';
+  fields.balanceCell.parentElement?.classList.toggle('lotaje-summary--multi', several);
+
+  return renderAccountsSection(
+    doc,
+    root,
+    { accounts: currentAccounts, derived: multi },
+    ACCOUNTS_CALLBACKS,
+    buildIcon,
+    {
+      balanceField: fields.balanceField,
+      balanceInput: fields.balanceInput,
+      riskField: fields.riskField,
+      riskInput: fields.riskPctInput,
+    },
+    !companionHost,
+  );
+}
+
 /**
  * Wired to the «Abrir mini calculadora» trigger. `currentDoc`/`currentWindow`
  * are read at CLICK time (the stable-identity pattern this module already uses
@@ -629,6 +843,7 @@ function onRootFocusIn(event: FocusEvent): void {
   const numericTarget =
     target === refs.balanceInput ||
     target === refs.riskPctInput ||
+    isAccountNumericInput(target) ||
     (refs.questionFields.method === 'distance'
       ? target === refs.questionFields.input
       : target === refs.questionFields.entry || target === refs.questionFields.sl);
@@ -702,6 +917,7 @@ function onRootKeyDown(event: KeyboardEvent): void {
     const editableTarget =
       event.target === refs.balanceInput ||
       event.target === refs.riskPctInput ||
+      isAccountNumericInput(event.target) ||
       (refs.questionFields.method === 'distance'
         ? event.target === refs.questionFields.input
         : event.target === refs.questionFields.entry || event.target === refs.questionFields.sl);
@@ -737,11 +953,13 @@ function clearFeedbackTimer(): void {
 
 function clearCurrentCopyFeedback(): void {
   clearFeedbackTimer();
+  // RFC-022: with several answer rows there can be several of each — clear them all.
   currentRoot
-    ?.querySelector('.lotaje-copy-action--copied')
-    ?.classList.remove('lotaje-copy-action--copied');
-  const feedback = currentRoot?.querySelector<HTMLElement>('.lotaje-copy-feedback');
-  if (feedback) feedback.textContent = '';
+    ?.querySelectorAll('.lotaje-copy-action--copied')
+    .forEach((button) => button.classList.remove('lotaje-copy-action--copied'));
+  currentRoot?.querySelectorAll<HTMLElement>('.lotaje-copy-feedback').forEach((feedback) => {
+    feedback.textContent = '';
+  });
 }
 
 function invalidateCopyAttempt(): void {
@@ -1078,6 +1296,14 @@ interface RiskFields {
   readonly balanceInput: HTMLInputElement;
   readonly riskPctInput: HTMLInputElement;
   readonly riskUsd: HTMLElement;
+  /**
+   * RFC-022: the `.lotaje-field` wrappers that hold account 1's inputs (the
+   * pieces reparented into its account row) and the derived cell's label
+   * (relabelled «Riesgo total» with several accounts).
+   */
+  readonly balanceField: HTMLElement;
+  readonly riskField: HTMLElement;
+  readonly riskUsdLabel: HTMLElement;
 }
 
 function buildRiskFields(doc: Document, state: LotajeState, derived: LotajeDerived): RiskFields {
@@ -1116,6 +1342,7 @@ function buildRiskFields(doc: Document, state: LotajeState, derived: LotajeDeriv
   const riskUsd = doc.createElement('span');
   riskUsd.className = 'lotaje-risk-usd';
   riskUsd.textContent = formatMoney(derived.requestedRiskUsd);
+  const riskUsdLabel = buildLabel(doc, 'Riesgo en USD');
 
   return {
     balanceCell: buildSummaryCell(
@@ -1130,10 +1357,13 @@ function buildRiskFields(doc: Document, state: LotajeState, derived: LotajeDeriv
       buildLabel(doc, 'Riesgo por operación', 'lotaje-risk'),
       riskField,
     ),
-    riskUsdCell: buildSummaryCell(doc, 'risk-usd', buildLabel(doc, 'Riesgo en USD'), riskUsd),
+    riskUsdCell: buildSummaryCell(doc, 'risk-usd', riskUsdLabel, riskUsd),
     balanceInput,
     riskPctInput,
     riskUsd,
+    balanceField,
+    riskField,
+    riskUsdLabel,
   };
 }
 
@@ -1527,7 +1757,11 @@ function buildZoneAnswer(
 function render(): void {
   if (!refs || !currentDoc) return;
   invalidateCopyAttempt();
-  const derived = deriveLots(currentState);
+  // Row 0 IS account 1: its `derived` is exactly `deriveLots(currentState)`, which
+  // every single-account path below already used (RFC-022 D.22.3).
+  const multi = deriveAccounts(currentState, currentAccounts);
+  const derived = multi.rows[0].derived;
+  const several = isMultiAccount(currentAccounts);
 
   // Zone 1 — sync in place, never recreated.
   syncValue(refs.balanceInput, currentState.balanceText);
@@ -1542,8 +1776,26 @@ function render(): void {
       String(option.getAttribute('data-symbol') === canonicalSymbol),
     );
   }
-  refs.riskUsd.textContent = formatMoney(derived.requestedRiskUsd);
+  // With several accounts the derived cell is the TOTAL requested risk across the
+  // valid enabled accounts; a dash when none yields a figure.
+  refs.riskUsd.textContent = several
+    ? multi.validEnabledCount > 0
+      ? formatMoney(multi.totalRequestedRiskUsd)
+      : DASH
+    : formatMoney(derived.requestedRiskUsd);
   refs.symbolBadge.hidden = !derived.isHeuristic;
+
+  // Accounts section — rebuilt ONLY when its structure changes (an account was
+  // added/removed or the risk mode switched: discrete actions, never a
+  // keystroke); otherwise values are synced in place so the field being typed
+  // into keeps its focus and caret.
+  const accountsKey = accountsStructureKey(currentAccounts);
+  if (accountsKey !== refs.accountsKey) {
+    refs.accounts = buildAccountsStructure(currentDoc, refs.riskFields, refs.accountsRoot, multi);
+    refs.accountsKey = accountsKey;
+  } else {
+    syncAccountsSection(refs.accounts, { accounts: currentAccounts, derived: multi });
+  }
 
   // Zone 2 — rebuilt ONLY on an actual method change (a discrete click, never
   // an implicit side effect of typing a keystroke); otherwise synced in place
@@ -1565,10 +1817,31 @@ function render(): void {
   syncMethodOptions(refs.methodOptions, currentState.method);
 
   // Zone 3 — pending copy work is invalidated above, then the subtree is rebuilt.
-  buildZoneAnswerBody(currentDoc, refs.answerContainer, derived);
+  if (several) {
+    buildMultiAnswerBody(currentDoc, refs.answerContainer, multi, {
+      companion: companionHost,
+      icon: buildIcon,
+      onCopy: onCopyActionClick,
+    });
+  } else {
+    buildZoneAnswerBody(currentDoc, refs.answerContainer, derived);
+  }
 }
 
 // ---- mount / unmount --------------------------------------------------------
+/**
+ * The 4th `mount` argument is an in-process hand-off (`getMountedAccounts()`
+ * read by the companion adapter), not stored data, so the guard is shallow: a
+ * non-null object whose `extras` is an array. Anything else is the cold start.
+ */
+function isAccountsState(value: unknown): value is AccountsState {
+  return (
+    value !== null &&
+    typeof value === 'object' &&
+    Array.isArray((value as Partial<Record<keyof AccountsState, unknown>>).extras)
+  );
+}
+
 /**
  * Builds the Lotaje view into `doc`. An explicit third argument (including an
  * explicit `undefined`) is guarded per field and used as-is, never consulting
@@ -1585,7 +1858,7 @@ function render(): void {
  * above). Looks for an existing `#lotaje-mount` container in `doc`; creates one
  * on `doc.body` if none exists.
  */
-export function mount(doc: Document, win: Window, ...rest: [LotajeState?]): void {
+export function mount(doc: Document, win: Window, ...rest: [LotajeState?, AccountsState?]): void {
   unmount();
 
   let container = doc.getElementById(LOTAJE_MOUNT_ID);
@@ -1623,6 +1896,15 @@ export function mount(doc: Document, win: Window, ...rest: [LotajeState?]): void
       typeof supplied.entryText === 'string' ? supplied.entryText : INITIAL_STATE.entryText,
     slText: typeof supplied.slText === 'string' ? supplied.slText : INITIAL_STATE.slText,
   };
+  // RFC-022: accounts follow the same arity rule as the state. Omitted → load
+  // from the mounted `win`; any explicit state argument → no storage at all and
+  // the accounts are the 4th argument (a carried hand-off) or the cold start.
+  currentAccounts =
+    rest.length === 0
+      ? loadLotajeAccounts(win)
+      : isAccountsState(rest[1])
+        ? rest[1]
+        : INITIAL_ACCOUNTS;
   assetMenuOpen = false;
   riskSettingsOpen = false;
   companionHost = isCompanionDocument(doc);
@@ -1649,6 +1931,20 @@ export function mount(doc: Document, win: Window, ...rest: [LotajeState?]): void
   const zone2 = buildZoneQuestion(doc, currentState, derived);
   const zone3 = buildZoneAnswer(doc, derived, companionHost);
 
+  // The accounts section lives AFTER the summary row on the page and at the end
+  // of the risk-settings disclosure in the companion — the same host that took
+  // the three risk cells above. Its content is built once the host exists.
+  const accountsRoot = doc.createElement('div');
+  accountsRoot.className = 'lotaje-accounts-section';
+  if (header.riskSettingsPanel) header.riskSettingsPanel.append(accountsRoot);
+  else zone1.root.append(accountsRoot);
+  const accounts = buildAccountsStructure(
+    doc,
+    riskFields,
+    accountsRoot,
+    deriveAccounts(currentState, currentAccounts),
+  );
+
   root.append(header.root, zone1.root, zone2.root, zone3.root);
   container.append(root);
   currentRoot = root;
@@ -1663,6 +1959,10 @@ export function mount(doc: Document, win: Window, ...rest: [LotajeState?]): void
     balanceInput: riskFields.balanceInput,
     riskPctInput: riskFields.riskPctInput,
     riskUsd: riskFields.riskUsd,
+    riskFields,
+    accountsRoot,
+    accounts,
+    accountsKey: accountsStructureKey(currentAccounts),
     riskSettingsTrigger: header.riskSettingsTrigger,
     riskSettingsPanel: header.riskSettingsPanel,
     questionFieldsContainer: zone2.questionFieldsContainer,
@@ -1673,6 +1973,10 @@ export function mount(doc: Document, win: Window, ...rest: [LotajeState?]): void
 
   root.addEventListener('focusin', onRootFocusIn);
   root.addEventListener('keydown', onRootKeyDown);
+
+  // Zone 3 above was built for a single account; carried or restored extras
+  // need the multi-row answer and the total, so run the one render path.
+  if (isMultiAccount(currentAccounts)) render();
 
   // On the page, an unrestored context starts on the account field — it is
   // the first thing to fill in. In the companion that field lives inside a
@@ -1716,6 +2020,7 @@ export function unmount(): void {
   currentDoc = null;
   currentWindow = null;
   currentState = INITIAL_STATE;
+  currentAccounts = INITIAL_ACCOUNTS;
   assetMenuOpen = false;
   riskSettingsOpen = false;
   companionHost = false;
