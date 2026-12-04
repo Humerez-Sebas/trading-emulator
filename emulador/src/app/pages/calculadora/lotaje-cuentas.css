@@ -376,7 +376,7 @@
 }
 
 /* Narrow: the column header is hidden, so each field shows its own unit. */
-@container lotaje (max-width: 559px) {
+@container lotaje (width < 560px) {
   .lotaje-summary:has(> .lotaje-summary-cell--accounts) {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -529,7 +529,7 @@
 /* Narrow: everything stays inside the card. Line 1 = name · lots + copy; line 2
    = actual risk · «Copiado»; a failure message and the honest states take a
    full line and wrap. */
-@container lotaje (max-width: 559px) {
+@container lotaje (width < 560px) {
   .lotaje-answer-rows--page .lotaje-answer-row,
   .lotaje-answer-total--page {
     grid-template-columns: minmax(0, 1fr) auto;
@@ -553,7 +553,6 @@
   .lotaje-answer-rows--page .lotaje-copy-feedback {
     grid-column: 2;
     grid-row: 2;
-    text-align: right;
   }
   .lotaje-answer-rows--page
     .lotaje-copy-action:not(.lotaje-copy-action--copied)
