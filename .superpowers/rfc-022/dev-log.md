@@ -63,8 +63,12 @@
 | Final audit #3 | **NOT PASS** (1 High, 1 Medium, 3 Low) | audited `ce869c9` | re-verified 209 / 2857 (only failure: pre-existing `candles-writer` 25k timeout, reproduced at `bea7fac`); build 0, 676.11 kB initial (= base); 13 mutation checks all red | see "Final audit #3" below |
 | F4 audit #3 fixes | done | `2f8f710` (H-1) · `e1b842b` (L-1) · `059b3d4` (M-1 / O4) | **209 / 2860** (+3) — 2859 pass; the only failure is the pre-existing `candles-writer` 25k timeout (orchestrator: 2 of 2 runs with the dev server stopped and no node process running; implementer 3 of 3) | browser PASS (below); F4-b red → green (2 red against the old code); `lotaje-cuentas.css` 13 688 B minified |
 | Final audit #4 | **PASS** (3 Low) | audited `07b1e8b` | re-verified 209 / 2860: run 1 exit 1 (only `candles-writer` 25k, 5053 ms), run 2 exit 0 (2860/2860), file alone 9/9; build 0 (676.11 kB initial = base; calculadora chunk 78.02 kB); 3 mutation checks red | see "Final audit #4" below |
-| T6 companion redesign C | in progress | | | owner decision 2026-12-05; plan T6 |
 | F5 audit #4 Lows | done | `1169a25` (L4-1, L4-2) · `6541af8` (L4-3, docs) | **209 / 2860** | orchestrator re-ran ALL gates fresh: tsc app 0, tsc spec 0, ng test 0 (2860/2860, flake did not fire), lint 0, format:check 0, build 0 (676.11 kB initial, calculadora chunk 78.00 kB, no vitest in `dist`), import grep empty; built chunk keeps `@container lotaje (width < 560px)`; browser: narrow rows still apply at a 327 px root (`144px 118px`, all right edges = body right); `lotaje-cuentas.css` 13 665 B minified. Per audit #4, no re-audit needed for these Lows |
+| T6 companion redesign C | done (browser **NOT PASS** → F6) | `1c0bcef` (feat) · `29c3d18` (specs) | **210 / 2898** (+1 file, +38) | owner decision 2026-12-05; plan T6. The implementer reported all gates 0 (tsc app, tsc spec, ng test, lint, format:check, build) and an empty import grep. New spec 41 tests: red 28 / green 41. `lotaje-cuentas.css` 13 665 → 18 092 B minified; page CSS untouched. The browser check found 2 High, 3 Medium and 3 Low defects (see «T6 notes») |
+| F6 T6 browser fixes | done (browser **NOT PASS** → F7) | `b423782` | **210 / 2900** (+2: F6-5 empty-stop hint, red 1 → green) | F6-1 (stop field single column), F6-3 (name 117 px), F6-4 (copied row 29 px), F6-5/6/7 fixed. The browser showed EVERY row at 50 px: the empty inline live region made a ~21 px line box, so 8 accounts measured 494. The invalid-row name was 0 px (a reason spanning an `auto` track). The stepper visual order didn't match focus order. `lotaje-cuentas.css` reached 19 933 B (67 B of headroom). One this-run assertion changed: the «same reason once» test uses stop `-5`, because `''` now shows the F6-5 hint |
+| F7 T6 browser fixes | done (browser NOT PASS, F7-5 only → F8) | `42f3892` | **210 / 2900** | The companion rules moved to the new `lotaje-companion.css`, listed third in `styleUrls`. Minified: companion 9 894 B · cuentas 11 542 B · page 19 903 B (untouched), with no component-style warning. Every companion selector carries `#lotaje-mount`. Measured (dark + light): 8 accounts in both modes fit (root bottom 326, rows 29); names full; steppers −/label/field/+ match focus order; invalid row 2 lines; «Sin activo» in the UI font. NOT fixed: F7-5. The note and «Listo» rules targeted the panel, but they live inside `.lotaje-accounts-section`, so 8-account settings still scroll (364) and «Listo» went full-width |
+| F8 settings footer | done — browser **PASS** | `f2967df` | **210 / 2900** | `lotaje-companion.css` 10 049 B minified. All 13 harness states have no scroll and no horizontal overflow (scrollHeight 340 / scrollWidth 320 in each). 8-account per-account settings: «Listo» 250..308, bottom 332 ≤ 340, compact in all three modes. The rows are 29 px, except a failure row (47) and invalid / floor rows (64 / 73) by design. Evidence: `mockups/mini-c-implementada.jpg`. Orchestrator gates fresh at `f2967df`, all exit 0: tsc app, tsc spec, ng test (**210 / 2900**, flake did not fire), lint, format:check, build (676.11 kB initial = base; calculadora chunk 90.00 kB; no component-style warning); import grep empty |
+| Final audit #5 | pending | | | whole branch, T6 + F6–F8 |
 
 ## Wave 1 notes
 
@@ -292,7 +296,94 @@ run. Follow-up outside RFC-022: explicit timeout on that one test (pre-run spec 
 | L4-2 | Low | `(max-width: 559px)` / `(min-width: 560px)` leave a fractional band (e.g. 559.09 px at zoom) where neither query matches | F5: `(width < 560px)` range syntax for every page pair in `lotaje-cuentas.css`; the page CSS's own 299/300 band is out of scope |
 | L4-3 | Low (docs) | O4 lived only in the ledger; RFC said nothing about cold-start focus in multi mode | Fixed: D.22.4 amendment now states the O4 rule and the narrow two-line answer layout; §6's stale «648 kB» → 676.11 kB measured at base |
 
+## T6 notes (`1c0bcef`, `29c3d18`)
+
+**Implementation, as reported by the implementer and checked against the diff stat.**
+
+- `lotaje-view.ts`:
+  - companion header: a visually-hidden identity `h1`, `.lotaje-header-asset` (mark + ticker, or a muted «Sin activo»), ⚙, ×;
+  - no asset trigger/menu, no method toggle, no context zone (`Refs.assetTrigger` / `assetMenu` / `methodOptions` are now nullable);
+  - a carried `prices` method converts through `switchMethod` + `transitionState` before the DOM exists, so there is exactly one write;
+  - `Alt+M` / `Alt+S` removed (inert, no `preventDefault`);
+  - companion mount focus = the stop field;
+  - the risk panel is a sibling of the zones (the zones get `hidden` while it is open);
+  - `addOutsidePressHandler` now takes an `insideOf` getter.
+- `accounts-view.ts`:
+  - `renderCompanionRisk` (per-account / shared / single);
+  - `buildCompanionAnswerRow`: the whole row is the button, «Copiar {lots} lotes de {name}», «Copiado» + check while `--copied`, the failure line under the row, an invalid row = muted name + reason, the floor warning on its own line, no total.
+  - The page `buildAnswerRow` was edited (the risk span is now unconditional). The page DOM is proven by 3 baseline dumps from `ad4fc9f` (single / per-account / shared) in the new spec.
+- «Valor aproximado…» was never in the companion: it is the page-only `lotaje-result-note`, and a pre-run spec pins its absence in the companion. Nothing changed.
+- Commit trailers read «Claude Sonnet 5.5» (the implementer's own harness attribution); recorded, not rewritten.
+
+**Pre-run spec assertions changed (§5 second exception).** Every one pins a removed companion behaviour.
+
+- `companion-window.spec.ts`:
+  - «mounts the companion with the live carried state»: `.lotaje-asset-trigger .lotaje-symbol-value` → `.lotaje-header-asset .lotaje-symbol-value`, and the trigger is null (asset selector);
+  - «inherits the page account/risk»: `input[name="balance"]` '40000' → null (size editing);
+  - «an account/risk edit inside the companion settings…»: the balance edit is removed and the riskPct edit kept (size editing).
+- `lotaje-view.spec.ts`:
+  - «renders no asset-specification trigger…»: the companion trigger is null, the page's is still non-null (asset selector);
+  - `Alt+M` «converts distance to prices» → «Alt+M is inert in the companion» (Alt+M);
+  - `Alt+M` «alternates… pick-not-flip» → «a Prices state arrives converted to Distancia…» (Alt+M + prices);
+  - «Alt+A inert» and «ignores Ctrl/Meta»: `checkedMethod` 'distance' → null, with no entry field (method toggle / prices);
+  - «Alt+S moves focus to the asset trigger» → «Alt+S is inert» (Alt+S);
+  - IN-08 (asset trigger click ×2) → the trigger is null (asset selector);
+  - «omits everything the compact composition drops»: header text 'US30', 0 method options, no entry/SL (asset selector + prices);
+  - the settings tests (open / move focus / edit / Escape / outside press): the balance target → the riskPct input, and the panel has no balance input (size editing).
+- `calculadora-page.component.spec.ts` and the format / parse-decimal / persistence / sizing-view-model specs: unchanged.
+
+**This-run spec assertions changed.**
+
+- `lotaje-view.redesign-b.spec.ts`: «companion is unchanged» → «companion keeps none of the page chrome».
+- `lotaje-view.accounts.spec.ts`: 2 companion tests → risk-only settings, and typing the shared risk in the panel.
+- `companion-window.accounts.spec.ts`: the carried extra balance is now read from lots (0.80), not from a balance field; the risk typed in the companion travels back.
+- `lotaje-view.companion-accounts.spec.ts`: 4 «focus after removing» companion tests → one «no remove control» test; the page test is kept.
+- `lotaje-view.copy-targeting.spec.ts`: the 6 O2 tests that type into size inputs now mount on the page host.
+
+**Browser check (orchestrator), NOT PASS.**
+
+- Method: the dev-server route needs auth (the pane had no session), so I used the dump-the-DOM recipe, upgraded. A temporary spec (not committed) mounted the real companion in 13 states. Each dump was rendered with the four real stylesheets inlined, in a real 320×340 `srcdoc` iframe (a true viewport, so container queries are live). Then I measured.
+- Findings:
+  - **F6-1 High:** the page's `@container lotaje (min-width: 300px)` two-column question grid still applies, so the stop input is **0 px** wide whenever there is no scrollbar.
+  - **F6-2 High:** 8 accounts overflow by 48 px (`scrollHeight` 388; card-in-card chrome, 37 px header, 59.5 px question zone).
+  - **F6-3 Medium:** the name column is 57.6 px; «The 5%ers 100k» truncates even with 3 accounts.
+  - **F6-4 Medium:** `--copied` wraps the check glyph onto a second grid row (29 → 39 px).
+  - **F6-5 Medium:** an empty stop shows MSG_NON_POSITIVE, which mentions «entrada»; mockup c3 has the stop hint instead.
+  - **F6-6 Low:** invalid rows are centered.
+  - **F6-7 Low:** the page's risk label is heading-sized in the shared/single settings.
+  - **F6-8 Low (optional):** per-account settings with 8 accounts scroll (434 px; acceptable, «Listo» reachable).
+- After F6 / F7 / F8 (`b423782`, `42f3892`, `f2967df`), the harness was re-measured each round (the implementer could not render). Final result: **PASS** in all 13 states, dark, plus 4 in light. See the Tasks rows F6–F8.
+  - Lesson: across three rounds, the implementer's CSS-only fixes were wrong twice when judged by arithmetic: the inline empty live region (+21 px per row), and the grid rule aimed at the wrong parent. Only measurement caught them.
+- Not verified: a real Document PiP / `window.open` companion window. The pane had no Supabase session (owner sign-in needed). The third stylesheet travels through the same `copyStylesheets` path; ViewEncapsulation.None injects it as a document `<style>`.
+- Confirmed OK on the first pass:
+  - the header;
+  - no asset;
+  - prices → distance (value 5, no toggle, focus on `#lotaje-distance`);
+  - single «Cuenta 1»;
+  - per-account settings with no horizontal overflow;
+  - the failure line and floor warning placement.
+
 ## FINAL-AUDIT ATTENTION
+
+- T6:
+  - `mount()`'s prices → distance conversion ordering (`transitionState` before the refs/DOM exist; exactly one write);
+  - the `addOutsidePressHandler` `insideOf` signature (the settings panel AND the page asset menu);
+  - `renderCompanionRisk` reparenting account 1's risk field (T3 reparent-before-clear);
+  - `enterCopyAction`'s `closest('.lotaje-account, .lotaje-risk-row')` (O2);
+  - the nullable `Refs` (`assetTrigger`, `assetMenu`, `methodOptions`);
+  - the page `buildAnswerRow` edit;
+  - `.lotaje-risk-usd` reused in the companion;
+  - every pre-run spec edit above must stay inside the §5 second-exception class.
+- Known gap: Enter in a per-account % input while the settings are open copies that account, but the answer zone is hidden, so «Copiado» is not visible.
+- F6–F8:
+  - `companionNotice()` in `lotaje-view.ts` (the empty-stop hint: companion only, the no-asset message wins, a typed `-5` / `0` keeps its honest message);
+  - the new `lotaje-companion.css` and the third `styleUrls` entry in `calculadora-page.component.ts`;
+  - the dead rule `.lotaje-settings-panel .lotaje-accounts-section` removed from `lotaje-cuentas.css` (it must truly be dead on the page);
+  - every companion selector prefixed `#lotaje-mount` (the `[hidden]` rules must still win);
+  - `:has()` and selector-list `:not()` (modern Chromium only; Document PiP is Chromium anyway);
+  - the settings grid depends on `#lotaje-risk-settings > .lotaje-accounts-section`;
+  - `.lotaje-distance-control { display: contents }` + `order`: focus order = visual order.
+- Follow-up outside T6: dead companion rules in `calculadora-page.component.css` (`.lotaje-settings*`, method-option / asset-trigger companion rules).
 
 - T4 `onRootKeyDown` companion Alt branch + `answerShortcutIndex`: ordering vs Alt+M/Alt+S;
   `preventDefault` only when an enabled action exists; selector scoped to `refs.answerContainer`.
