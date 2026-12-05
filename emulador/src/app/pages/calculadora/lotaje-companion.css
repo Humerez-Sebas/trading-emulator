@@ -352,12 +352,17 @@ html[data-lotaje-companion] #lotaje-mount .lotaje-floor-warning {
 
 /* ---- risk settings: in place of the question and the answer ---- */
 html[data-lotaje-companion] #lotaje-mount .lotaje-risk-panel {
+  padding: 0;
+}
+/* The panel's only child is the accounts section: the note and «Listo» live in IT,
+   so the two-column layout (note left, compact «Listo» right) is the section's. */
+html[data-lotaje-companion] #lotaje-mount .lotaje-risk-panel .lotaje-accounts-section {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: var(--space-2);
-  padding: 0;
+  margin: 0;
 }
-html[data-lotaje-companion] #lotaje-mount .lotaje-risk-panel > * {
+html[data-lotaje-companion] #lotaje-mount .lotaje-risk-panel .lotaje-accounts-section > * {
   grid-column: 1 / -1;
 }
 html[data-lotaje-companion] #lotaje-mount .lotaje-risk-head {
@@ -434,6 +439,8 @@ html[data-lotaje-companion] #lotaje-mount .lotaje-risk-note {
 }
 html[data-lotaje-companion] #lotaje-mount .lotaje-risk-done {
   grid-column: 2;
+  align-self: center;
+  justify-self: end;
   min-height: 32px;
   padding: 0 var(--space-4);
   background: var(--accent);
