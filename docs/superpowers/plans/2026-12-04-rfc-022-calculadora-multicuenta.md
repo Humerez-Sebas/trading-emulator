@@ -340,6 +340,61 @@ budget); prefer not to touch it. New spec `emulador/src/app/lotaje/lotaje-view.c
 
 **Out of scope:** page layout, model, persistence format.
 
+## T7 — Companion answer density by account count (added 2026-12-05, owner decision)
+
+Authority: the RFC's second D.22.8 amendment of 2026-12-05. Visual target: option B in
+`.superpowers/rfc-022/mockups/mini-densidad.html`. COMPANION ONLY. The page, the row DOM, the
+accessible names, the copy lifecycle, the shortcuts, the settings panel and the window
+lifecycle do not change.
+
+**Files:** `emulador/src/app/lotaje/accounts-view.ts` (one exported pure function plus one
+attribute in `buildMultiAnswerBody`), `emulador/src/app/pages/calculadora/lotaje-companion.css`
+(density rules), and specs in `emulador/src/app/lotaje/lotaje-view.companion-c.spec.ts` or a new
+`accounts-view.density.spec.ts`. Leave `calculadora-page.component.css` and
+`lotaje-cuentas.css` untouched.
+
+- **Density function:** `companionDensity(count: number): 'cards' | 'comfortable' | 'compact'`.
+  1–2 → `cards`, 3–4 → `comfortable`, 5 or more → `compact`. The count is the number of rows the
+  list renders (enabled accounts, including those with an invalid reason).
+- **Attribute:** in the companion only, `buildMultiAnswerBody` stamps
+  `data-density="<density>"` on `ul.lotaje-answer-rows`. The page list carries no such attribute,
+  so the page DOM baselines stay byte-identical. The attribute is recomputed on every rebuild.
+- **CSS, keyed on `.lotaje-answer-rows[data-density=…]` and scoped like every rule in that file:**
+  - `compact`: today's rules, unchanged; 5–8 accounts must measure exactly as they do now.
+  - `cards` (1–2): 8 px between cards and no hairline separators.
+    - Each copy button is a card: 112 px tall, `--surface-2`, a 1 px `--border-strong` border,
+      `--radius-md`, `--space-3` padding.
+    - Two-row grid: name (`--text-sm`, medium) top-left; actual risk (muted, `--text-2xs`)
+      top-right; lots bottom-left, 30 px mono semibold tabular, written as
+      `calc(var(--text-lg) * 1.5)` (no type token sits between 22 and 44 px, and `--text-hero`
+      is reserved for one figure per screen); «lotes» at `--text-xs`; copy/check glyph 18 px
+      bottom-right.
+    - Copied: `--accent` border plus the accent wash. «Copiado» (`--text-md`, medium, accent)
+      sits where the lots were, and the check replaces the copy glyph. The density rule must not
+      out-rank the copied background.
+  - `comfortable` (3–4): rows 56 px tall with hairline separators and `--space-3` side padding.
+    - Columns `minmax(0,1fr) 112px 18px`. Line 1 holds the name (`--text-base`); line 2 holds
+      the risk (muted, `--text-2xs`, left-aligned).
+    - The lots (`--text-lg`; «lotes» at `--text-xs`) and the glyph span both lines.
+    - Copied: «Copiado» right-aligned over the lots column.
+  - In `cards` and `comfortable`, an invalid account (no button) gets the same frame and height
+    as its siblings: the muted name, then its reason. The floor warning keeps its own line. A
+    copy failure keeps its own line.
+- **Height budget (orchestrator measures in a real browser):** 2 cards = 232 px, 4 comfortable
+  rows = 224 px, 8 compact rows = 232 px. Each fits the ≈246 px answer area at 320×340, with no
+  scroll and no horizontal overflow, in dark and light.
+- **Specs:**
+  - `companionDensity` boundaries (1, 2, 3, 4, 5, 8).
+  - The companion list's `data-density` for 1, 2, 3, 4, 5 and 8 enabled accounts. A disabled
+    account does not count; an invalid one does.
+  - The attribute updates on rebuild when the count changes.
+  - The page list never carries it.
+  - The row DOM and accessible names are identical across densities.
+  - Change no pre-run or earlier-task assertion. If one fails, STOP and report.
+
+**Out of scope:** the page, the row markup, the model and persistence. Do not use `:has()`
+quantity queries in CSS: the attribute keeps the choice testable in jsdom.
+
 ---
 
 ## Wave 4 — Close-out (orchestrator + auditor)

@@ -219,6 +219,20 @@ acompañante es para copiar, y todo lo que cambia poco ya vive en la página. Po
 
 La página no cambia. Mockups: `.superpowers/rfc-022/mockups/mini-propuestas.html` (propuesta C).
 
+**Segunda enmienda del 2026-12-05 (densidad según el número de cuentas, propuesta B elegida por
+el owner):** las filas de 29 px valen para 8 cuentas, pero con 1 o 2 dejan botones bajos y media
+ventana vacía. La respuesta usa ahora tres densidades, que dependen de cuántas cuentas activas
+hay:
+
+- **1–2 cuentas: tarjetas** de 112 px, con el lote en grande.
+- **3–4 cuentas: filas cómodas** de 56 px en dos líneas: el nombre arriba, el riesgo debajo, y el
+  lote a la derecha.
+- **5–8 cuentas: la lista compacta** de 29 px, sin cambios.
+
+La vista marca la densidad en la lista (`data-density`) y el CSS la aplica. El contenido de cada
+fila, su nombre accesible, «Copiado» y los atajos no cambian; la página tampoco. Mockups:
+`.superpowers/rfc-022/mockups/mini-densidad.html` (propuesta B).
+
 ### D.22.9 — Fuera de alcance (congelado por este RFC)
 
 Sincronización de cuentas entre dispositivos (Supabase), monto fijo en USD, reparto en partes
