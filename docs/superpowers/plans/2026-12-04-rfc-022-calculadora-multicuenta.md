@@ -275,6 +275,73 @@ new spec `lotaje-view.redesign-b.spec.ts`.
 
 ---
 
+## T6 — Companion redesign C (added 2026-12-05, owner decision)
+
+Authority: RFC D.22.8 amendment of 2026-12-05 and the §5 «Segunda excepción». Visual target:
+proposal C in `.superpowers/rfc-022/mockups/mini-propuestas.html` (rows, empty stop, both
+settings states). COMPANION ONLY, and the SAME composition with one account and with several.
+The page (single and multi) does not change; window size (320×340) and the companion lifecycle
+(open, focus-existing, close, pagehide, placeholder, «Volver aquí», stylesheet copy, theme) do not
+change.
+
+**Files:** `emulador/src/app/lotaje/lotaje-view.ts` (companion builder branches, companion key
+handling, companion mount focus), `accounts-view.ts` (companion rows/settings if they live there),
+`companion-window.ts` only if strictly needed, `emulador/src/app/pages/calculadora/lotaje-cuentas.css`
+(companion section). `calculadora-page.component.css` must not grow (19 903 B of a 20 000 B
+budget); prefer not to touch it. New spec `emulador/src/app/lotaje/lotaje-view.companion-c.spec.ts`.
+
+- **Header:** the asset as TEXT (mark + ticker, as today's trigger shows it), not a trigger or
+  listbox; the existing risk-settings button (keeps its accessible name, `aria-expanded`,
+  `aria-controls`); the existing close button. No shortcut text. With no asset: muted «Sin activo»
+  and the answer shows «Elige el activo en la página.».
+- **Question:** only the existing distance field with its − / + steppers (label text and accessible
+  name unchanged). No method radiogroup. If the carried state has `method === 'prices'`, the
+  companion mount converts to distance through the EXISTING conversion path (as the method toggle
+  does: converts, never resets) and persists once through the existing choke point.
+- **Answer, one row per ENABLED account (single mode = one row named after account 1, falling
+  back to «Cuenta 1»):** the whole row is the copy button, with name · actual risk $
+  (`derived.actualRiskUsd`) · lots + «lotes» · copy glyph. Keep its accessible name («Copiar {lots}
+  lotes de {name}»). Copied state: the visible word «Copiado» plus the check glyph replace the lots
+  while `--copied` (this closes audit #1 L-1). A copy failure gets its own line under the row. An
+  invalid account renders no button: muted name plus its `derived.invalidReason`, which may wrap.
+  The floor warning keeps its own line. No «Riesgo total», no «Tamaño de posición»
+  title/hint/lede, no target mark. The standing note «Valor aproximado…» stays in the companion
+  only if a pre-run spec pins it there; otherwise drop it. Report which case applied.
+- **Settings (⚙):** risk only, following the page's mode, shown inside the window in place of the
+  question and answer while open, with no horizontal overflow at 320 px:
+  - per-account → title «Riesgo por cuenta» and one line per ENABLED account: name · % input ·
+    requested $;
+  - shared → title «Riesgo común», ONE % input (`#lotaje-risk`, accessible name «Riesgo común»),
+    and a read-only list of each enabled account's $;
+  - single → the shared layout with one account, title «Riesgo».
+  - Then the muted note «El tamaño de cada cuenta se cambia en la página.» and a «Listo» button.
+  - `Escape` or «Listo» closes the panel and returns focus to ⚙.
+  - The panel has no size inputs, include checkboxes, remove/add buttons, mode radios or total.
+  - Edits re-derive and persist through the existing choke points (`transitionAccounts` and the
+    existing risk path).
+  - Account sizes are still carried and used in the companion, just not editable there.
+- **Keyboard:** `Alt+1…8` copies row N (single: `Alt+1` copies the only row). `Enter` in the stop
+  field copies the first figure. `Escape` in the stop field clears it. `Alt+M` and `Alt+S` are inert
+  in the companion, with no `preventDefault`.
+- **Mount focus (companion):** always the stop field.
+- **CSS:** match mockup C: rows ~29 px, 8 enabled accounts with no vertical scroll at 320×340,
+  tabular figures, tokens only, `html[data-lotaje-companion]` scope. No page rule may change.
+- **Pre-run specs (§5 second exception):** change ONLY assertions that pin, in the companion, the
+  asset selector, the prices method, `Alt+M`, `Alt+S`, account-size editing, or companion mount
+  focus on the asset trigger. List every changed pre-run assertion (file:line, before → after,
+  which removed behaviour). Any other pre-run failure → STOP and report. This-run specs may change;
+  list them too.
+- **Specs (new file):** header contents; no method radios; prices→distance on mount with exactly
+  one write; rows in single and multi mode (contents, whole-row button, accessible name, «Copiado»
+  word, failure line, invalid row has no button); no total; settings in each of the three modes
+  (contents present AND absent controls) plus edit → re-derive + persist, Escape/«Listo» → focus ⚙;
+  `Alt+1…8`, `Enter`, `Alt+M`/`Alt+S` inert; mount focus on the stop field; page DOM unchanged
+  (single and multi).
+
+**Out of scope:** page layout, model, persistence format.
+
+---
+
 ## Wave 4 — Close-out (orchestrator + auditor)
 
 1. Orchestrator runs all gates on the integrated branch + `npm run format:check` + `npm run build`.

@@ -198,6 +198,27 @@ desplegable.
 acompañante, y eso rompía un spec preexistente (`companion-window.spec.ts`, botones de la
 cabecera). Se resolvió cambiando el diseño, no el spec (PHILOSOPHY §5.7).
 
+**Enmienda del 2026-12-05 (rediseño de la acompañante, propuesta C elegida por el owner):** la
+acompañante es para copiar, y todo lo que cambia poco ya vive en la página. Por eso queda así,
+**con una cuenta y con varias** (un solo diseño):
+
+- **Cabecera:** el activo como texto (no se elige aquí) y el botón de ajustes de riesgo. Sin
+  textos de atajos.
+- **Pregunta:** un solo campo, la distancia del stop en puntos, con − / +. El modo Precios sale de
+  la acompañante; si la página estaba en Precios, al abrir la acompañante el método pasa a
+  Distancia (convirtiendo, como ya hace el cambio de modo).
+- **Respuesta:** una fila por cuenta activa, igual que en la página: nombre · riesgo real en $ ·
+  lote · copiar. La fila entera es el botón. «Copiado» se lee como palabra; un error de copia va
+  en su propia línea; una cuenta incompleta muestra su motivo y no copia nada. Sin «Riesgo total»
+  y sin el título «Tamaño de posición».
+- **Ajustes de riesgo:** cambian solo el riesgo, en el modo de la página: un % por cuenta o el %
+  común. No se cambian tamaños, ni se incluyen, quitan o agregan cuentas, ni se cambia el modo;
+  eso es de la página. El panel cabe dentro de la ventana (el anterior se salía por la izquierda).
+- **Atajos:** `Alt+1`…`Alt+8` y `Enter` siguen copiando; `Alt+M` y `Alt+S` quedan sin efecto
+  porque ya no hay modo ni selector de activo que alcanzar.
+
+La página no cambia. Mockups: `.superpowers/rfc-022/mockups/mini-propuestas.html` (propuesta C).
+
 ### D.22.9 — Fuera de alcance (congelado por este RFC)
 
 Sincronización de cuentas entre dispositivos (Supabase), monto fijo en USD, reparto en partes
@@ -218,6 +239,13 @@ lee dos claves. La alternativa, meter las cuentas en la clave existente, rompía
 persistencia y mezclaba dos datos en un registro. Se cambió solo la cuenta de lecturas (1 → 2) y se
 añadió la aserción de que la segunda lectura es la clave de cuentas. El resto de lo que esos tests
 protegen sigue intacto: se lee la ventana recibida y no se escribe nada al montar.
+
+**Segunda excepción, autorizada por el owner el 2026-12-05.** El rediseño de la acompañante
+(enmienda de D.22.8) quita de ella el selector de activo, el modo Precios, `Alt+M`, `Alt+S` y la
+edición del tamaño de cuenta, también con una sola cuenta. El owner lo eligió sabiendo que cambia
+specs preexistentes que fijaban esas conductas **en la acompañante**. La autorización cubre solo
+eso: cada aserción cambiada debe probar una de esas conductas quitadas, en la acompañante, y queda
+listada en la bitácora. Las conductas de la página y el ciclo de vida de la ventana no cambian.
 
 ## 6. Plan y verificación
 
