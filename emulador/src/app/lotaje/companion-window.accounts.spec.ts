@@ -119,18 +119,27 @@ describe('companion-window: accounts travel with the view (RFC-022 T4)', () => {
 
     expect(companion.doc.querySelector('.lotaje-root')).not.toBeNull();
     expect(host.doc.querySelector('.lotaje-root')).toBeNull();
-    expect(extraBalance(companion.doc).value).toBe('40000');
+    // RFC-022 T6: the size is carried and USED in the companion (the row's figure:
+    // 40 000 at the shared 1 % over a 5-point XAUUSD stop = 0.80 lots), but it is no
+    // longer an input there.
+    expect(companion.doc.querySelector('[data-field="balance"]')).toBeNull();
+    expect(
+      companion.doc.querySelector('.lotaje-answer-row[data-account-id="a1"] .lotaje-lots-value')
+        ?.textContent,
+    ).toBe('0.80');
     expect(getMountedAccounts().extras).toHaveLength(1);
     expect(getMountedAccounts().extras[0].balanceText).toBe('40000');
 
-    // Typed in the companion, then the move back.
-    type(extraBalance(companion.doc), '25000');
+    // A risk typed in the companion, then the move back: it travels with the size.
+    companion.doc.querySelector<HTMLButtonElement>('.lotaje-settings-trigger')!.click();
+    type(companion.doc.querySelector<HTMLInputElement>('#lotaje-risk')!, '2');
     companion.win.close();
 
     expect(host.doc.querySelector('.lotaje-root')).not.toBeNull();
     expect(companion.doc.querySelector('.lotaje-root')).toBeNull();
-    expect(extraBalance(host.doc).value).toBe('25000');
-    expect(getMountedAccounts().extras[0].balanceText).toBe('25000');
+    expect(extraBalance(host.doc).value).toBe('40000');
+    expect(host.doc.querySelector<HTMLInputElement>('#lotaje-risk')?.value).toBe('2');
+    expect(getMountedAccounts().extras[0].balanceText).toBe('40000');
   });
 
   it('keeps single-account mode single across the round trip', () => {

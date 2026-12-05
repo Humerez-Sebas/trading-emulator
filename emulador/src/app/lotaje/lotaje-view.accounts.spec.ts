@@ -859,27 +859,30 @@ describe('lotaje-view: multi-account (RFC-022 T3)', () => {
   });
 
   describe('companion host', () => {
-    it('mounts the accounts editor inside the risk-settings panel', () => {
+    // RFC-022 T6 (D.22.8 amendment of 2026-12-05): the companion's panel holds risk
+    // only — no account editor, no add control; the sizes are the page's.
+    it('mounts the risk-only settings inside the risk-settings panel (no account editor)', () => {
       const doc = freshDoc(true);
       mount(doc, targetWindow(), XAU, multi());
 
       const panel = q(doc, '#lotaje-risk-settings');
-      expect(panel.contains(q(doc, '.lotaje-accounts'))).toBe(true);
+      expect(panel.contains(q(doc, '.lotaje-risk-list'))).toBe(true);
+      expect(doc.querySelector('.lotaje-accounts')).toBeNull();
       expect(doc.querySelector('.lotaje-add-account')).toBeNull();
       expect(figures(doc)).toEqual([formatLots(2), formatLots(1)]);
     });
 
-    it('typing in the panel keeps the disclosure open and the DOM stable', () => {
+    it('typing the shared risk in the panel keeps it open and re-derives every figure', () => {
       const doc = freshDoc(true);
       mount(doc, targetWindow(), XAU, multi());
       q<HTMLButtonElement>(doc, '.lotaje-settings-trigger').click();
       const panel = q<HTMLElement>(doc, '#lotaje-risk-settings');
       expect(panel.hidden).toBe(false);
 
-      type(rowInput(accountRows(doc)[1], 'balance'), '40000');
+      type(q<HTMLInputElement>(panel, '#lotaje-risk'), '0.5');
 
       expect(panel.hidden).toBe(false);
-      expect(figures(doc)).toEqual([formatLots(2), formatLots(0.8)]);
+      expect(figures(doc)).toEqual([formatLots(1), formatLots(0.5)]);
     });
   });
 });

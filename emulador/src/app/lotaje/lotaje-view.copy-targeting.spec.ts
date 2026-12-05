@@ -194,9 +194,12 @@ describe('lotaje-view: copy targeting (RFC-022 audit F1)', () => {
     });
   });
 
+  // RFC-022 T6: the account's own SIZE input exists on the page only (the companion
+  // edits risk alone, and its per-account % case is pinned in
+  // lotaje-view.companion-c.spec.ts), so these cases run on the page host.
   describe('Enter in an account own input copies THAT account figure (O2)', () => {
     it("Enter in Cuenta 3's size copies Cuenta 3's figure, not the first", async () => {
-      const { doc, writeText } = mounted(three());
+      const { doc, writeText } = mounted(three(), XAU, false);
 
       const event = enter(sizeInput(doc, 2));
 
@@ -208,7 +211,7 @@ describe('lotaje-view: copy targeting (RFC-022 audit F1)', () => {
     });
 
     it("Enter in account 1's size copies account 1's own figure", () => {
-      const { doc, writeText } = mounted(three());
+      const { doc, writeText } = mounted(three(), XAU, false);
 
       enter(sizeInput(doc, 0));
 
@@ -218,6 +221,8 @@ describe('lotaje-view: copy targeting (RFC-022 audit F1)', () => {
     it("per-account: Enter in Cuenta 3's % copies Cuenta 3's figure", () => {
       const { doc, writeText } = mounted(
         three({ riskPctText: '0.5' }, { riskPctText: '1' }, { riskMode: 'per-account' }),
+        XAU,
+        false,
       );
 
       enter(q<HTMLInputElement>(accountRows(doc)[2], '[data-field="risk"]'));
@@ -226,7 +231,7 @@ describe('lotaje-view: copy targeting (RFC-022 audit F1)', () => {
     });
 
     it('Enter in a row whose figure is invalid copies nothing and is not prevented', () => {
-      const { doc, writeText } = mounted(three({ balanceText: '' }));
+      const { doc, writeText } = mounted(three({ balanceText: '' }), XAU, false);
 
       const event = enter(sizeInput(doc, 1));
 
@@ -235,7 +240,7 @@ describe('lotaje-view: copy targeting (RFC-022 audit F1)', () => {
     });
 
     it("Enter in account 1's size while account 1 is excluded copies nothing", () => {
-      const { doc, writeText } = mounted(three({}, {}, { primaryEnabled: false }));
+      const { doc, writeText } = mounted(three({}, {}, { primaryEnabled: false }), XAU, false);
 
       const event = enter(sizeInput(doc, 0));
 
@@ -261,7 +266,7 @@ describe('lotaje-view: copy targeting (RFC-022 audit F1)', () => {
     });
 
     it('single-account Enter in the size field is unchanged', () => {
-      const { doc, writeText } = mounted(INITIAL_ACCOUNTS);
+      const { doc, writeText } = mounted(INITIAL_ACCOUNTS, XAU, false);
 
       enter(q<HTMLInputElement>(doc, '#lotaje-balance'));
 

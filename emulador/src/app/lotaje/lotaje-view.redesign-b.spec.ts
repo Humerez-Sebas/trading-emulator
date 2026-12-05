@@ -449,23 +449,33 @@ describe('lotaje-view: page redesign B (RFC-022 T5)', () => {
     });
   });
 
-  describe('companion is unchanged', () => {
-    it('has no status line, no editor, no toggle, and keeps the old total text', () => {
+  // T6 (companion redesign C, D.22.8 amendment of 2026-12-05) supersedes the T5-era
+  // «companion is unchanged» assertions: the companion keeps no page chrome, and it
+  // no longer carries a total or an account editor either (its rows and risk-only
+  // settings are pinned in lotaje-view.companion-c.spec.ts).
+  describe('companion keeps none of the page chrome', () => {
+    it('has no status line, no editor, no toggle, no total and no page multi marker', () => {
       const doc = freshDoc(true);
       mount(doc, targetWindow(), XAU, multi());
       expect(all(doc, '.lotaje-accounts-status')).toHaveLength(0);
       expect(all(doc, '.lotaje-accounts-toggle')).toHaveLength(0);
       expect(all(doc, '#lotaje-accounts-editor')).toHaveLength(0);
-      expect(q<HTMLElement>(doc, '.lotaje-answer-total').textContent).toBe(
-        `Riesgo total: ${formatMoney(1250)} en 2 cuentas`,
-      );
-      expect(all(doc, '.lotaje-answer-risk')).toHaveLength(0);
+      expect(all(doc, '.lotaje-answer-total')).toHaveLength(0);
+      expect(doc.body.textContent).not.toContain('Riesgo total');
+      // Each row names its ACTUAL risk inside the row button (the whole row is the button).
+      expect(all(doc, '.lotaje-answer-risk').map((el) => el.textContent)).toEqual([
+        formatMoney(1000),
+        formatMoney(250),
+      ]);
       expect(q<HTMLElement>(doc, '.lotaje-result').classList.contains('lotaje-result--multi')).toBe(
         false,
       );
-      // The accounts still live inside the risk-settings disclosure.
+      // The account editor is gone from the risk settings: risk lines only.
       expect(
         q<HTMLElement>(doc, '#lotaje-risk-settings').querySelector('.lotaje-accounts'),
+      ).toBeNull();
+      expect(
+        q<HTMLElement>(doc, '#lotaje-risk-settings').querySelector('.lotaje-risk-list'),
       ).not.toBeNull();
     });
   });

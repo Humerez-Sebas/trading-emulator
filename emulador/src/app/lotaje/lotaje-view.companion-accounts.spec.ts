@@ -103,8 +103,6 @@ describe('lotaje-view: companion with several accounts (RFC-022 T4)', () => {
     Array.from(doc.querySelectorAll<HTMLElement>('.lotaje-accounts > li'));
   const removeButton = (doc: Document, index: number) =>
     q<HTMLButtonElement>(accountRows(doc)[index], '.lotaje-account-remove');
-  const includeOf = (doc: Document, index: number) =>
-    q<HTMLInputElement>(accountRows(doc)[index], '.lotaje-account-check');
 
   describe('Alt+1…Alt+8', () => {
     it('Alt+N copies the figure of the Nth answer row, synchronously, and prevents default', () => {
@@ -220,74 +218,22 @@ describe('lotaje-view: companion with several accounts (RFC-022 T4)', () => {
     });
   });
 
-  describe('focus after removing an account in the companion', () => {
-    function openPanel(doc: Document): void {
+  describe('focus after removing an account', () => {
+    // RFC-022 T6 (D.22.8 amendment of 2026-12-05): the companion has no remove control
+    // (nor an account editor), so the four «lands on the row / balance / trigger»
+    // cases that lived here have nothing to act on. Removing is the page's job.
+    it('the companion has no remove control at all, with the panel open or closed', () => {
+      const doc = freshDoc(true);
+      mount(
+        doc,
+        targetWindow(() => Promise.resolve()),
+        XAU,
+        THREE(),
+      );
+      expect(doc.querySelector('.lotaje-account-remove')).toBeNull();
       q<HTMLButtonElement>(doc, '.lotaje-settings-trigger').click();
-    }
-
-    it('lands on the include checkbox of the row now at the removed position', () => {
-      const doc = freshDoc(true);
-      mount(
-        doc,
-        targetWindow(() => Promise.resolve()),
-        XAU,
-        THREE(),
-      );
-      openPanel(doc);
-
-      removeButton(doc, 1).click(); // Cuenta 2 (rows: [Cuenta 1, Cuenta 2, Cuenta 3])
-
-      const rows = accountRows(doc);
-      expect(rows).toHaveLength(2);
-      expect(doc.activeElement).toBe(includeOf(doc, 1));
-      expect((q(rows[1], 'input[data-field="name"]') as HTMLInputElement).value).toBe('Cuenta 3');
-    });
-
-    it('removing the last row lands on the previous row include checkbox', () => {
-      const doc = freshDoc(true);
-      mount(
-        doc,
-        targetWindow(() => Promise.resolve()),
-        XAU,
-        THREE(),
-      );
-      openPanel(doc);
-
-      removeButton(doc, 2).click();
-
-      expect(accountRows(doc)).toHaveLength(2);
-      expect(doc.activeElement).toBe(includeOf(doc, 1));
-    });
-
-    it('back to a single account with the panel open lands on #lotaje-balance', () => {
-      const doc = freshDoc(true);
-      mount(
-        doc,
-        targetWindow(() => Promise.resolve()),
-        XAU,
-        multi(),
-      );
-      openPanel(doc);
-
-      removeButton(doc, 1).click();
-
-      expect(doc.querySelector('.lotaje-accounts')).toBeNull();
-      expect(doc.activeElement).toBe(q(doc, '#lotaje-balance'));
-    });
-
-    it('back to a single account with the panel closed lands on the risk-settings trigger', () => {
-      const doc = freshDoc(true);
-      mount(
-        doc,
-        targetWindow(() => Promise.resolve()),
-        XAU,
-        multi(),
-      );
-      // The editor rows are not reachable while closed; drive the removal directly.
-      removeButton(doc, 1).click();
-
-      expect(doc.querySelector('.lotaje-accounts')).toBeNull();
-      expect(doc.activeElement).toBe(q(doc, '.lotaje-settings-trigger'));
+      expect(doc.querySelector('.lotaje-account-remove')).toBeNull();
+      expect(doc.querySelector('.lotaje-account-check')).toBeNull();
     });
 
     it('the page still lands on «Agregar cuenta»', () => {
