@@ -715,6 +715,20 @@ export function syncAccountsSection(refs: AccountsSectionRefs, input: AccountsSe
 
 // ---- Zone 3 · multi-row answer ---------------------------------------------
 
+export type CompanionDensity = 'cards' | 'comfortable' | 'compact';
+
+/**
+ * The companion's answer density, a function of how many rows the list renders
+ * (D.22.8, second amendment of 2026-12-05): 1-2 accounts get a card each, 3-4 a
+ * comfortable row, 5 or more today's compact row. A pure number-to-name map so the
+ * choice is testable without a layout engine; the CSS keys on `data-density`.
+ */
+export function companionDensity(count: number): CompanionDensity {
+  if (count <= 2) return 'cards';
+  if (count <= 4) return 'comfortable';
+  return 'compact';
+}
+
 export interface MultiAnswerDeps {
   readonly companion: boolean;
   readonly icon: AccountsIconFactory;
@@ -920,6 +934,7 @@ export function buildMultiAnswerBody(
   const list = doc.createElement('ul');
   list.className = 'lotaje-answer-rows';
   list.classList.toggle('lotaje-answer-rows--page', !deps.companion);
+  if (deps.companion) list.setAttribute('data-density', companionDensity(enabled.length));
   for (const row of enabled) {
     list.append(
       deps.companion

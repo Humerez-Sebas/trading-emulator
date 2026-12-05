@@ -467,3 +467,236 @@ html[data-lotaje-companion] #lotaje-mount .lotaje-risk-done:focus-visible {
   outline: none;
   box-shadow: var(--ring);
 }
+
+/* ============================================================
+   ANSWER DENSITY BY ACCOUNT COUNT (T7, D.22.8 second amendment)
+
+   `ul.lotaje-answer-rows[data-density]` is stamped by `buildMultiAnswerBody`
+   (`companionDensity`): 1-2 accounts → cards, 3-4 → comfortable, 5+ → compact.
+   COMPACT writes no rules at all: it is every rule above, unchanged.
+
+   Specificity: the base rules above are (1,2,1)-(1,3,1); everything here adds
+   the list's attribute selector and wins by specificity, not by order. That
+   includes the copied states, so each density restates its own copied
+   background and «Copiado» geometry, and the hover rule is restated last (it
+   must beat the card background and stay off while copied).
+
+   Height at 320 × 340 (measured in a browser, not here): 2 cards = 2×112 + 8 =
+   232; 4 comfortable rows = 4×56 = 224; 8 compact rows = 8×29 = 232.
+   ============================================================ */
+
+/* ---- cards (1-2 accounts): one card per account ---- */
+html[data-lotaje-companion] #lotaje-mount .lotaje-answer-rows[data-density='cards'] {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+html[data-lotaje-companion]
+  #lotaje-mount
+  .lotaje-answer-rows[data-density='cards']
+  .lotaje-answer-row
+  + .lotaje-answer-row::before {
+  display: none;
+}
+html[data-lotaje-companion]
+  #lotaje-mount
+  .lotaje-answer-rows[data-density='cards']
+  .lotaje-copy-action,
+html[data-lotaje-companion]
+  #lotaje-mount
+  .lotaje-answer-rows[data-density='cards']
+  .lotaje-answer-row:not(:has(.lotaje-copy-action)) {
+  height: 112px;
+  padding: var(--space-3);
+  background: var(--surface-2);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+}
+html[data-lotaje-companion]
+  #lotaje-mount
+  .lotaje-answer-rows[data-density='cards']
+  .lotaje-copy-action {
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto 1fr;
+  align-items: start;
+}
+html[data-lotaje-companion]
+  #lotaje-mount
+  .lotaje-answer-rows[data-density='cards']
+  .lotaje-answer-row:not(:has(.lotaje-copy-action)) {
+  align-content: start;
+  gap: var(--space-1);
+}
+html[data-lotaje-companion]
+  #lotaje-mount
+  .lotaje-answer-rows[data-density='cards']
+  .lotaje-copy-action
+  > .lotaje-answer-name {
+  grid-row: 1;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+}
+html[data-lotaje-companion]
+  #lotaje-mount
+  .lotaje-answer-rows[data-density='cards']
+  .lotaje-copy-action
+  > .lotaje-answer-risk {
+  grid-column: 2;
+  grid-row: 1;
+  justify-self: end;
+}
+html[data-lotaje-companion]
+  #lotaje-mount
+  .lotaje-answer-rows[data-density='cards']
+  .lotaje-copy-action
+  > .lotaje-copy-content {
+  grid-column: 1;
+  grid-row: 2;
+  align-self: end;
+  justify-content: flex-start;
+}
+html[data-lotaje-companion]
+  #lotaje-mount
+  .lotaje-answer-rows[data-density='cards']
+  .lotaje-copy-action
+  > .lotaje-copy-glyph {
+  grid-column: 2;
+  grid-row: 2;
+  align-self: end;
+  width: 18px;
+  height: 18px;
+}
+html[data-lotaje-companion]
+  #lotaje-mount
+  .lotaje-answer-rows[data-density='cards']
+  .lotaje-lots-value {
+  font-size: calc(var(--text-lg) * 1.5);
+  line-height: var(--leading-none);
+}
+html[data-lotaje-companion]
+  #lotaje-mount
+  .lotaje-answer-rows[data-density='cards']
+  .lotaje-lots-label {
+  font-size: var(--text-xs);
+}
+/* Copied: the accent border and wash replace the left bar; «Copiado» sits where
+   the lots were, bottom-left, larger. */
+html[data-lotaje-companion]
+  #lotaje-mount
+  .lotaje-answer-rows[data-density='cards']
+  .lotaje-copy-action--copied {
+  background: var(--accent-subtle);
+  border-color: var(--accent);
+}
+html[data-lotaje-companion]
+  #lotaje-mount
+  .lotaje-answer-rows[data-density='cards']
+  .lotaje-copy-action--copied::after {
+  display: none;
+}
+html[data-lotaje-companion]
+  #lotaje-mount
+  .lotaje-answer-rows[data-density='cards']
+  .lotaje-copy-action--copied
+  + .lotaje-copy-feedback {
+  top: auto;
+  right: auto;
+  bottom: calc(var(--space-3) + 1px);
+  left: calc(var(--space-3) + 1px);
+  justify-content: flex-start;
+  width: auto;
+  height: calc(var(--text-lg) * 1.5);
+  font-size: var(--text-md);
+}
+html[data-lotaje-companion]
+  #lotaje-mount
+  .lotaje-answer-rows[data-density='cards']
+  .lotaje-copy-action:not(:disabled, .lotaje-copy-action--copied):hover {
+  background: var(--surface-3);
+}
+
+/* ---- comfortable (3-4 accounts): 56 px rows, name over risk ---- */
+html[data-lotaje-companion]
+  #lotaje-mount
+  .lotaje-answer-rows[data-density='comfortable']
+  .lotaje-answer-row
+  + .lotaje-answer-row::before {
+  inset: 0 var(--space-3) auto;
+}
+html[data-lotaje-companion]
+  #lotaje-mount
+  .lotaje-answer-rows[data-density='comfortable']
+  .lotaje-copy-action {
+  grid-template-columns: minmax(0, 1fr) 112px 18px;
+  grid-template-rows: auto auto;
+  align-content: center;
+  row-gap: 0;
+  height: 56px;
+  padding: 0 var(--space-3);
+}
+html[data-lotaje-companion]
+  #lotaje-mount
+  .lotaje-answer-rows[data-density='comfortable']
+  .lotaje-answer-row:not(:has(.lotaje-copy-action)) {
+  min-height: 56px;
+  padding: var(--space-1) var(--space-3);
+}
+html[data-lotaje-companion]
+  #lotaje-mount
+  .lotaje-answer-rows[data-density='comfortable']
+  .lotaje-copy-action
+  > .lotaje-answer-name {
+  grid-row: 1;
+  align-self: end;
+  font-size: var(--text-base);
+}
+html[data-lotaje-companion]
+  #lotaje-mount
+  .lotaje-answer-rows[data-density='comfortable']
+  .lotaje-copy-action
+  > .lotaje-answer-risk {
+  grid-column: 1;
+  grid-row: 2;
+  align-self: start;
+  justify-self: start;
+  text-align: left;
+}
+html[data-lotaje-companion]
+  #lotaje-mount
+  .lotaje-answer-rows[data-density='comfortable']
+  .lotaje-copy-action
+  > .lotaje-copy-content {
+  grid-column: 2;
+  grid-row: 1 / -1;
+}
+html[data-lotaje-companion]
+  #lotaje-mount
+  .lotaje-answer-rows[data-density='comfortable']
+  .lotaje-copy-action
+  > .lotaje-copy-glyph {
+  grid-column: 3;
+  grid-row: 1 / -1;
+  width: 18px;
+  height: 18px;
+}
+html[data-lotaje-companion]
+  #lotaje-mount
+  .lotaje-answer-rows[data-density='comfortable']
+  .lotaje-lots-value {
+  font-size: var(--text-lg);
+}
+html[data-lotaje-companion]
+  #lotaje-mount
+  .lotaje-answer-rows[data-density='comfortable']
+  .lotaje-lots-label {
+  font-size: var(--text-xs);
+}
+html[data-lotaje-companion]
+  #lotaje-mount
+  .lotaje-answer-rows[data-density='comfortable']
+  .lotaje-copy-action--copied
+  + .lotaje-copy-feedback {
+  right: calc(var(--space-3) + 18px + var(--space-2));
+  width: 112px;
+  height: 56px;
+}
