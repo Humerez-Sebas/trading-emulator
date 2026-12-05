@@ -147,8 +147,8 @@ En la **página**, con 1 o más cuentas adicionales:
 - **Con el máximo de cuentas**, «Agregar cuenta» queda desactivado con el aviso visible «Máximo 8
   cuentas» (antes solo era un tooltip).
 
-La ventana acompañante no cambia (D.22.8); su revisión queda para después. La vista con una sola
-cuenta tampoco cambia.
+La ventana acompañante se rediseñó después, en la enmienda del 2026-12-05 de D.22.8. En la página,
+la vista con una sola cuenta no cambia.
 
 ### D.22.5 — Persistencia aditiva en una clave nueva
 
@@ -267,8 +267,10 @@ invariantes de §3 y una auditoría final por un revisor que no escribió el cam
 
 ## 7. Estado esperado
 
-1. Con una sola cuenta, la página y la ventana acompañante se comportan como hoy; todos los tests
-   preexistentes pasan sin modificación.
+1. Con una sola cuenta, la página se comporta como hoy. La ventana acompañante usa el diseño de
+   D.22.8 (enmienda del 2026-12-05), igual con una cuenta que con varias. Los tests preexistentes
+   pasan sin modificación, salvo las aserciones que cubren las dos excepciones de §5, cada una
+   listada en el registro de la corrida.
 2. Con varias cuentas, escribir el stop una vez produce una cifra por cuenta activa, cada una
    idéntica a la que daría la herramienta de hoy para ese tamaño y ese riesgo.
 3. Ambos modos de riesgo funcionan; alternarlos no pierde ningún porcentaje.
