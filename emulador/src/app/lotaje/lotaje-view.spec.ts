@@ -421,6 +421,23 @@ describe('lotaje-view: mount/unmount', () => {
     expect(doc.querySelectorAll('#lotaje-asset-menu')).toHaveLength(1);
   });
 
+  it('a press on the trigger is inside the menu region: the menu stays open, then the click toggles it closed', () => {
+    const doc = freshDoc();
+    mount(doc, window);
+    const trigger = doc.querySelector<HTMLButtonElement>('.lotaje-asset-trigger')!;
+    const menu = doc.querySelector<HTMLElement>('#lotaje-asset-menu')!;
+    trigger.click();
+    expect(menu.hidden).toBe(false);
+
+    const EventConstructor = doc.defaultView?.Event ?? Event;
+    trigger.dispatchEvent(new EventConstructor('pointerdown', { bubbles: true }));
+    expect(menu.hidden).toBe(false);
+    expect(trigger.getAttribute('aria-expanded')).toBe('true');
+
+    trigger.click();
+    expect(menu.hidden).toBe(true);
+  });
+
   /**
    * «Especificaciones del activo» is gone from both hosts — the trigger, the
    * disclosure and the contract/tick/pip/point/volume/currency/provenance

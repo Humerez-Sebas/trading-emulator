@@ -939,6 +939,18 @@ function enterCopyAction(root: HTMLElement, target: EventTarget | null): HTMLBut
   return null;
 }
 
+/**
+ * A keyboard copy while the risk settings are open: the answer zone is `hidden`
+ * then, so a copy would be silent (no visible «Copiado», and a live region in a
+ * hidden subtree is not announced). Close the panel first, exactly as «Listo»
+ * does (focus back on ⚙, no state change, no write), then copy the SAME figure.
+ * `riskSettingsOpen` is never true on the page, so this is a plain click there.
+ */
+function copyFromKeyboard(action: HTMLButtonElement): void {
+  if (riskSettingsOpen) closeRiskSettings(true);
+  action.click();
+}
+
 function onRootKeyDown(event: KeyboardEvent): void {
   const root = currentRoot;
   if (!root || root !== event.currentTarget || !refs || !currentDoc) return;
@@ -968,7 +980,7 @@ function onRootKeyDown(event: KeyboardEvent): void {
       // `.click()` runs the row's own handler synchronously inside this trusted
       // keydown stack, which is what the clipboard write requires.
       event.preventDefault();
-      action.click();
+      copyFromKeyboard(action);
       return;
     }
 
@@ -1018,7 +1030,7 @@ function onRootKeyDown(event: KeyboardEvent): void {
     const copyAction = enterCopyAction(root, event.target);
     if (!copyAction || copyAction.disabled) return;
     event.preventDefault();
-    copyAction.click();
+    copyFromKeyboard(copyAction);
     return;
   }
 

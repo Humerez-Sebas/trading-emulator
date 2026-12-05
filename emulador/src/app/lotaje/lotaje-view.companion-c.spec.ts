@@ -1139,6 +1139,57 @@ describe('lotaje-view: companion redesign C (RFC-022 T6)', () => {
       expect(t.writeText).toHaveBeenCalledTimes(1);
     });
 
+    describe('L5-4: copying from the keyboard with ⚙ open', () => {
+      const twoAccounts = () =>
+        multi('per-account', [
+          extra({ id: 'a1', name: 'Cuenta 2', balanceText: '25000', riskPctText: '1' }),
+        ]);
+      const expectCopiedOnClosedRow = async (
+        doc: Document,
+        t: Target,
+        index: number,
+        lots: string,
+      ): Promise<void> => {
+        await settle();
+        expect(panel(doc).hidden).toBe(true);
+        expect(doc.activeElement).toBe(gear(doc));
+        expect(t.writeText).toHaveBeenCalledTimes(1);
+        expect(t.writeText).toHaveBeenLastCalledWith(lots);
+        const row = rows(doc)[index];
+        expect(q(row, '.lotaje-copy-action').classList.contains('lotaje-copy-action--copied')).toBe(
+          true,
+        );
+        expect(textOf(q(row, '.lotaje-copy-feedback'))).toBe('Copiado');
+        expect(t.setItem).not.toHaveBeenCalled();
+      };
+
+      it("Enter in account 2's % input closes the panel, focuses ⚙, and copies THAT account", async () => {
+        const { doc, t } = mountCompanion(XAU, twoAccounts());
+        gear(doc).click();
+        const input = q<HTMLInputElement>(panel(doc), '[data-account-id="a1"] input');
+        input.focus();
+        const event = key(input, 'Enter');
+        expect(event.defaultPrevented).toBe(true);
+        await expectCopiedOnClosedRow(doc, t, 1, '0.50');
+      });
+
+      it('Alt+2 with the panel open closes it first and copies row 2', async () => {
+        const { doc, t } = mountCompanion(XAU, twoAccounts());
+        gear(doc).click();
+        const event = alt(doc, '2');
+        expect(event.defaultPrevented).toBe(true);
+        await expectCopiedOnClosedRow(doc, t, 1, '0.50');
+      });
+
+      it('with the panel closed nothing moves focus (Enter in the stop field)', () => {
+        const { doc, t } = mountCompanion(XAU, twoAccounts());
+        stop(doc).focus();
+        key(stop(doc), 'Enter');
+        expect(t.writeText).toHaveBeenCalledTimes(1);
+        expect(doc.activeElement).toBe(stop(doc));
+      });
+    });
+
     it('Alt+M and Alt+S are inert: nothing prevented, no method change, focus where it was', () => {
       const { doc, t } = mountCompanion(XAU, multi());
       stop(doc).focus();
