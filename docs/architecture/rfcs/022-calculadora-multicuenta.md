@@ -224,10 +224,13 @@ el owner):** las filas de 29 px valen para 8 cuentas, pero con 1 o 2 dejan boton
 ventana vacía. La respuesta usa ahora tres densidades, que dependen de cuántas cuentas activas
 hay:
 
-- **1–2 cuentas: tarjetas** de 112 px, con el lote en grande.
+- **1–2 cuentas: tarjetas** de 108 px, con el lote en grande.
 - **3–4 cuentas: filas cómodas** de 56 px en dos líneas: el nombre arriba, el riesgo debajo, y el
   lote a la derecha.
 - **5–8 cuentas: la lista compacta** de 29 px, sin cambios.
+
+Un aviso de lote mínimo ocupa una línea propia, así que cuenta como una fila más: con 2 cuentas
+y un aviso, la respuesta usa filas cómodas, para que todo quepa sin desplazar la ventana.
 
 La vista marca la densidad en la lista (`data-density`) y el CSS la aplica. El contenido de cada
 fila, su nombre accesible, «Copiado» y los atajos no cambian; la página tampoco. Mockups:

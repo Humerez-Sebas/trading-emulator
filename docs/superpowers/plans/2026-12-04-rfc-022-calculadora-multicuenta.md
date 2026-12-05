@@ -355,14 +355,15 @@ attribute in `buildMultiAnswerBody`), `emulador/src/app/pages/calculadora/lotaje
 
 - **Density function:** `companionDensity(count: number): 'cards' | 'comfortable' | 'compact'`.
   1–2 → `cards`, 3–4 → `comfortable`, 5 or more → `compact`. The count is the number of rows the
-  list renders (enabled accounts, including those with an invalid reason).
+  list renders (enabled accounts, including those with an invalid reason) PLUS the rows that render
+  a floor warning: the warning takes a line of its own (F10, orchestrator decision O5).
 - **Attribute:** in the companion only, `buildMultiAnswerBody` stamps
   `data-density="<density>"` on `ul.lotaje-answer-rows`. The page list carries no such attribute,
   so the page DOM baselines stay byte-identical. The attribute is recomputed on every rebuild.
 - **CSS, keyed on `.lotaje-answer-rows[data-density=…]` and scoped like every rule in that file:**
   - `compact`: today's rules, unchanged; 5–8 accounts must measure exactly as they do now.
   - `cards` (1–2): 8 px between cards and no hairline separators.
-    - Each copy button is a card: 112 px tall, `--surface-2`, a 1 px `--border-strong` border,
+    - Each copy button is a card: 108 px tall (F10; first 112), `--surface-2`, a 1 px `--border-strong` border,
       `--radius-md`, `--space-3` padding.
     - Two-row grid: name (`--text-sm`, medium) top-left; actual risk (muted, `--text-2xs`)
       top-right; lots bottom-left, 30 px mono semibold tabular, written as
@@ -380,8 +381,8 @@ attribute in `buildMultiAnswerBody`), `emulador/src/app/pages/calculadora/lotaje
   - In `cards` and `comfortable`, an invalid account (no button) gets the same frame and height
     as its siblings: the muted name, then its reason. The floor warning keeps its own line. A
     copy failure keeps its own line.
-- **Height budget (orchestrator measures in a real browser):** 2 cards = 232 px, 4 comfortable
-  rows = 224 px, 8 compact rows = 232 px. Each fits the ≈246 px answer area at 320×340, with no
+- **Height budget (orchestrator measures in a real browser):** 2 cards = 224 px (+ an 18 px copy-failure
+  line = 242), 4 comfortable rows = 224 px, 8 compact rows = 232 px. Each fits the ≈246 px answer area at 320×340, with no
   scroll and no horizontal overflow, in dark and light.
 - **Specs:**
   - `companionDensity` boundaries (1, 2, 3, 4, 5, 8).
