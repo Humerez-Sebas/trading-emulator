@@ -624,58 +624,148 @@
 }
 
 /* ============================================================
-   COMPANION (T4) — compact multi-account composition at ~304 px
+   COMPANION (T6) — redesign C at 320 × 340
 
    `html[data-lotaje-companion]` is stamped on the companion document only, so
-   everything below is inert on the page. Each rule carries the attribute
-   selector, which also outranks the page rules above and the companion block in
-   `calculadora-page.component.css` (whose `.lotaje-copy-action { width: 100% }`
-   is for the single hero figure).
+   everything below is inert on the page. The window is three things: a header
+   (asset as text, ⚙, close), one question (the distance) and one answer row per
+   enabled account — the whole row is the copy button. The risk settings (⚙)
+   replace question and answer in the same flow. Tokens only.
    ============================================================ */
 
-/* Answer rows: ONE line each — name · figure · copy glyph. The `Copiado`
-   confirmation is the figure turning accent (the existing `--copied` state);
-   its text stays in the DOM, visually clipped, so the live region still
-   announces it. A FAILURE has no `--copied` class, so its message is the one
-   case that gets a line of its own. */
+/* The zones and the panel use `hidden` as their on/off switch; the display
+   rules below would otherwise win over the UA `[hidden]` rule. */
+html[data-lotaje-companion] .lotaje-zone[hidden],
+html[data-lotaje-companion] .lotaje-risk-panel[hidden] {
+  display: none;
+}
+
+/* ---- header: asset text · ⚙ · close. The title stays for assistive tech. ---- */
+html[data-lotaje-companion] .lotaje-header-identity {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+html[data-lotaje-companion] .lotaje-header {
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-3);
+}
+html[data-lotaje-companion] .lotaje-header-asset {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex: 1 1 auto;
+  min-width: 0;
+}
+html[data-lotaje-companion] .lotaje-header-asset .lotaje-symbol-value {
+  min-width: 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  color: var(--text);
+}
+html[data-lotaje-companion] .lotaje-header-asset .lotaje-symbol-value--empty {
+  font-family: inherit;
+  font-weight: var(--weight-medium);
+  color: var(--text-muted);
+}
+html[data-lotaje-companion] .lotaje-header-actions {
+  gap: var(--space-1);
+}
+
+/* ---- zones: tight, the window has 340 px for header + question + 8 rows ---- */
+html[data-lotaje-companion] .lotaje-zone {
+  padding: var(--space-2) var(--space-3) 0;
+}
+html[data-lotaje-companion] .lotaje-zone--answer {
+  padding-bottom: var(--space-2);
+}
+
+/* The question is the distance alone: field and steppers on one line. */
+html[data-lotaje-companion] .lotaje-question-fields {
+  gap: var(--space-2);
+  padding-left: 0;
+  border-left: 0;
+}
+html[data-lotaje-companion] .lotaje-field .ui-input {
+  padding: var(--space-1) 0;
+}
+html[data-lotaje-companion] .lotaje-stop-step {
+  display: inline-flex;
+  min-width: 32px;
+}
+
+/* ---- answer rows: name · risk $ · lots · glyph, ~29 px each ---- */
 html[data-lotaje-companion] .lotaje-answer-rows {
   gap: 0;
 }
 html[data-lotaje-companion] .lotaje-answer-row {
-  gap: 0 var(--space-2);
-  padding: 2px 0;
-}
-html[data-lotaje-companion] .lotaje-answer-name {
-  font-size: var(--text-xs);
-}
-html[data-lotaje-companion] .lotaje-answer-figure {
-  display: contents;
+  position: relative;
+  display: block;
+  padding: 0;
 }
 html[data-lotaje-companion] .lotaje-answer-row .lotaje-copy-action {
-  width: auto;
-  justify-content: flex-end;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 76px 15px;
   align-items: center;
-  gap: var(--space-1);
-  padding: 2px var(--space-1);
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 29px;
+  padding: 0 var(--space-2);
+  text-align: left;
+}
+html[data-lotaje-companion] .lotaje-answer-row .lotaje-answer-name {
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--text-xs);
+  color: var(--text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+html[data-lotaje-companion] .lotaje-answer-row .lotaje-answer-risk,
+html[data-lotaje-companion] .lotaje-answer-row .lotaje-risk-usd {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--text-2xs);
+  font-weight: var(--weight-regular);
+  color: var(--text-muted);
+  white-space: nowrap;
 }
 html[data-lotaje-companion] .lotaje-answer-row .lotaje-copy-content {
-  flex: none;
+  display: inline-flex;
+  align-items: baseline;
+  justify-content: flex-end;
   gap: var(--space-1);
+  min-width: 0;
 }
 html[data-lotaje-companion] .lotaje-answer-row .lotaje-lots-value {
-  font-size: var(--text-md);
+  font-size: var(--text-sm);
+  letter-spacing: 0;
+}
+html[data-lotaje-companion] .lotaje-answer-row .lotaje-lots-label {
+  font-size: var(--text-2xs);
+  color: var(--text-muted);
 }
 html[data-lotaje-companion] .lotaje-answer-row .lotaje-copy-glyph {
   width: 14px;
   height: 14px;
 }
-/* Non-colour success cue: the check replaces the copy glyph while `--copied`. */
-html[data-lotaje-companion] .lotaje-answer-row .lotaje-copy-glyph--check,
+
+/* Non-colour success cue: «Copiado» and the check replace the lots and the
+   copy glyph while `--copied`. */
+html[data-lotaje-companion] .lotaje-answer-row .lotaje-copy-glyph--check {
+  display: none;
+}
+html[data-lotaje-companion] .lotaje-answer-row .lotaje-copy-action--copied .lotaje-copy-content,
 html[data-lotaje-companion]
   .lotaje-answer-row
   .lotaje-copy-action--copied
   .lotaje-copy-glyph--copy {
-  display: none;
+  visibility: hidden;
 }
 html[data-lotaje-companion]
   .lotaje-answer-row
@@ -683,55 +773,154 @@ html[data-lotaje-companion]
   .lotaje-copy-glyph--check {
   display: block;
 }
+/* The live region sits over the lots cell while copied. */
 html[data-lotaje-companion] .lotaje-answer-row .lotaje-copy-feedback {
   position: absolute;
-  width: 1px;
-  height: 1px;
-  min-width: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
+  top: 0;
+  right: calc(var(--space-2) + 14px + var(--space-2));
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  width: 76px;
+  height: 29px;
+  min-height: 0;
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+  pointer-events: none;
 }
+/* A FAILURE has no `--copied` class: its message is a line of its own. */
 html[data-lotaje-companion]
   .lotaje-answer-row
   .lotaje-copy-action:not(.lotaje-copy-action--copied)
   + .lotaje-copy-feedback:not(:empty) {
   position: static;
-  grid-column: 1 / -1;
+  display: block;
   width: auto;
   height: auto;
-  margin: 0;
-  overflow: visible;
-  clip-path: none;
-  white-space: normal;
+  padding: 0 var(--space-2) var(--space-1);
+  color: var(--warning);
   text-align: right;
 }
+html[data-lotaje-companion]
+  .lotaje-answer-row
+  .lotaje-copy-action:not(.lotaje-copy-action--copied)
+  + .lotaje-copy-feedback:empty {
+  display: none;
+}
 
-/* Total on one line. */
-html[data-lotaje-companion] .lotaje-answer-total {
-  margin-top: var(--space-1);
-  overflow: hidden;
+/* An invalid account has no button: muted name, then the reason, wrapping. */
+html[data-lotaje-companion] .lotaje-answer-row > .lotaje-answer-name {
+  display: block;
+  padding: var(--space-1) var(--space-2) 0;
+  color: var(--text-muted);
+}
+html[data-lotaje-companion] .lotaje-answer-row .lotaje-invalid-state {
+  max-width: none;
+  padding: 0 var(--space-2) var(--space-1);
   font-size: var(--text-2xs);
-  text-align: right;
+}
+html[data-lotaje-companion] .lotaje-answer-row .lotaje-floor-warning {
+  max-width: none;
+  margin: 0 var(--space-2) var(--space-1);
+  padding: var(--space-1) var(--space-2);
+  font-size: var(--text-2xs);
+}
+/* The no-asset notice reuses the invalid-state paragraph, outside any row. */
+html[data-lotaje-companion] .lotaje-answer-rows + .lotaje-invalid-state,
+html[data-lotaje-companion] .lotaje-zone--answer > .lotaje-invalid-state {
+  max-width: none;
+  font-size: var(--text-xs);
+}
+
+/* ---- risk settings: in place of the question and the answer ---- */
+html[data-lotaje-companion] .lotaje-risk-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-2) var(--space-3) var(--space-3);
+}
+html[data-lotaje-companion] .lotaje-risk-head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+html[data-lotaje-companion] .lotaje-risk-title {
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  color: var(--text);
+}
+html[data-lotaje-companion] .lotaje-risk-hint {
+  margin: 0;
+  font-size: var(--text-2xs);
+  color: var(--text-muted);
+}
+html[data-lotaje-companion] .lotaje-risk-common {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+html[data-lotaje-companion] .lotaje-risk-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* name | % field | requested $ — three tracks that never exceed the panel. */
+html[data-lotaje-companion] .lotaje-risk-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+html[data-lotaje-companion] .lotaje-risk-row--input {
+  grid-template-columns: minmax(0, 1fr) 84px 64px;
+}
+html[data-lotaje-companion] .lotaje-risk-name {
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--text-xs);
+  color: var(--text);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-
-/* The account editor lives in the risk-settings panel. With several accounts
-   the panel's 208 px floor is too narrow for a size + % row, so it spans the
-   window (container width less the header padding on both sides) and the rows
-   trade a little padding for room. */
-html[data-lotaje-companion] .lotaje-settings-panel:has(.lotaje-accounts) {
-  width: calc(100cqw - 2 * var(--space-3));
-  gap: var(--space-2);
-  padding: var(--space-2);
+html[data-lotaje-companion] .lotaje-risk-row .lotaje-field {
+  min-width: 0;
 }
-html[data-lotaje-companion] .lotaje-account {
-  gap: var(--space-1) var(--space-2);
-  padding: var(--space-1) var(--space-2);
+html[data-lotaje-companion] .lotaje-risk-row .lotaje-risk-usd {
+  font-size: var(--text-xs);
+  font-weight: var(--weight-regular);
+  color: var(--text-muted);
+  text-align: right;
+  white-space: nowrap;
 }
-html[data-lotaje-companion] .lotaje-account-remove {
-  width: 24px;
-  height: 24px;
+html[data-lotaje-companion] .lotaje-risk-note {
+  margin: 0;
+  font-size: var(--text-2xs);
+  line-height: var(--leading-normal);
+  color: var(--text-muted);
+}
+html[data-lotaje-companion] .lotaje-risk-done {
+  appearance: none;
+  align-self: flex-end;
+  min-height: 32px;
+  padding: var(--space-1) var(--space-4);
+  background: var(--accent);
+  border: 0;
+  border-radius: var(--radius-sm);
+  color: var(--on-accent);
+  font: inherit;
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+  cursor: pointer;
+}
+html[data-lotaje-companion] .lotaje-risk-done:focus-visible {
+  outline: none;
+  box-shadow: var(--ring);
 }
