@@ -594,6 +594,22 @@ describe('lotaje-view: companion redesign C (RFC-022 T6)', () => {
       );
       expect(doc.querySelector('button.lotaje-copy-action')).toBeNull();
     });
+    it('F6-5: an empty stop with an asset asks for the stop distance, in place of the rows', () => {
+      const { doc } = mountCompanion({ ...XAU, distanceText: '  ' }, multi());
+      expect(textOf(q(doc, '#lotaje-copy-unavailable-reason'))).toBe(
+        'Escribe la distancia del stop para ver el lote de cada cuenta.',
+      );
+      expect(doc.querySelector('button.lotaje-copy-action')).toBeNull();
+    });
+
+    it('F6-5: a typed 0 keeps the existing honest message, and no asset still wins', () => {
+      const zero = mountCompanion({ ...XAU, distanceText: '0' }, multi());
+      expect(zero.doc.body.textContent).not.toContain('Escribe la distancia del stop');
+      const none = mountCompanion({ ...XAU, symbolText: '', distanceText: '' });
+      expect(textOf(q(none.doc, '#lotaje-copy-unavailable-reason'))).toBe(
+        'Elige el activo en la página.',
+      );
+    });
 
     it('a non-catalogue symbol still declares its provenance (heuristic badge) in the header', () => {
       const { doc } = mountCompanion({ ...XAU, symbolText: 'EURUSD' });
@@ -805,8 +821,8 @@ describe('lotaje-view: companion redesign C (RFC-022 T6)', () => {
       expect(small.querySelector('button.lotaje-copy-action')).not.toBeNull();
     });
 
-    it('every enabled account failing for the same reason says it once (blank stop)', () => {
-      const { doc } = mountCompanion({ ...XAU, distanceText: '' }, multi());
+    it('every enabled account failing for the same reason says it once (a non-positive stop)', () => {
+      const { doc } = mountCompanion({ ...XAU, distanceText: '-5' }, multi());
       expect(textOf(q(doc, '#lotaje-copy-unavailable-reason'))).toBe(MSG_NON_POSITIVE);
       expect(doc.querySelector('button.lotaje-copy-action')).toBeNull();
     });

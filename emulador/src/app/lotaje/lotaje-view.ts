@@ -158,6 +158,8 @@ const RESULT_NOTE = 'Valor aproximado. Verifica siempre antes de operar.';
 const RESULT_HINT = 'Con los parámetros actuales, puedes operar el siguiente tamaño.';
 /** Companion only: it cannot choose the asset, so it says where that happens. */
 const COMPANION_NO_ASSET_NOTICE = 'Elige el activo en la página.';
+/** The companion's empty-stop state (F6-5): says what to type, not the page's «entrada» message. */
+const COMPANION_NO_STOP_NOTICE = 'Escribe la distancia del stop para ver el lote de cada cuenta.';
 const COMPANION_NO_ASSET_LABEL = 'Sin activo';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -1953,11 +1955,18 @@ function render(): void {
       companion: companionHost,
       icon: buildIcon,
       onCopy: onCopyActionClick,
-      notice: companionHost && canonicalSymbol === '' ? COMPANION_NO_ASSET_NOTICE : null,
+      notice: companionNotice(canonicalSymbol),
     });
   } else {
     buildZoneAnswerBody(currentDoc, refs.answerContainer, derived);
   }
+}
+
+/** The companion's one-line answer when there is nothing to size yet; the missing asset wins. */
+function companionNotice(canonicalSymbol: string): string | null {
+  if (!companionHost) return null;
+  if (canonicalSymbol === '') return COMPANION_NO_ASSET_NOTICE;
+  return currentState.distanceText.trim() === '' ? COMPANION_NO_STOP_NOTICE : null;
 }
 
 // ---- mount / unmount --------------------------------------------------------
