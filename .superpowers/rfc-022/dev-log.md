@@ -68,7 +68,8 @@
 | F6 T6 browser fixes | done (browser **NOT PASS** → F7) | `b423782` | **210 / 2900** (+2: F6-5 empty-stop hint, red 1 → green) | F6-1 (stop field single column), F6-3 (name 117 px), F6-4 (copied row 29 px), F6-5/6/7 fixed. The browser showed EVERY row at 50 px: the empty inline live region made a ~21 px line box, so 8 accounts measured 494. The invalid-row name was 0 px (a reason spanning an `auto` track). The stepper visual order didn't match focus order. `lotaje-cuentas.css` reached 19 933 B (67 B of headroom). One this-run assertion changed: the «same reason once» test uses stop `-5`, because `''` now shows the F6-5 hint |
 | F7 T6 browser fixes | done (browser NOT PASS, F7-5 only → F8) | `42f3892` | **210 / 2900** | The companion rules moved to the new `lotaje-companion.css`, listed third in `styleUrls`. Minified: companion 9 894 B · cuentas 11 542 B · page 19 903 B (untouched), with no component-style warning. Every companion selector carries `#lotaje-mount`. Measured (dark + light): 8 accounts in both modes fit (root bottom 326, rows 29); names full; steppers −/label/field/+ match focus order; invalid row 2 lines; «Sin activo» in the UI font. NOT fixed: F7-5. The note and «Listo» rules targeted the panel, but they live inside `.lotaje-accounts-section`, so 8-account settings still scroll (364) and «Listo» went full-width |
 | F8 settings footer | done — browser **PASS** | `f2967df` | **210 / 2900** | `lotaje-companion.css` 10 049 B minified. All 13 harness states have no scroll and no horizontal overflow (scrollHeight 340 / scrollWidth 320 in each). 8-account per-account settings: «Listo» 250..308, bottom 332 ≤ 340, compact in all three modes. The rows are 29 px, except a failure row (47) and invalid / floor rows (64 / 73) by design. Evidence: `mockups/mini-c-implementada.jpg`. Orchestrator gates fresh at `f2967df`, all exit 0: tsc app, tsc spec, ng test (**210 / 2900**, flake did not fire), lint, format:check, build (676.11 kB initial = base; calculadora chunk 90.00 kB; no component-style warning); import grep empty |
-| Final audit #5 | pending | | | whole branch, T6 + F6–F8 |
+| Final audit #5 | **PASS** (4 Low) | audited `626005e` | re-verified 210 / 2900 (flake did not fire); build 0 (676.11 kB = base, no `anyComponentStyle` warning, calculadora 90.00 kB); 18 of 19 mutations red (m10 survived → L5-2) | see "Final audit #5" below |
+| F9 audit #5 Lows | done — browser **PASS** | `9cc473c` (L5-3, docs) · `9b76e24` (L5-1, CSS) · `81f312f` (L5-2 + L5-4) | **210 / 2904** (+4) | L5-1 re-measured: in 8-account per-account settings the note (x 12..242) and «Listo» (x 250..308) share one row, y 275..308; root bottom 316 / 340; all 13 states have no overflow. L5-2: the asset-trigger press test goes red under the m10 mutation. L5-4 option A (`copyFromKeyboard`): red first, 2 tests. `lotaje-companion.css` 10 137 B. No existing assertion changed. Orchestrator gates fresh at `81f312f`, all exit 0: tsc app, tsc spec, ng test (**210 / 2904**), lint, format:check, build (676.11 kB = base; calculadora 90.11 kB; no component-style warning); import grep empty. Per audit #5, no re-audit is needed for these Lows. **Branch ready for PR** |
 
 ## Wave 1 notes
 
@@ -362,6 +363,31 @@ run. Follow-up outside RFC-022: explicit timeout on that one test (pre-run spec 
   - single «Cuenta 1»;
   - per-account settings with no horizontal overflow;
   - the failure line and floor warning placement.
+
+## Final audit #5 (branch-auditor, `626005e`) — PASS
+
+Gates fresh, all 0 (210 / 2900); build 676.11 kB = base, no component-style warning.
+
+**Pre-run specs.** Only `companion-window.spec.ts` (3 hunks) and `lotaje-view.spec.ts` (12 hunks plus the earlier IN-01/IN-10) differ from `bea7fac`. Every hunk is companion-only, inside the §5 second-exception class, and listed in «T6 notes».
+
+**The page is unchanged.**
+- `calculadora-page.component.css` is byte-identical to the base.
+- The dead `.lotaje-settings-panel .lotaje-accounts-section` rule is proven page-dead.
+- The page-DOM baselines were re-run at `ad4fc9f` and pass.
+- `companion-window.ts` is zero-diff `ad4fc9f..626005e`.
+
+**Layout.** Re-measured independently in headless Edge, dark + light, 15 states, all with no overflow.
+
+**Mutations.** 18 of 19 red.
+
+**Not verified:** a real PiP / `window.open` window (no Supabase session in the pane).
+
+| ID | Sev | Finding | Disposition |
+| :--- | :--- | :--- | :--- |
+| L5-1 | Low | F8's note/«Listo» placement was dead: the spanning `> *` rule (1,3,1) outranked (1,2,1), so they stacked; 1.5 px of headroom with 8 per-account accounts | F9 `9b76e24`: (1,4,1) selectors. Re-measured on one row; root bottom 316 / 340 |
+| L5-2 | Low | m10 survived: no test pressed the page asset trigger while its menu is open (`insideOf` region) | F9 `81f312f`: page test; red under m10 |
+| L5-3 | Low (docs) | RFC §7.1 and D.22.4 still said the companion doesn't change | Fixed in `9cc473c` |
+| L5-4 | Low (UX) | Enter / `Alt+N` with ⚙ open copied silently (the answer zone is hidden) | Orchestrator default, option A (never write the clipboard without visible feedback). F9 `81f312f`: the keyboard copy closes the panel first, exactly as «Listo» does (focus ⚙, no write), then copies the same figure. The owner may veto in favour of «inert» |
 
 ## FINAL-AUDIT ATTENTION
 
