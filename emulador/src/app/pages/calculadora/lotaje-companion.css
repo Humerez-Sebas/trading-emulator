@@ -1,0 +1,451 @@
+/*
+ * RFC-022 — the companion window's compact composition (T6, redesign C). A THIRD
+ * stylesheet on purpose: `calculadora-page.component.css` and `lotaje-cuentas.css`
+ * both sit at the 20 kB `anyComponentStyle` budget. Everything here is scoped
+ * under `html[data-lotaje-companion]`, so it is inert on the page. Listed last in
+ * `styleUrls`; every rule carries `#lotaje-mount`, so it outranks the page's own companion
+ * rules (`html[data-lotaje-companion] .lotaje-…`) whatever the file order.
+ */
+
+/* ============================================================
+   COMPANION (T6) — redesign C at 320 × 340
+
+   `html[data-lotaje-companion]` is stamped on the companion document only, so
+   everything below is inert on the page. The window is three things: a header
+   (asset as text, ⚙, close), one question (the distance) and one answer row per
+   enabled account — the whole row is the copy button. The risk settings (⚙)
+   replace question and answer in the same flow. Tokens only.
+
+   Every selector carries `#lotaje-mount`: it outranks the page companion rules
+   whatever the file order.
+
+   Height budget at 320 × 340, 8 accounts, no scroll (F6-2). The window IS the
+   card: no mount padding, no root border, no card around the rows — rows sit on
+   the window surface with hairline separators.
+     root padding 8 + 8            16
+     header (28 px buttons)        30
+     gap                            8
+     stop field, one line          32
+     gap                            8
+     8 rows × 29 px               232
+                                  326 ≤ 340
+   ============================================================ */
+
+/* `hidden` is the on/off switch of the zones and the panel; the display rules
+   below would otherwise win over the UA `[hidden]` rule. */
+html[data-lotaje-companion] #lotaje-mount .lotaje-zone[hidden],
+html[data-lotaje-companion] #lotaje-mount .lotaje-risk-panel[hidden] {
+  display: none;
+}
+
+/* ---- the window is the card ---- */
+html[data-lotaje-companion] body #lotaje-mount {
+  padding: 0;
+}
+html[data-lotaje-companion] #lotaje-mount .lotaje-root {
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+
+/* ---- header: asset text · ⚙ · close. The title stays for assistive tech. ---- */
+html[data-lotaje-companion] #lotaje-mount .lotaje-header-identity {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+html[data-lotaje-companion] #lotaje-mount .lotaje-header {
+  gap: var(--space-2);
+  min-height: 30px;
+  padding: 0;
+  border-bottom: 0;
+}
+html[data-lotaje-companion] #lotaje-mount .lotaje-header-asset {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex: 1 1 auto;
+  min-width: 0;
+}
+html[data-lotaje-companion] #lotaje-mount .lotaje-header-asset .lotaje-symbol-value {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+}
+html[data-lotaje-companion] #lotaje-mount .lotaje-symbol-value--empty {
+  font-family: inherit;
+  font-weight: var(--weight-medium);
+  color: var(--text-muted);
+}
+
+/* ---- zones: the root's gap spaces them ---- */
+html[data-lotaje-companion] #lotaje-mount .lotaje-zone,
+html[data-lotaje-companion] #lotaje-mount .lotaje-zone--answer {
+  padding: 0;
+}
+
+/* ---- the question: ONE line, 32 px. «Distancia» lives inside the field box,
+   the value and «pts» follow, the − / + steppers are attached at the right.
+   The page's two-column question grid (min-width: 300px) would leave the field
+   alone in a 102 px column (F6-1), so the zone is a single column here. The
+   group is the box; `.lotaje-distance-control` dissolves so its three children
+   become flex items of the group and `order` seats them. ---- */
+html[data-lotaje-companion] #lotaje-mount .lotaje-zone--question {
+  display: block;
+}
+html[data-lotaje-companion] #lotaje-mount .lotaje-question-fields {
+  display: block;
+  padding: 0;
+  border: 0;
+}
+html[data-lotaje-companion] #lotaje-mount .lotaje-field-group {
+  display: flex;
+  flex-direction: row;
+  align-items: stretch;
+  gap: 0;
+  height: 32px;
+  overflow: hidden;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+html[data-lotaje-companion] #lotaje-mount .lotaje-field-group:hover {
+  border-color: var(--border-strong);
+}
+html[data-lotaje-companion] #lotaje-mount .lotaje-field-group:focus-within {
+  border-color: var(--accent);
+  box-shadow: var(--ring);
+}
+html[data-lotaje-companion] #lotaje-mount .lotaje-field-group .lotaje-label {
+  order: 1;
+  display: flex;
+  align-items: center;
+  flex: none;
+  padding: 0 var(--space-2);
+  overflow: visible;
+}
+html[data-lotaje-companion] #lotaje-mount .lotaje-field-group .lotaje-distance-control {
+  display: contents;
+}
+html[data-lotaje-companion] #lotaje-mount .lotaje-field-group .lotaje-field-stop {
+  order: 2;
+  flex: 1 1 auto;
+  padding: 0 var(--space-2) 0 0;
+  border: 0;
+  box-shadow: none;
+}
+html[data-lotaje-companion] #lotaje-mount .lotaje-field-group .lotaje-field-stop .ui-input {
+  padding: 0;
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
+}
+html[data-lotaje-companion] #lotaje-mount .lotaje-field-group .lotaje-stop-step {
+  display: inline-flex;
+  flex: none;
+  min-width: 34px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-left: 1px solid var(--border);
+  border-radius: 0;
+  color: var(--text-muted);
+}
+html[data-lotaje-companion] #lotaje-mount .lotaje-field-group .lotaje-stop-step:first-child {
+  order: 0;
+  border-left: 0;
+  border-right: 1px solid var(--border);
+}
+html[data-lotaje-companion] #lotaje-mount .lotaje-field-group .lotaje-stop-step:hover {
+  background: var(--surface-3);
+  color: var(--text);
+}
+html[data-lotaje-companion] #lotaje-mount .lotaje-field-group .lotaje-stop-step:last-child {
+  order: 3;
+}
+html[data-lotaje-companion] #lotaje-mount .lotaje-field-group .lotaje-stop-step:focus-visible {
+  outline: none;
+  box-shadow: inset var(--ring);
+}
+
+/* ---- the answer sits straight on the window surface (no card in a card) ---- */
+html[data-lotaje-companion] #lotaje-mount .lotaje-result {
+  display: block;
+  padding: 0;
+  overflow: visible;
+  background: transparent;
+  border: 0;
+  text-align: left;
+}
+html[data-lotaje-companion] #lotaje-mount .lotaje-result-body {
+  width: 100%;
+}
+html[data-lotaje-companion] #lotaje-mount .lotaje-copy-unavailable-reason {
+  max-width: none;
+  padding: var(--space-2);
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+}
+
+/* ---- answer rows: name · risk $ · lots · glyph, 29 px each, hairline between ---- */
+html[data-lotaje-companion] #lotaje-mount .lotaje-answer-rows {
+  gap: 0;
+}
+html[data-lotaje-companion] #lotaje-mount .lotaje-answer-row {
+  position: relative;
+  display: block;
+  padding: 0;
+  border-bottom: 0;
+}
+html[data-lotaje-companion] #lotaje-mount .lotaje-answer-row + .lotaje-answer-row::before {
+  content: '';
+  position: absolute;
+  inset: 0 var(--space-2) auto;
+  border-top: 1px solid var(--border);
+}
+html[data-lotaje-companion] #lotaje-mount .lotaje-copy-action {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 76px 15px;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  height: 29px;
+  padding: 0 var(--space-2);
+  text-align: left;
+}
+html[data-lotaje-companion]
+  #lotaje-mount
+  .lotaje-copy-action:not(:disabled, .lotaje-copy-action--copied):hover {
+  background: var(--surface-3);
+}
+html[data-lotaje-companion]
+  #lotaje-mount
+  .lotaje-copy-action:not(.lotaje-copy-action--copied):hover
+  .lotaje-copy-glyph--copy {
+  color: var(--accent);
+}
+/* Every cell is seated explicitly: a glyph must never auto-place into a second
+   grid row (F6-4). */
+html[data-lotaje-companion] #lotaje-mount .lotaje-copy-action > * {
+  grid-row: 1;
+}
+html[data-lotaje-companion] #lotaje-mount .lotaje-copy-action > .lotaje-answer-name {
+  grid-column: 1;
+}
+html[data-lotaje-companion] #lotaje-mount .lotaje-copy-action > .lotaje-answer-risk {
+  grid-column: 2;
+}
+html[data-lotaje-companion] #lotaje-mount .lotaje-copy-action > .lotaje-copy-content {
+  grid-column: 3;
+}
+html[data-lotaje-companion] #lotaje-mount .lotaje-copy-action > .lotaje-copy-glyph {
+  grid-column: 4;
+}
+html[data-lotaje-companion] #lotaje-mount .lotaje-answer-risk,
+html[data-lotaje-companion] #lotaje-mount .lotaje-risk-row .lotaje-risk-usd {
+  font-size: var(--text-2xs);
+  font-weight: var(--weight-regular);
+  color: var(--text-muted);
+  text-align: right;
+  white-space: nowrap;
+}
+html[data-lotaje-companion] #lotaje-mount .lotaje-copy-content {
+  display: inline-flex;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: var(--space-1);
+  min-width: 0;
+}
+html[data-lotaje-companion] #lotaje-mount .lotaje-lots-value {
+  font-size: var(--text-sm);
+  letter-spacing: 0;
+}
+html[data-lotaje-companion] #lotaje-mount .lotaje-lots-label {
+  font-size: var(--text-2xs);
+  color: var(--text-muted);
+}
+html[data-lotaje-companion] #lotaje-mount .lotaje-copy-glyph {
+  width: 14px;
+  height: 14px;
+}
+
+/* Copied: «Copiado» (the row's live region) over the lots column, right-aligned,
+   and the check in the glyph column; accent wash plus a 2 px bar on the left.
+   Colour is never the only cue. The row keeps its 29 px. */
+html[data-lotaje-companion] #lotaje-mount .lotaje-copy-glyph--check {
+  display: none;
+}
+html[data-lotaje-companion] #lotaje-mount .lotaje-copy-action--copied {
+  background: var(--accent-subtle);
+}
+html[data-lotaje-companion] #lotaje-mount .lotaje-copy-action--copied::after {
+  content: '';
+  position: absolute;
+  top: var(--space-1);
+  bottom: var(--space-1);
+  left: 0;
+  width: 2px;
+  border-radius: var(--radius-xs);
+  background: var(--accent);
+}
+html[data-lotaje-companion] #lotaje-mount .lotaje-copy-action--copied .lotaje-copy-content {
+  visibility: hidden;
+}
+html[data-lotaje-companion] #lotaje-mount .lotaje-copy-action--copied .lotaje-copy-glyph--copy {
+  display: none;
+}
+html[data-lotaje-companion] #lotaje-mount .lotaje-copy-action--copied .lotaje-copy-glyph--check {
+  display: block;
+}
+/* A FAILURE has no `--copied` class: its message stays a plain line under the row. */
+html[data-lotaje-companion] #lotaje-mount .lotaje-copy-feedback {
+  display: block;
+  padding: 0 var(--space-2);
+  color: var(--warning);
+  text-align: right;
+}
+html[data-lotaje-companion] #lotaje-mount .lotaje-copy-action--copied + .lotaje-copy-feedback {
+  position: absolute;
+  top: 0;
+  right: calc(var(--space-2) + 15px + var(--space-2));
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  width: 76px;
+  height: 29px;
+  padding: 0;
+  color: var(--accent);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+  pointer-events: none;
+}
+
+/* An invalid account has no button: the muted name on line 1, its reason on a
+   line of its own under it (a long reason in a spanned `auto` track would
+   squeeze the name column to nothing). */
+html[data-lotaje-companion] #lotaje-mount .lotaje-answer-row:not(:has(.lotaje-copy-action)) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: center;
+  min-height: 29px;
+  padding: var(--space-1) var(--space-2);
+}
+html[data-lotaje-companion] #lotaje-mount .lotaje-answer-row > .lotaje-answer-name {
+  color: var(--text-muted);
+}
+html[data-lotaje-companion] #lotaje-mount .lotaje-answer-row > .lotaje-invalid-state {
+  max-width: none;
+  font-size: var(--text-xs);
+  text-align: left;
+}
+html[data-lotaje-companion] #lotaje-mount .lotaje-floor-warning {
+  max-width: none;
+  margin: 0 var(--space-2) var(--space-1);
+  padding: var(--space-1) var(--space-2);
+  font-size: var(--text-2xs);
+}
+
+/* ---- risk settings: in place of the question and the answer ---- */
+html[data-lotaje-companion] #lotaje-mount .lotaje-risk-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-2);
+  padding: 0;
+}
+html[data-lotaje-companion] #lotaje-mount .lotaje-risk-panel > * {
+  grid-column: 1 / -1;
+}
+html[data-lotaje-companion] #lotaje-mount .lotaje-risk-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+html[data-lotaje-companion] #lotaje-mount .lotaje-risk-title {
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  color: var(--text);
+}
+html[data-lotaje-companion] #lotaje-mount .lotaje-risk-hint {
+  margin: 0;
+  font-size: var(--text-2xs);
+  color: var(--text-muted);
+}
+/* Shared / single: ONE compact row — small muted label left, ~90 px % input
+   right (F6-7). The label is a plain small label, not the page's heading-size one. */
+html[data-lotaje-companion] #lotaje-mount .lotaje-risk-common {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+html[data-lotaje-companion] #lotaje-mount .lotaje-risk-common .lotaje-risk-label {
+  font-size: var(--text-xs);
+  font-weight: var(--weight-regular);
+  color: var(--text-muted);
+}
+html[data-lotaje-companion] #lotaje-mount .lotaje-risk-common .lotaje-field {
+  flex: none;
+  width: 90px;
+}
+html[data-lotaje-companion] #lotaje-mount .lotaje-risk-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* name | requested $ — and, per account, name | % field | requested $. */
+html[data-lotaje-companion] #lotaje-mount .lotaje-risk-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2);
+}
+html[data-lotaje-companion] #lotaje-mount .lotaje-risk-row--input {
+  grid-template-columns: minmax(0, 1fr) 84px 64px;
+}
+html[data-lotaje-companion] #lotaje-mount .lotaje-risk-row .lotaje-field .ui-input {
+  padding: 2px 0;
+}
+html[data-lotaje-companion] #lotaje-mount .lotaje-answer-name,
+html[data-lotaje-companion] #lotaje-mount .lotaje-risk-name {
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--text-xs);
+  color: var(--text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+html[data-lotaje-companion] #lotaje-mount .lotaje-risk-note {
+  grid-column: 1;
+  align-self: center;
+  margin: 0;
+  font-size: var(--text-2xs);
+  line-height: var(--leading-normal);
+  color: var(--text-muted);
+}
+html[data-lotaje-companion] #lotaje-mount .lotaje-risk-done {
+  grid-column: 2;
+  min-height: 32px;
+  padding: 0 var(--space-4);
+  background: var(--accent);
+  border: 0;
+  border-radius: var(--radius-sm);
+  color: var(--on-accent);
+  font: inherit;
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+  cursor: pointer;
+}
+html[data-lotaje-companion] #lotaje-mount .lotaje-risk-done:focus-visible {
+  outline: none;
+  box-shadow: var(--ring);
+}
