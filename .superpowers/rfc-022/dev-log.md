@@ -30,6 +30,7 @@
 | ID | Decision |
 | :--- | :--- |
 | O1 | T3 STOP #1 (`companion-window.spec.ts:501`, header-actions buttons gained `lotaje-add-account`) resolved by DESIGN, not by a spec edit: «Agregar cuenta» is page-only (D.22.8 amended in the RFC). Rationale: account creation is a rare context change (product design §11.3); RFC-020 Q2 says the companion is for copying |
+| O5 | F10: a floor warning counts as a row when choosing the companion density (`enabled.length` + rows that render `.lotaje-floor-warning`), and cards are 108 px instead of 112. Rationale: the browser check found three T7 states that scrolled where the compact list fit (2 cards + floor warning +28 px, 4 comfortable rows + invalid + warning +27 px, 2 cards + copy-failure line +4 px). The owner's goal (bigger buttons that still fit the window) wins over the literal account count. RFC + plan updated in `9d990c8`; the owner may veto |
 
 ## Wave 0 — orchestrator
 
@@ -71,7 +72,8 @@
 | F8 settings footer | done — browser **PASS** | `f2967df` | **210 / 2900** | `lotaje-companion.css` 10 049 B minified. All 13 harness states have no scroll and no horizontal overflow (scrollHeight 340 / scrollWidth 320 in each). 8-account per-account settings: «Listo» 250..308, bottom 332 ≤ 340, compact in all three modes. The rows are 29 px, except a failure row (47) and invalid / floor rows (64 / 73) by design. Evidence: `mockups/mini-c-implementada.jpg`. Orchestrator gates fresh at `f2967df`, all exit 0: tsc app, tsc spec, ng test (**210 / 2900**, flake did not fire), lint, format:check, build (676.11 kB initial = base; calculadora chunk 90.00 kB; no component-style warning); import grep empty |
 | Final audit #5 | **PASS** (4 Low) | audited `626005e` | re-verified 210 / 2900 (flake did not fire); build 0 (676.11 kB = base, no `anyComponentStyle` warning, calculadora 90.00 kB); 18 of 19 mutations red (m10 survived → L5-2) | see "Final audit #5" below |
 | F9 audit #5 Lows | done — browser **PASS** | `9cc473c` (L5-3, docs) · `9b76e24` (L5-1, CSS) · `81f312f` (L5-2 + L5-4) | **210 / 2904** (+4) | L5-1 re-measured: in 8-account per-account settings the note (x 12..242) and «Listo» (x 250..308) share one row, y 275..308; root bottom 316 / 340; all 13 states have no overflow. L5-2: the asset-trigger press test goes red under the m10 mutation. L5-4 option A (`copyFromKeyboard`): red first, 2 tests. `lotaje-companion.css` 10 137 B. No existing assertion changed. Orchestrator gates fresh at `81f312f`, all exit 0: tsc app, tsc spec, ng test (**210 / 2904**), lint, format:check, build (676.11 kB = base; calculadora 90.11 kB; no component-style warning); import grep empty. Per audit #5, no re-audit is needed for these Lows. **Branch ready for PR** |
-| T7 companion density by count | in progress | — | — | owner decision 2026-12-05 (option B); plan T7 |
+| T7 companion density by count | done (browser **NOT PASS** → F10) | `64f110e` (feat) · `dbcb25a` (specs) | **211 / 2910** (+1 file, +6) | owner decision 2026-12-05 (option B); plan T7. `companionDensity` + `data-density` on the companion list only; CSS in `lotaje-companion.css` (10 137 → 14 764 B minified). Red: TS2305 (no export) → green 6/6. Browser (headless Edge, real markup + stylesheets, 320×340, dark + light, 20 states): cards 112 px, comfortable 56 px, compact unchanged (8 rows, root bottom 326 as at F9); 3 states scrolled (see O5) |
+| F10 density fit | done — browser **PASS** | `c4e380d` | **211 / 2914** (+4) | O5. Red 2 / green 10 in the density spec. Re-measured 21 states × 2 themes: no vertical scroll, no horizontal overflow (only intended name ellipses). Cards 108 px (2 cards: root bottom 318; + failure line: 336), comfortable 56 px (4 rows: 318), n2 + floor → comfortable (248), n4 + invalid + floor → compact (286), compact 8 rows unchanged (326). Screenshot `.superpowers/rfc-022/mockups/mini-densidad-implementada.png`. Orchestrator gates fresh at `c4e380d`, all exit 0: tsc app, tsc spec, ng test (**211 / 2914**), lint, format:check, build (676.11 kB = base; calculadora 94.93 kB; no component-style warning); import grep empty |
 
 ## Wave 1 notes
 
@@ -392,6 +394,10 @@ Gates fresh, all 0 (210 / 2900); build 676.11 kB = base, no component-style warn
 | L5-4 | Low (UX) | Enter / `Alt+N` with ⚙ open copied silently (the answer zone is hidden) | Orchestrator default, option A (never write the clipboard without visible feedback). F9 `81f312f`: the keyboard copy closes the panel first, exactly as «Listo» does (focus ⚙, no write), then copies the same figure. The owner may veto in favour of «inert» |
 
 ## FINAL-AUDIT ATTENTION
+
+- T7/F10:
+  - `buildMultiAnswerBody`: `data-density` on the companion list only; the count adds the rows that render a floor warning (it must match the exact condition in `buildCompanionAnswerRow`);
+  - the density block in `lotaje-companion.css`: specificity against the base copied, hover and `--copied + .lotaje-copy-feedback` rules; `compact` writes no rules; the page stylesheets have zero diff since `6a6e513`.
 
 - T6:
   - `mount()`'s prices → distance conversion ordering (`transitionState` before the refs/DOM exist; exactly one write);
