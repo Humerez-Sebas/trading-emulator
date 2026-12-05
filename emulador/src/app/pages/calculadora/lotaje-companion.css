@@ -481,8 +481,9 @@ html[data-lotaje-companion] #lotaje-mount .lotaje-risk-done:focus-visible {
    background and «Copiado» geometry, and the hover rule is restated last (it
    must beat the card background and stay off while copied).
 
-   Height at 320 × 340 (measured in a browser, not here): 2 cards = 2×112 + 8 =
-   232; 4 comfortable rows = 4×56 = 224; 8 compact rows = 8×29 = 232.
+   Height at 320 × 340 (the answer area is 246 px): 2 cards = 2×108 + 8 = 224 (+ an
+   18 px copy-failure line = 242); 4 comfortable rows = 4×56 = 224; 8 compact rows
+   = 8×29 = 232. A floor warning counts as a row when the density is chosen.
    ============================================================ */
 
 /* ---- cards (1-2 accounts): one card per account ---- */
@@ -506,7 +507,7 @@ html[data-lotaje-companion]
   #lotaje-mount
   .lotaje-answer-rows[data-density='cards']
   .lotaje-answer-row:not(:has(.lotaje-copy-action)) {
-  height: 112px;
+  height: 108px;
   padding: var(--space-3);
   background: var(--surface-2);
   border: 1px solid var(--border-strong);

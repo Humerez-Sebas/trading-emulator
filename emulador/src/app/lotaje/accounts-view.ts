@@ -719,7 +719,8 @@ export type CompanionDensity = 'cards' | 'comfortable' | 'compact';
 
 /**
  * The companion's answer density, a function of how many rows the list renders
- * (D.22.8, second amendment of 2026-12-05): 1-2 accounts get a card each, 3-4 a
+ * (D.22.8, second amendment of 2026-12-05); `count` is the number of lines the list
+ * stacks (rows plus floor warnings, see `buildMultiAnswerBody`): 1-2 get a card each, 3-4 a
  * comfortable row, 5 or more today's compact row. A pure number-to-name map so the
  * choice is testable without a layout engine; the CSS keys on `data-density`.
  */
@@ -934,7 +935,13 @@ export function buildMultiAnswerBody(
   const list = doc.createElement('ul');
   list.className = 'lotaje-answer-rows';
   list.classList.toggle('lotaje-answer-rows--page', !deps.companion);
-  if (deps.companion) list.setAttribute('data-density', companionDensity(enabled.length));
+  if (deps.companion) {
+    // A floor warning takes a line of its own, so it counts as a row: the density is
+    // chosen from what the list will actually stack. Same condition as the one under
+    // which `buildCompanionAnswerRow` appends `.lotaje-floor-warning`.
+    const warnings = enabled.filter((r) => showsFigure(r) && r.derived.minLotWarning !== null);
+    list.setAttribute('data-density', companionDensity(enabled.length + warnings.length));
+  }
   for (const row of enabled) {
     list.append(
       deps.companion

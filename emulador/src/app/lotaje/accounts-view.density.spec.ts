@@ -60,9 +60,13 @@ describe('companion answer density (RFC-022 T7)', () => {
     if (companion) doc.documentElement.setAttribute('data-lotaje-companion', 'true');
     return doc;
   }
-  function mountIn(companion: boolean, accounts: AccountsState): Document {
+  function mountIn(
+    companion: boolean,
+    accounts: AccountsState,
+    state: LotajeState = XAU,
+  ): Document {
     const doc = freshDoc(companion);
-    mount(doc, window, XAU, accounts);
+    mount(doc, window, state, accounts);
     return doc;
   }
   const list = (doc: Document) => doc.querySelector<HTMLElement>('ul.lotaje-answer-rows');
@@ -139,6 +143,39 @@ describe('companion answer density (RFC-022 T7)', () => {
       expect(list(doc)?.hasAttribute('data-density')).toBe(false);
       unmount();
     }
+  });
+
+  // A floor warning takes a line of its own, so it counts as a row (F10).
+  describe('a floor warning counts as a row', () => {
+    const TINY = { balanceText: '400', riskPctText: '0.5' };
+    const warnings = (doc: Document) => doc.querySelectorAll('.lotaje-floor-warning').length;
+
+    it('one account with a floor warning -> cards (count 2)', () => {
+      const doc = mountIn(true, accountsOf([]), { ...XAU, ...TINY });
+      expect(warnings(doc)).toBe(1);
+      expect(doc.querySelectorAll('.lotaje-answer-row')).toHaveLength(1);
+      expect(list(doc)?.getAttribute('data-density')).toBe('cards');
+    });
+
+    it('two accounts, one with a floor warning -> comfortable (count 3)', () => {
+      const doc = mountIn(true, accountsOf(extras(1, TINY)));
+      expect(warnings(doc)).toBe(1);
+      expect(doc.querySelectorAll('.lotaje-answer-row')).toHaveLength(2);
+      expect(list(doc)?.getAttribute('data-density')).toBe('comfortable');
+    });
+
+    it('four accounts, one with a floor warning -> compact (count 5)', () => {
+      const doc = mountIn(true, accountsOf([...extras(2), ...extras(1, { id: 'w', ...TINY })]));
+      expect(warnings(doc)).toBe(1);
+      expect(doc.querySelectorAll('.lotaje-answer-row')).toHaveLength(4);
+      expect(list(doc)?.getAttribute('data-density')).toBe('compact');
+    });
+
+    it('an invalid row counts once: it renders no warning', () => {
+      const doc = mountIn(true, accountsOf(extras(1, { balanceText: '' })));
+      expect(warnings(doc)).toBe(0);
+      expect(list(doc)?.getAttribute('data-density')).toBe('cards');
+    });
   });
 
   it('row DOM and accessible names are identical across densities', () => {
