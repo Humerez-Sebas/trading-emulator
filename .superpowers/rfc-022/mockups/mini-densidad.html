@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>RFC-022 · Mini calculadora · Tamaño según el número de cuentas</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#000;--surface:#0a0a0a;--surface-2:#131313;--surface-3:#1a1a1a;--border:#1f1f1f;--border-strong:#2c2c2c;--text:#d1d4dc;--muted:#787b86;--faint:#4a4d55;--accent:#2962ff;--accent-text:#82a3ff;--accent-soft:#2962ff1f;--gold:#f5a524;--mono:'Geist Mono','JetBrains Mono',ui-monospace,Menlo,Consolas,monospace}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--text);font:13px/1.5 Inter,system-ui,sans-serif;margin:0;padding:40px 24px;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1720px;margin:0 auto}
+h1{font-size:22px;font-weight:600;color:#fff;margin:0 0 6px;letter-spacing:-.01em}
+.intro{color:var(--muted);max-width:820px;margin:0 0 40px}
+.opt{margin:0 0 64px}
+.opt-head{display:flex;align-items:center;gap:10px;margin:0 0 4px}
+.opt-head h2{font-size:17px;font-weight:600;margin:0;color:#fff}
+.tag{font-size:11px;font-weight:500;color:var(--accent-text);background:var(--accent-soft);border-radius:999px;padding:2px 9px}
+.tag.grey{color:var(--muted);background:var(--surface-3)}
+.opt-sub{color:var(--muted);margin:0 0 18px;max-width:900px}
+.opt-sub b{color:var(--text);font-weight:500}
+.states{display:flex;gap:20px;flex-wrap:wrap;align-items:flex-start}
+.state{font-size:11px;font-weight:500;color:var(--muted);margin:0 0 8px}
+.legend{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:18px 0 0;max-width:1060px}
+.legend div{border:1px solid var(--border);border-radius:10px;padding:12px 14px;background:var(--surface)}
+.legend b{display:block;font-size:11px;font-weight:500;color:var(--muted);margin:0 0 4px}
+.legend p{margin:0;font-size:12px}
+
+/* ===== The window: 320 × 340 CSS px, the companion's content area (as implemented) ===== */
+.win{width:320px;height:340px;overflow:auto;background:var(--surface);border:1px solid var(--border-strong);border-radius:10px;padding:8px 12px;display:flex;flex-direction:column;gap:8px;scrollbar-width:thin}
+.bar{display:flex;align-items:center;gap:8px;height:30px;flex:none}
+.mk{font:600 9px var(--mono);color:var(--gold);background:#f5a5241f;border-radius:4px;width:20px;height:20px;display:inline-flex;align-items:center;justify-content:center}
+.tk{font:600 12px Inter,sans-serif;color:#fff;flex:1}
+.ib{width:28px;height:28px;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;color:var(--muted)}
+.ico{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.stop{display:flex;align-items:stretch;height:32px;flex:none;border:1px solid var(--border-strong);border-radius:8px;background:#000;overflow:hidden}
+.stop .st{width:32px;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:14px}
+.stop .st:first-child{border-right:1px solid var(--border)}
+.stop .st:last-child{border-left:1px solid var(--border)}
+.stop .lb{display:flex;align-items:center;padding:0 8px;font-size:11px;font-weight:500;color:var(--muted)}
+.stop .v{flex:1;display:flex;align-items:center;font:600 14px var(--mono);color:#fff}
+.stop .u{display:flex;align-items:center;padding:0 10px 0 6px;font-size:11px;color:var(--muted)}
+/* The answer area: whatever the window has left (340 − 16 − 30 − 8 − 32 − 8 = 246 px). */
+.ans{flex:1;min-height:0;display:flex;flex-direction:column}
+.glyph{color:var(--faint)}
+.done{display:inline-flex;align-items:center;gap:5px;font:500 12px Inter,sans-serif;color:var(--accent-text)}
+.risk{font:500 11px var(--mono);color:var(--muted);font-variant-numeric:tabular-nums}
+.lot{font:600 14px var(--mono);color:#fff;font-variant-numeric:tabular-nums;white-space:nowrap}
+.lot i{font:500 11px Inter,sans-serif;color:var(--muted);font-style:normal;margin-left:4px}
+.name{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--text)}
+.ok{background:var(--accent-soft)!important;position:relative}
+.ok::after{content:"";position:absolute;left:0;top:6px;bottom:6px;width:2px;border-radius:2px;background:var(--accent)}
+.ok .glyph{color:var(--accent-text)}
+
+/* ===== HOY — the implemented list: 29 px rows, whatever the count ===== */
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto 76px 15px;align-items:center;gap:8px;height:29px;padding:0 8px;border-radius:6px;flex:none;position:relative}
+.row+.row::before{content:"";position:absolute;left:8px;right:8px;top:0;border-top:1px solid var(--border)}
+.row .lot{text-align:right}
+.row.ok .done{justify-self:end}
+
+/* ===== A — «Llenar la ventana»: rows share the free height (1fr), clamped 29…112 px;
+   the figure scales with the row height (container query units). ===== */
+.fill{display:grid;grid-auto-rows:minmax(29px,1fr);align-content:start;flex:1;min-height:0}
+.fill .r{container-type:size;max-height:112px;position:relative;border-radius:8px;padding:0 10px;display:grid;grid-template-columns:minmax(0,1fr) auto 18px;align-items:center;gap:10px}
+.fill .r+.r::before{content:"";position:absolute;left:10px;right:10px;top:0;border-top:1px solid var(--border)}
+.fill .r .who{min-width:0;display:flex;flex-direction:column;gap:0}
+.fill .r .name{font-size:clamp(12px,16cqh,16px)}
+.fill .r .risk{font-size:clamp(10px,11cqh,12px)}
+.fill .r .lot{font-size:clamp(14px,30cqh,30px)}
+.fill .r .lot i{font-size:clamp(10px,12cqh,13px)}
+.fill .r .glyph .ico{width:clamp(14px,16cqh,18px);height:clamp(14px,16cqh,18px)}
+@container (height < 40px){ .fill .r .who{flex-direction:row;gap:8px;align-items:baseline} }
+
+/* ===== B — «Tres densidades por cantidad»: 1–2 accounts = cards, 3–4 = comfortable
+   two-line rows, 5–8 = today's list. Chosen by count (CSS :has(:nth-child) or a
+   data-count attribute the view stamps). ===== */
+.cards{display:flex;flex-direction:column;gap:8px}
+.card{height:112px;border:1px solid var(--border-strong);background:var(--surface-2);border-radius:10px;padding:12px 14px;display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto 1fr;column-gap:10px;position:relative}
+.card .name{font-size:13px;font-weight:500}
+.card .risk{justify-self:end;align-self:start}
+.card .big{grid-column:1/-1;align-self:end;display:flex;align-items:baseline;justify-content:space-between}
+.card .lot{font-size:30px;letter-spacing:-.02em}
+.card .lot i{font-size:13px}
+.card .cta{display:inline-flex;align-items:center;gap:6px;font-size:11px;color:var(--muted)}
+.card.ok{border-color:var(--accent)}
+.card .done{font-size:15px}
+.comfy{display:flex;flex-direction:column}
+.cr{height:56px;padding:0 10px;border-radius:8px;display:grid;grid-template-columns:minmax(0,1fr) auto 18px;align-items:center;gap:10px;position:relative}
+.cr+.cr::before{content:"";position:absolute;left:10px;right:10px;top:0;border-top:1px solid var(--border)}
+.cr .who{min-width:0;display:flex;flex-direction:column;line-height:1.3}
+.cr .name{font-size:14px}
+.cr .lot{font-size:20px}
+.cr .lot i{font-size:12px}
+
+/* ===== C — «Mosaico»: 2–4 accounts as tiles (two columns), 5–8 = today's list ===== */
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tile{height:112px;border:1px solid var(--border-strong);background:var(--surface-2);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;justify-content:space-between;position:relative;min-width:0}
+.tile.wide{grid-column:1/-1}
+.tile .top{display:flex;justify-content:space-between;gap:6px;min-width:0}
+.tile .name{font-size:12.5px;font-weight:500}
+.tile .lot{font-size:24px;letter-spacing:-.02em}
+.tile .lot i{font-size:12px;display:block;margin:0}
+.tile.ok{border-color:var(--accent)}
+.tiles.n4 .tile{height:115px}
+.tiles.n1 .tile{height:112px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Mini calculadora · que los botones crezcan cuando hay pocas cuentas</h1>
+<p class="intro">Hoy cada cuenta es una fila de 29 px, tengas 1 cuenta u 8: con 2 cuentas quedan dos botones chicos y ~190 px vacíos debajo. Las tres técnicas aprovechan ese espacio para 1–4 cuentas y dejan la lista compacta de hoy para 5–8. Todo dibujado a tamaño real (320 × 340), con XAUUSD, stop 5 puntos.</p>
+
+<section class="opt">
+  <div class="opt-head"><h2>Hoy</h2><span class="tag grey">lo que probaste en el preview</span></div>
+  <p class="opt-sub">Filas de 29 px fijas. Bien con 8 cuentas; con 1–4 el blanco de clic es bajo (29 px) y sobra media ventana.</p>
+  <div class="states" id="hoy"></div>
+</section>
+
+<section class="opt">
+  <div class="opt-head"><h2>A · Llenar la ventana</h2><span class="tag grey">continuo</span></div>
+  <p class="opt-sub"><b>Técnica:</b> las filas se reparten el alto libre (<code>grid-auto-rows: minmax(29px, 1fr)</code>, tope 112 px) y la cifra crece con la fila (unidades de contenedor <code>cqh</code> + <code>clamp()</code>). Sin cortes: 2 cuentas ≈ 112 px, 3 ≈ 82, 4 ≈ 61, 6 ≈ 41, 8 = 29 — también mejora 5–7.</p>
+  <div class="states" id="optA"></div>
+</section>
+
+<section class="opt">
+  <div class="opt-head"><h2>B · Tres densidades por cantidad</h2><span class="tag">recomendada</span></div>
+  <p class="opt-sub"><b>Técnica:</b> <i>quantity queries</i> (<code>:has(&gt; :nth-child(5))</code>, o un <code>data-count</code> que pone la vista): 1–2 cuentas → <b>tarjetas</b> de 112 px con la cifra grande; 3–4 → <b>filas cómodas</b> de 56 px en dos líneas; 5–8 → la lista de hoy. Es la escala de densidad de Material (por defecto · cómoda · compacta) aplicada al número de cuentas.</p>
+  <div class="states" id="optB"></div>
+</section>
+
+<section class="opt">
+  <div class="opt-head"><h2>C · Mosaico</h2><span class="tag grey">dos columnas</span></div>
+  <p class="opt-sub"><b>Técnica:</b> 2–4 cuentas como baldosas en dos columnas (la tercera ocupa el ancho completo); 5–8 → la lista de hoy. Los blancos más grandes con 4 cuentas, pero la lectura pasa a ser en zigzag y los nombres tienen la mitad del ancho.</p>
+  <div class="states" id="optC"></div>
+</section>
+
+<div class="legend">
+  <div><b>A · Llenar la ventana</b><p>Lo más flexible y la mejora llega hasta 7 cuentas. Contra: la cifra cambia de tamaño con cada cuenta que agregas o quitas; menos «diseñado» en cada caso.</p></div>
+  <div><b>B · Tres densidades (recomendada)</b><p>Cada rango está diseñado a mano; orden vertical igual que la página; Alt+N sigue siendo «la fila N». Contra: hay dos saltos (2→3 y 4→5).</p></div>
+  <div><b>C · Mosaico</b><p>Botones más grandes con 4 cuentas. Contra: lectura en zigzag, nombres a media anchura (se cortan antes) y Alt+N menos obvio.</p></div>
+</div>
+</div>
+
+<script>
+const COPY='<svg class="ico" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
+const CHECK='<svg class="ico" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>';
+const GEAR='<svg class="ico" viewBox="0 0 24 24"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>';
+const X='<svg class="ico" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>';
+const ACC=[['The 5%ers 100k','1000.00','2.00'],['FTMO 50k','250.00','0.50'],['FundedNext 25k','250.00','0.50'],['Topstep 150k','375.00','0.75'],['Apex 100k','1000.00','2.00'],['MFF 200k','1000.00','2.00'],['E8 Markets 80k','800.00','1.60'],['Personal','200.00','0.40']];
+const SINGLE=[['Cuenta 1','1000.00','2.00']];
+const head=`<div class="bar"><span class="mk">Au</span><span class="tk">XAUUSD</span><span class="ib">${GEAR}</span><span class="ib">${X}</span></div><div class="stop"><span class="st">−</span><span class="lb">Distancia</span><span class="v">5</span><span class="u">pts</span><span class="st">+</span></div>`;
+const lot=r=>`<span class="lot">${r[2]}<i>lotes</i></span>`;
+const done=`<span class="done">Copiado</span>`;
+const win=(body,cap)=>`<div><p class="state">${cap}</p><div class="win">${head}<div class="ans">${body}</div></div></div>`;
+// copied = index of the row shown in its «Copiado» state (or -1)
+const hoy=(rows,c=-1)=>rows.map((r,i)=>`<div class="row${i===c?' ok':''}"><span class="name">${r[0]}</span><span class="risk">$${r[1]}</span>${i===c?done:lot(r)}<span class="glyph">${i===c?CHECK:COPY}</span></div>`).join('');
+const A=(rows,c=-1)=>`<div class="fill">${rows.map((r,i)=>`<div class="r${i===c?' ok':''}"><span class="who"><span class="name">${r[0]}</span><span class="risk">$${r[1]}</span></span>${i===c?done:lot(r)}<span class="glyph">${i===c?CHECK:COPY}</span></div>`).join('')}</div>`;
+const card=(r,ok)=>`<div class="card${ok?' ok':''}"><span class="name">${r[0]}</span><span class="risk">$${r[1]}</span><span class="big">${ok?done:lot(r)}<span class="cta${ok?' glyph':''}">${ok?CHECK:COPY}</span></span></div>`;
+const comfy=(r,ok)=>`<div class="cr${ok?' ok':''}"><span class="who"><span class="name">${r[0]}</span><span class="risk">$${r[1]}</span></span>${ok?done:lot(r)}<span class="glyph">${ok?CHECK:COPY}</span></div>`;
+const B=(rows,c=-1)=>rows.length<=2?`<div class="cards">${rows.map((r,i)=>card(r,i===c)).join('')}</div>`:rows.length<=4?`<div class="comfy">${rows.map((r,i)=>comfy(r,i===c)).join('')}</div>`:hoy(rows,c);
+const tile=(r,ok,wide)=>`<div class="tile${ok?' ok':''}${wide?' wide':''}"><span class="top"><span class="name">${r[0]}</span><span class="glyph">${ok?CHECK:COPY}</span></span>${ok?done:lot(r)}<span class="risk">$${r[1]}</span></div>`;
+const C=(rows,c=-1)=>rows.length>=5?hoy(rows,c):`<div class="tiles n${rows.length}">${rows.map((r,i)=>tile(r,i===c,(rows.length===1)||(rows.length===3&&i===2))).join('')}</div>`;
+const set=(id,fn)=>document.getElementById(id).innerHTML=[
+  win(fn(SINGLE),'1 cuenta'),
+  win(fn(ACC.slice(0,2),1),'2 cuentas · FTMO copiada'),
+  win(fn(ACC.slice(0,3)),'3 cuentas'),
+  win(fn(ACC.slice(0,4)),'4 cuentas'),
+  win(fn(ACC),'8 cuentas'),
+].join('');
+set('hoy',hoy);set('optA',A);set('optB',B);set('optC',C);
+// Measurement hook for headless checks: every window must fit 320 × 340 with no scroll.
+window.addEventListener('load',()=>{document.body.dataset.measure=JSON.stringify([...document.querySelectorAll('.win')].map((w,i)=>({i,sh:w.scrollHeight,ch:w.clientHeight,sw:w.scrollWidth,cw:w.clientWidth,rows:[...w.querySelectorAll('.row,.r,.card,.cr,.tile')].map(e=>Math.round(e.getBoundingClientRect().height)).join(',')})));});
+</script>
+</body>
+</html>

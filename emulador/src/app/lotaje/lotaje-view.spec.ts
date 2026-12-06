@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GENERATED_ASSETS } from '@humerez-sebas/sizing-kernel';
 import { COMPANION_HEIGHT, COMPANION_WIDTH } from './companion-window';
 import { getMountedState, getMountedWindow, LOTAJE_MOUNT_ID, mount, unmount } from './lotaje-view';
+import { LOTAJE_ACCOUNTS_STORAGE_KEY } from './accounts-persistence';
 import { LOTAJE_STORAGE_KEY } from './persistence';
 import { INITIAL_STATE, type LotajeState } from './sizing-view-model';
 
@@ -420,6 +421,23 @@ describe('lotaje-view: mount/unmount', () => {
     expect(doc.querySelectorAll('#lotaje-asset-menu')).toHaveLength(1);
   });
 
+  it('a press on the trigger is inside the menu region: the menu stays open, then the click toggles it closed', () => {
+    const doc = freshDoc();
+    mount(doc, window);
+    const trigger = doc.querySelector<HTMLButtonElement>('.lotaje-asset-trigger')!;
+    const menu = doc.querySelector<HTMLElement>('#lotaje-asset-menu')!;
+    trigger.click();
+    expect(menu.hidden).toBe(false);
+
+    const EventConstructor = doc.defaultView?.Event ?? Event;
+    trigger.dispatchEvent(new EventConstructor('pointerdown', { bubbles: true }));
+    expect(menu.hidden).toBe(false);
+    expect(trigger.getAttribute('aria-expanded')).toBe('true');
+
+    trigger.click();
+    expect(menu.hidden).toBe(true);
+  });
+
   /**
    * «Especificaciones del activo» is gone from both hosts — the trigger, the
    * disclosure and the contract/tick/pip/point/volume/currency/provenance
@@ -450,8 +468,13 @@ describe('lotaje-view: mount/unmount', () => {
       );
       expect(doc.querySelector('.lotaje-root')?.textContent).not.toContain('Ficha del activo');
 
-      // The selector and the sizing it feeds are untouched by the removal.
-      expect(doc.querySelector('.lotaje-asset-trigger')).not.toBeNull();
+      // The selector and the sizing it feeds are untouched by the removal. RFC-022 T6:
+      // the companion shows the asset as header TEXT and has no selector at all.
+      if (doc.documentElement.hasAttribute('data-lotaje-companion')) {
+        expect(doc.querySelector('.lotaje-asset-trigger')).toBeNull();
+      } else {
+        expect(doc.querySelector('.lotaje-asset-trigger')).not.toBeNull();
+      }
       expect(doc.querySelector('.lotaje-symbol-value')?.textContent).toBe('US30');
       expect(doc.querySelector('.lotaje-lots-value')?.textContent).toBe('2.22');
 
@@ -1517,52 +1540,46 @@ describe('lotaje-view: mount/unmount', () => {
       expect(distance.value).toBe('45');
     });
 
-    it('Alt+M converts distance to prices in the companion, keeping entry and deriving SL (P4)', () => {
+    // RFC-022 T6 (D.22.8 amendment of 2026-12-05): the companion has no Precios and no
+    // method toggle, so `Alt+M` has nothing to reach. It is inert: nothing prevented,
+    // nothing converted.
+    it('Alt+M is inert in the companion — there is no method left to alternate', () => {
       const doc = freshCompanionDoc();
-      // Blank symbol resolves to `pipSize: null` (asset-registry.ts), so the
-      // display unit and the price unit are the same magnitude — the
-      // conversion arithmetic below does not also have to reproduce a
-      // specific instrument's pip size.
       mount(doc, window, state({ symbolText: '', distanceText: '50', entryText: '40000' }));
       const distance = doc.querySelector<HTMLInputElement>('input[name="distance"]')!;
       distance.focus();
 
       const event = dispatchKey(distance, 'm', { altKey: true });
 
-      expect(event.defaultPrevented).toBe(true);
-      expect(checkedMethod(doc)).toBe('prices');
-      expect(doc.querySelector<HTMLInputElement>('input[name="entry"]')?.value).toBe('40000');
-      expect(doc.querySelector<HTMLInputElement>('input[name="sl"]')?.value).toBe('39950');
+      expect(event.defaultPrevented).toBe(false);
+      expect(checkedMethod(doc)).toBeNull();
+      expect(doc.querySelector('input[name="entry"]')).toBeNull();
+      expect(doc.querySelector('input[name="sl"]')).toBeNull();
+      expect(doc.querySelector<HTMLInputElement>('input[name="distance"]')?.value).toBe('50');
     });
 
-    it('Alt+M alternates even when the already-active mode is Prices — the pick-not-flip regression', () => {
-      // Starting in `prices` (not the P2 default `distance`) is the point:
-      // the segmented control's own click path (`onMethodOptionClick`)
-      // early-returns when asked to select the CURRENTLY active method, so a
-      // handler that mistakenly "clicks the active option" would silently
-      // no-op here forever, on both presses.
+    it('a Prices state arrives converted to Distancia, and Alt+M still has nothing to alternate', () => {
+      // RFC-022 T6: starting in `prices` is what a page left in Precios hands the
+      // companion. The mount converts it (`switchMethod`, the same path the toggle
+      // used) and Alt+M — once the toggle between the two — is inert.
       const doc = freshCompanionDoc();
       mount(
         doc,
         window,
         state({ symbolText: '', method: 'prices', entryText: '40000', slText: '39950' }),
       );
-      const balance = doc.querySelector<HTMLInputElement>('input[name="balance"]')!;
-      balance.focus();
-
-      const toDistance = dispatchKey(balance, 'm', { altKey: true });
-      expect(toDistance.defaultPrevented).toBe(true);
-      expect(checkedMethod(doc)).toBe('distance');
-      expect(doc.querySelector<HTMLInputElement>('input[name="distance"]')?.value).toBe('50');
-
       const distance = doc.querySelector<HTMLInputElement>('input[name="distance"]')!;
-      const toPrices = dispatchKey(distance, 'm', { altKey: true });
-      expect(toPrices.defaultPrevented).toBe(true);
-      expect(checkedMethod(doc)).toBe('prices');
-      // Exact round trip: the SAME conversion path ran a second time rather
-      // than being stuck (a "no-op forever" bug would leave this at `distance`).
-      expect(doc.querySelector<HTMLInputElement>('input[name="entry"]')?.value).toBe('40000');
-      expect(doc.querySelector<HTMLInputElement>('input[name="sl"]')?.value).toBe('39950');
+      expect(distance.value).toBe('50');
+      expect(checkedMethod(doc)).toBeNull();
+      expect(doc.querySelector('input[name="entry"]')).toBeNull();
+      distance.focus();
+
+      const event = dispatchKey(distance, 'm', { altKey: true });
+
+      expect(event.defaultPrevented).toBe(false);
+      expect(doc.querySelector<HTMLInputElement>('input[name="distance"]')?.value).toBe('50');
+      expect(doc.querySelector('input[name="entry"]')).toBeNull();
+      expect(doc.querySelector('input[name="sl"]')).toBeNull();
     });
 
     /**
@@ -1586,23 +1603,24 @@ describe('lotaje-view: mount/unmount', () => {
       expect(event.defaultPrevented).toBe(false);
       expect(settingsTrigger.getAttribute('aria-expanded')).toBe('false');
       expect(panel.hidden).toBe(true);
-      expect(checkedMethod(doc)).toBe('distance');
+      // RFC-022 T6: no method toggle in the companion; the distance field is what stays.
+      expect(checkedMethod(doc)).toBeNull();
+      expect(doc.querySelector('input[name="entry"]')).toBeNull();
       expect(doc.activeElement).toBe(distance);
     });
 
-    it('Alt+S moves focus to the asset trigger from anywhere in the companion, without opening its menu', () => {
+    // RFC-022 T6: the companion has no asset selector to focus, so `Alt+S` is inert.
+    it('Alt+S is inert in the companion — there is no asset selector to reach', () => {
       const doc = freshCompanionDoc();
       mount(doc, window, state());
       const distance = doc.querySelector<HTMLInputElement>('input[name="distance"]')!;
       distance.focus();
-      const assetTrigger = doc.querySelector<HTMLButtonElement>('.lotaje-asset-trigger')!;
-      expect(doc.activeElement).not.toBe(assetTrigger);
+      expect(doc.querySelector('.lotaje-asset-trigger')).toBeNull();
 
       const event = dispatchKey(distance, 's', { altKey: true });
 
-      expect(event.defaultPrevented).toBe(true);
-      expect(doc.activeElement).toBe(assetTrigger);
-      expect(assetTrigger.getAttribute('aria-expanded')).toBe('false');
+      expect(event.defaultPrevented).toBe(false);
+      expect(doc.activeElement).toBe(distance);
     });
 
     it('ignores Ctrl/Meta-carrying combos and a bare "m", leaving the method untouched and the key unhandled', () => {
@@ -1620,7 +1638,9 @@ describe('lotaje-view: mount/unmount', () => {
       ]) {
         const event = dispatchKey(distance, 'm', init);
         expect(event.defaultPrevented).toBe(false);
-        expect(checkedMethod(doc)).toBe('distance');
+        // RFC-022 T6: no method toggle; the method can only still be distance.
+        expect(checkedMethod(doc)).toBeNull();
+        expect(doc.querySelector('input[name="entry"]')).toBeNull();
       }
     });
 
@@ -1728,8 +1748,9 @@ describe('lotaje-view: mount/unmount', () => {
 
     mount(doc, win);
 
-    expect(storage.getItem).toHaveBeenCalledTimes(1);
+    expect(storage.getItem).toHaveBeenCalledTimes(2); // RFC-022 D.22.5: owner-authorized 2026-12-04 — second read is the accounts key
     expect(storage.getItem).toHaveBeenCalledWith(LOTAJE_STORAGE_KEY);
+    expect(storage.getItem).toHaveBeenCalledWith(LOTAJE_ACCOUNTS_STORAGE_KEY); // RFC-022 D.22.5: owner-authorized 2026-12-04 — second read is the accounts key
     expect(storage.setItem).not.toHaveBeenCalled();
     const balance = doc.querySelector<HTMLInputElement>('input[name="balance"]')!;
     expect(balance.value).toBe('10000');
@@ -1982,9 +2003,8 @@ describe('lotaje-view: mount/unmount', () => {
     )!;
     increment.click();
 
-    const assetTrigger = doc.querySelector<HTMLButtonElement>('.lotaje-asset-trigger')!;
-    assetTrigger.click();
-    assetTrigger.click();
+    // RFC-022 T6: the companion has no asset selector to toggle.
+    expect(doc.querySelector('.lotaje-asset-trigger')).toBeNull();
     const settingsTrigger = doc.querySelector<HTMLButtonElement>('.lotaje-settings-trigger')!;
     settingsTrigger.click();
     settingsTrigger.click();
@@ -2029,7 +2049,8 @@ describe('lotaje-view: mount/unmount', () => {
     mount(doc, win);
     setValue(doc, 'balance', '30000');
 
-    expect(storage.getItem).toHaveBeenCalledTimes(1);
+    expect(storage.getItem).toHaveBeenCalledTimes(2); // RFC-022 D.22.5: owner-authorized 2026-12-04 — second read is the accounts key
+    expect(storage.getItem).toHaveBeenCalledWith(LOTAJE_ACCOUNTS_STORAGE_KEY); // RFC-022 D.22.5: owner-authorized 2026-12-04 — second read is the accounts key
     expect(storage.setItem).toHaveBeenCalledTimes(1);
     expect(ambientGetItemSpy).not.toHaveBeenCalled();
     expect(ambientSetItemSpy).not.toHaveBeenCalled();
@@ -2268,14 +2289,17 @@ describe('lotaje-view: mount/unmount', () => {
       // 3. no asset-spec disclosure (asserted in full by its own spec above).
       expect(root.querySelector('.lotaje-specs')).toBeNull();
 
-      // What IS there: activo, modo/campos, and one result block.
-      expect(root.querySelector('.lotaje-asset-trigger')).not.toBeNull();
-      expect(root.querySelectorAll('.lotaje-method-option')).toHaveLength(2);
-      expect(
-        Array.from(root.querySelectorAll('.lotaje-method-option span')).map((s) => s.textContent),
-      ).toEqual(['Puntos', 'Precios']);
-      expect(root.querySelector('input[name="entry"]')).not.toBeNull();
-      expect(root.querySelector('input[name="sl"]')).not.toBeNull();
+      // What IS there (RFC-022 T6): the asset as header text, the stop distance (the
+      // carried Prices state was converted on mount: no method toggle, no entry/SL),
+      // and one result block with its one row.
+      expect(root.querySelector('.lotaje-asset-trigger')).toBeNull();
+      expect(root.querySelector('.lotaje-header-asset .lotaje-symbol-value')?.textContent).toBe(
+        'US30',
+      );
+      expect(root.querySelectorAll('.lotaje-method-option')).toHaveLength(0);
+      expect(root.querySelector('input[name="entry"]')).toBeNull();
+      expect(root.querySelector('input[name="sl"]')).toBeNull();
+      expect(root.querySelector<HTMLInputElement>('input[name="distance"]')?.value).toBe('200');
       expect(root.querySelectorAll('.lotaje-result')).toHaveLength(1);
       expect(root.querySelector('.lotaje-lots-value')?.textContent).toBe('0.50');
       expect(root.querySelector('.lotaje-lots-label')?.textContent).toBe('lotes');
@@ -2338,8 +2362,9 @@ describe('lotaje-view: mount/unmount', () => {
 
       expect(trigger.getAttribute('aria-expanded')).toBe('true');
       expect(panel.hidden).toBe(false);
-      expect(doc.activeElement).toBe(doc.querySelector('input[name="balance"]'));
-      expect(panel.querySelector('input[name="balance"]')).not.toBeNull();
+      // RFC-022 T6: focus lands on the risk input; the account size is not editable here.
+      expect(doc.activeElement).toBe(doc.querySelector('input[name="riskPct"]'));
+      expect(panel.querySelector('input[name="balance"]')).toBeNull();
       expect(panel.querySelector('input[name="riskPct"]')).not.toBeNull();
       expect(panel.querySelector('.lotaje-risk-usd')).not.toBeNull();
 
@@ -2348,13 +2373,13 @@ describe('lotaje-view: mount/unmount', () => {
       expect(panel.hidden).toBe(true);
     });
 
-    it('editing account and risk in the settings re-derives the figure without closing them', () => {
+    it('editing the risk in the settings re-derives the figure without closing them', () => {
       const doc = freshCompanionDoc();
-      mount(doc, window, state({ distanceText: '50' }));
+      // RFC-022 T6: the 40 000 account size comes from the page; only the risk is edited here.
+      mount(doc, window, state({ distanceText: '50', balanceText: '40000' }));
       const trigger = doc.querySelector<HTMLButtonElement>('.lotaje-settings-trigger')!;
       trigger.click();
 
-      setValue(doc, 'balance', '40000');
       setValue(doc, 'riskPct', '2.5');
 
       expect(doc.querySelector('.lotaje-risk-usd')?.textContent).toBe('$1000.00');
@@ -2369,9 +2394,10 @@ describe('lotaje-view: mount/unmount', () => {
       mount(doc, window, state({ distanceText: '45' }));
       const trigger = doc.querySelector<HTMLButtonElement>('.lotaje-settings-trigger')!;
       trigger.click();
-      const balance = doc.querySelector<HTMLInputElement>('input[name="balance"]')!;
+      // RFC-022 T6: the risk input is the field inside the settings now.
+      const risk = doc.querySelector<HTMLInputElement>('input[name="riskPct"]')!;
 
-      const escape = dispatchKey(balance, 'Escape');
+      const escape = dispatchKey(risk, 'Escape');
 
       expect(escape.defaultPrevented).toBe(true);
       expect(trigger.getAttribute('aria-expanded')).toBe('false');
@@ -2395,7 +2421,7 @@ describe('lotaje-view: mount/unmount', () => {
       trigger.click();
 
       panel
-        .querySelector('input[name="balance"]')!
+        .querySelector('input[name="riskPct"]')!
         .dispatchEvent(new (doc.defaultView?.Event ?? Event)('pointerdown', { bubbles: true }));
       expect(panel.hidden).toBe(false);
 

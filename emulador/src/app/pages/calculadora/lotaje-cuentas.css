@@ -1,0 +1,619 @@
+/*
+ * RFC-022 — multi-account surfaces of the Lotaje view: the accounts section
+ * (risk-mode control, accounts list, «Agregar cuenta») and the multi-row
+ * answer. A SEPARATE stylesheet on purpose: `calculadora-page.component.css`
+ * sits at its 20 kB `anyComponentStyle` budget, so nothing is added there.
+ *
+ * Same conventions as that file: the component uses `ViewEncapsulation.None`
+ * (the view's DOM is built with `createElement`), every selector is namespaced
+ * under `.lotaje-`, and no token is introduced — only the existing ones.
+ * The companion copies every document stylesheet into its own realm, so this
+ * file travels with the other one. The companion's own compaction lives in
+ * `lotaje-companion.css`.
+ */
+
+/* A summary cell that no longer owns a control (account 1's size, or its risk
+   in per-account mode) is hidden; `display: flex` on the cell would otherwise
+   win over the UA `[hidden]` rule. */
+.lotaje-summary-cell[hidden] {
+  display: none;
+}
+
+.lotaje-accounts-section {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-3);
+  min-width: 0;
+  margin-top: var(--space-3);
+}
+
+/* ---- «Agregar cuenta» / «Editar cuentas»: secondary text buttons, never the accent ---- */
+.lotaje-add-account,
+.lotaje-accounts-toggle {
+  appearance: none;
+  align-self: flex-start;
+  min-height: 32px;
+  padding: var(--space-1) var(--space-3);
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+  font: inherit;
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+  cursor: pointer;
+  transition:
+    border-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+.lotaje-add-account:hover:not(:disabled),
+.lotaje-accounts-toggle:hover {
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+.lotaje-add-account:focus-visible,
+.lotaje-accounts-toggle:focus-visible {
+  outline: none;
+  box-shadow: var(--ring);
+}
+.lotaje-add-account:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+/* ---- «Modo de riesgo»: the method toggle's pattern, two equal tracks ---- */
+.lotaje-mode-toggle {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+  min-width: 0;
+}
+.lotaje-mode-option {
+  appearance: none;
+  min-width: 0;
+  min-height: 32px;
+  padding: var(--space-1) var(--space-2);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+  font: inherit;
+  font-size: var(--text-xs);
+  cursor: pointer;
+  transition:
+    background var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+.lotaje-mode-option:hover {
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+.lotaje-mode-option:focus-visible {
+  outline: none;
+  box-shadow: var(--ring);
+}
+/* Selection is never colour alone: filled surface + heavier label + `aria-checked`. */
+.lotaje-mode-option--selected {
+  background: var(--accent-subtle);
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: var(--weight-semibold);
+}
+
+/* ---- accounts list: check · name · remove, then size · (risk) · risk USD ---- */
+.lotaje-accounts {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lotaje-account {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1.2fr) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-2);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+.lotaje-account > .lotaje-account-check {
+  grid-column: 1;
+  grid-row: 1;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.lotaje-account > .lotaje-field-account-name {
+  grid-column: 2 / 4;
+  grid-row: 1;
+}
+.lotaje-account > .lotaje-account-remove {
+  grid-column: 4;
+  grid-row: 1;
+}
+.lotaje-account > .lotaje-field-balance {
+  grid-column: 2 / 4;
+  grid-row: 2;
+}
+.lotaje-account--risk > .lotaje-field-balance {
+  grid-column: 2;
+}
+.lotaje-account > .lotaje-field-risk {
+  grid-column: 3;
+  grid-row: 2;
+}
+.lotaje-account > .lotaje-account-risk-usd {
+  grid-column: 4;
+  grid-row: 2;
+  justify-self: end;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+  color: var(--accent);
+}
+.lotaje-account-remove {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+  cursor: pointer;
+  transition:
+    background var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+.lotaje-account-remove:hover {
+  background: var(--surface-3);
+  color: var(--text);
+}
+.lotaje-account-remove:focus-visible {
+  outline: none;
+  box-shadow: var(--ring);
+}
+/* An excluded account stays editable but reads as out of the calculation. */
+.lotaje-account--off .lotaje-field,
+.lotaje-account--off .lotaje-account-risk-usd {
+  opacity: 0.55;
+}
+
+/* ---- zone 3: one row per enabled account ---- */
+.lotaje-answer-rows {
+  display: grid;
+  gap: var(--space-1);
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lotaje-answer-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  padding: var(--space-1) 0;
+  border-bottom: 1px solid var(--border);
+}
+.lotaje-answer-row:last-child {
+  border-bottom: 0;
+}
+.lotaje-answer-name {
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lotaje-answer-figure {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+.lotaje-answer-row .lotaje-lots-value {
+  font-size: var(--text-lg);
+  letter-spacing: normal;
+}
+.lotaje-answer-row .lotaje-lots-label {
+  font-size: var(--text-xs);
+}
+.lotaje-answer-row .lotaje-copy-feedback {
+  min-width: 7ch;
+  min-height: 0;
+  text-align: left;
+}
+.lotaje-answer-row .lotaje-invalid-state,
+.lotaje-answer-row .lotaje-floor-warning {
+  grid-column: 1 / -1;
+  max-width: none;
+}
+.lotaje-answer-total {
+  margin: var(--space-2) 0 0;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+  text-align: center;
+}
+
+/* With fewer summary cells (account 1's size/risk moved into the list) the
+   page's four fixed tracks would leave holes: let the visible cells share the row. */
+@container lotaje (min-width: 560px) {
+  .lotaje-summary.lotaje-summary--multi {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+  }
+}
+
+/* ============================================================
+   PAGE «Respuesta primero» (T5, D.22.4 amendment)
+
+   Every rule below hangs off a class only the page builds (`--accounts`,
+   `.lotaje-accounts-editor`, `--page`, `--multi`), so none of it can match in
+   the companion. Rest state: asset + status line + «Editar cuentas»; the editor
+   opens on demand; the answer is the list of accounts.
+   ============================================================ */
+.lotaje-summary-cell--accounts {
+  flex-flow: row wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+}
+.lotaje-accounts-status {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+.lotaje-accounts-toggle {
+  flex: none;
+  align-self: center;
+  color: var(--text);
+  border-color: var(--border-strong);
+  white-space: nowrap;
+}
+.lotaje-accounts-toggle:hover {
+  background: var(--surface-3);
+  border-color: var(--text-muted);
+}
+.lotaje-accounts-toggle:active {
+  background: var(--surface-2);
+}
+
+.lotaje-accounts-editor {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-3);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+.lotaje-accounts-editor[hidden] {
+  display: none;
+}
+.lotaje-accounts-editor-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+.lotaje-accounts-editor-top .lotaje-mode-toggle {
+  flex: 1 1 14rem;
+  max-width: 24rem;
+}
+.lotaje-shared-risk {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.lotaje-shared-risk-label {
+  font-size: var(--text-2xs);
+  font-weight: var(--weight-medium);
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+.lotaje-shared-risk .lotaje-field {
+  width: 6.5rem;
+}
+.lotaje-accounts-foot {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.lotaje-add-limit {
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+}
+
+/* One line per account: no card, no repeated unit. Account 1's reparented
+   fields lose their «USD» / «%» suffix here; the column captions carry it. */
+.lotaje-accounts-editor .lotaje-account {
+  background: none;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+  padding: var(--space-2) 0;
+}
+.lotaje-accounts-editor .lotaje-account:last-child {
+  border-bottom: 0;
+}
+.lotaje-accounts-editor .lotaje-account .lotaje-field-balance .ui-input,
+.lotaje-accounts-editor .lotaje-account .lotaje-field-risk .ui-input {
+  text-align: right;
+}
+.lotaje-accounts-editor .lotaje-account > .lotaje-account-risk-usd {
+  min-width: 5.5rem;
+  text-align: right;
+  color: var(--text-muted);
+}
+.lotaje-accounts-head {
+  display: none;
+}
+
+/* Narrow: the column header is hidden, so each field shows its own unit. */
+@container lotaje (width < 560px) {
+  .lotaje-summary:has(> .lotaje-summary-cell--accounts) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .lotaje-summary-cell--accounts,
+  .lotaje-summary:has(> .lotaje-summary-cell--accounts) > .lotaje-summary-cell--asset {
+    grid-column: 1 / -1;
+  }
+
+  /* Editor row, two lines: check · name · requested $ · remove, then size
+     (and %) under the name. The base card grid left the size field ~80 px wide
+     and clipped a 6-digit value next to its unit. */
+  .lotaje-accounts-editor .lotaje-account {
+    /* Fixed third track: an `auto` one is inflated by a spanning input's
+       intrinsic width and starves the 1fr column. */
+    grid-template-columns: 16px minmax(0, 1fr) 5.5rem 28px;
+  }
+  .lotaje-accounts-editor .lotaje-account > .lotaje-field {
+    min-width: 0;
+    padding: 0 var(--space-2);
+  }
+  .lotaje-accounts-editor .lotaje-account > .lotaje-field-account-name {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .lotaje-accounts-editor .lotaje-account > .lotaje-account-risk-usd {
+    grid-column: 3;
+    grid-row: 1;
+    min-width: 0;
+  }
+  .lotaje-accounts-editor .lotaje-account > .lotaje-account-remove {
+    grid-column: 4;
+    grid-row: 1;
+  }
+  .lotaje-accounts-editor .lotaje-account > .lotaje-field-balance {
+    grid-column: 2 / 5;
+    grid-row: 2;
+  }
+  .lotaje-accounts-editor .lotaje-account--risk > .lotaje-field-balance {
+    grid-column: 2;
+  }
+  .lotaje-accounts-editor .lotaje-account > .lotaje-field-risk {
+    grid-column: 3 / 5;
+    grid-row: 2;
+  }
+}
+
+@container lotaje (min-width: 560px) {
+  /* Wide: asset sized to its content, the status takes the rest of the row. */
+  .lotaje-summary.lotaje-summary--multi:has(> .lotaje-summary-cell--accounts) {
+    grid-auto-flow: row;
+    grid-template-columns: minmax(9rem, max-content) minmax(0, 1fr);
+  }
+  /* Wide: the header carries the units, so the per-field suffix goes. */
+  .lotaje-accounts-editor .lotaje-account .lotaje-field-suffix {
+    display: none;
+  }
+  .lotaje-accounts-editor .lotaje-account,
+  .lotaje-accounts-head {
+    display: grid;
+    grid-template-columns: 18px minmax(0, 1fr) 8.5rem 5.5rem 28px;
+    column-gap: var(--space-3);
+    align-items: center;
+  }
+  .lotaje-accounts-editor .lotaje-account--risk,
+  .lotaje-accounts-head--risk {
+    grid-template-columns: 18px minmax(0, 1fr) 8.5rem 5.5rem 5.5rem 28px;
+  }
+  .lotaje-accounts-editor .lotaje-account > * {
+    grid-row: 1;
+  }
+  .lotaje-accounts-editor .lotaje-account > .lotaje-account-check {
+    grid-column: 1;
+  }
+  .lotaje-accounts-editor .lotaje-account > .lotaje-field-account-name {
+    grid-column: 2;
+  }
+  .lotaje-accounts-editor .lotaje-account > .lotaje-field-balance {
+    grid-column: 3;
+  }
+  .lotaje-accounts-editor .lotaje-account > .lotaje-field-risk {
+    grid-column: 4;
+  }
+  .lotaje-accounts-editor .lotaje-account > .lotaje-account-risk-usd {
+    grid-column: 4;
+  }
+  .lotaje-accounts-editor .lotaje-account--risk > .lotaje-account-risk-usd {
+    grid-column: 5;
+  }
+  .lotaje-accounts-editor .lotaje-account > .lotaje-account-remove {
+    grid-column: 5;
+  }
+  .lotaje-accounts-editor .lotaje-account--risk > .lotaje-account-remove {
+    grid-column: 6;
+  }
+  .lotaje-accounts-head {
+    padding: 0 0 var(--space-1);
+    border-bottom: 1px solid var(--border);
+  }
+  .lotaje-accounts-head-cell {
+    font-size: var(--text-2xs);
+    font-weight: var(--weight-medium);
+    color: var(--text-muted);
+    text-align: right;
+  }
+  .lotaje-accounts-head-cell:first-child {
+    grid-column: 2;
+    text-align: left;
+  }
+}
+
+/* The answer IS the account list: no target mark, no «Tamaño de posición»
+   title or hint, one column, rows left-aligned. The standing note stays. */
+.lotaje-result.lotaje-result--multi {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: none;
+  justify-items: stretch;
+  text-align: left;
+}
+.lotaje-result--multi > .lotaje-result-mark,
+.lotaje-result--multi > .lotaje-result-lede {
+  display: none;
+}
+.lotaje-result--multi > .lotaje-result-body {
+  grid-area: auto;
+  align-items: stretch;
+  justify-self: stretch;
+}
+.lotaje-result--multi > .lotaje-result-note {
+  grid-area: auto;
+  justify-self: end;
+  text-align: right;
+}
+
+/* Row: name · actual risk $ · lots + «lotes» + copy glyph · «Copiado». The
+   figure wrapper dissolves so its pieces are grid items of the row. Wide: four
+   columns shared by every row and by the total below (its value sits under the
+   risk column). Narrow: two lines, see the max-width block below. */
+.lotaje-answer-rows--page .lotaje-answer-row,
+.lotaje-answer-total--page {
+  column-gap: var(--space-3);
+}
+@container lotaje (min-width: 560px) {
+  .lotaje-answer-rows--page .lotaje-answer-row,
+  .lotaje-answer-total--page {
+    /* rem, not ch: `ch` resolves against each element's own font size and made
+       the total's tracks differ from the rows'. */
+    grid-template-columns: minmax(0, 1fr) 6.5rem 9rem 5rem;
+  }
+}
+/* Narrow: everything stays inside the card. Line 1 = name · lots + copy; line 2
+   = actual risk · «Copiado»; a failure message and the honest states take a
+   full line and wrap. */
+@container lotaje (width < 560px) {
+  .lotaje-answer-rows--page .lotaje-answer-row,
+  .lotaje-answer-total--page {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .lotaje-answer-rows--page .lotaje-answer-name {
+    grid-column: 1;
+    grid-row: 1;
+    overflow: visible;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .lotaje-answer-rows--page .lotaje-copy-action {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .lotaje-answer-rows--page .lotaje-answer-risk {
+    grid-column: 1;
+    grid-row: 2;
+    text-align: left;
+  }
+  .lotaje-answer-rows--page .lotaje-copy-feedback {
+    grid-column: 2;
+    grid-row: 2;
+  }
+  .lotaje-answer-rows--page
+    .lotaje-copy-action:not(.lotaje-copy-action--copied)
+    + .lotaje-copy-feedback:not(:empty) {
+    grid-row: 3;
+  }
+  .lotaje-answer-total-label {
+    overflow-wrap: anywhere;
+  }
+}
+.lotaje-answer-rows--page .lotaje-answer-name {
+  font-size: var(--text-sm);
+  color: var(--text);
+}
+.lotaje-answer-risk {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+  text-align: right;
+}
+.lotaje-answer-rows--page .lotaje-answer-figure {
+  display: contents;
+}
+.lotaje-answer-rows--page .lotaje-copy-action {
+  width: auto;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--space-2);
+}
+.lotaje-answer-rows--page .lotaje-copy-glyph {
+  width: 14px;
+  height: 14px;
+}
+.lotaje-answer-rows--page .lotaje-copy-feedback {
+  min-width: 0;
+  text-align: left;
+}
+/* A copy FAILURE has no `--copied` class: its message gets a line of its own. */
+.lotaje-answer-rows--page
+  .lotaje-copy-action:not(.lotaje-copy-action--copied)
+  + .lotaje-copy-feedback:not(:empty) {
+  grid-column: 1 / -1;
+  text-align: right;
+}
+
+/* The total, once, at the foot. */
+.lotaje-answer-total--page {
+  display: grid;
+  align-items: baseline;
+  gap: 0 var(--space-3);
+  margin-top: var(--space-2);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--border);
+  font-family: inherit;
+  text-align: left;
+}
+.lotaje-answer-total-label {
+  min-width: 0;
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+}
+.lotaje-answer-total-value {
+  grid-column: 2;
+  font-family: var(--font-mono);
+  font-weight: var(--weight-semibold);
+  color: var(--text);
+  text-align: right;
+}
