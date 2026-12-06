@@ -600,9 +600,12 @@ html[data-lotaje-companion]
   .lotaje-answer-rows[data-density='cards']
   .lotaje-copy-action--copied
   + .lotaje-copy-feedback {
-  top: auto;
+  /* Anchored from the TOP (the li's top is the button's top): a floor warning
+     after the button would otherwise carry a bottom anchor onto itself. 108 px
+     card − padding − border − the lots' line height. */
+  top: calc(108px - var(--space-3) - 1px - var(--text-lg) * 1.5);
   right: auto;
-  bottom: calc(var(--space-3) + 1px);
+  bottom: auto;
   left: calc(var(--space-3) + 1px);
   justify-content: flex-start;
   width: auto;
@@ -640,7 +643,7 @@ html[data-lotaje-companion]
   .lotaje-answer-rows[data-density='comfortable']
   .lotaje-answer-row:not(:has(.lotaje-copy-action)) {
   min-height: 56px;
-  padding: var(--space-1) var(--space-3);
+  padding: 0 var(--space-3);
 }
 html[data-lotaje-companion]
   #lotaje-mount

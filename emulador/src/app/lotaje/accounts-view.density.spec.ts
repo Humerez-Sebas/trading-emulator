@@ -100,10 +100,26 @@ describe('companion answer density (RFC-022 T7)', () => {
   });
 
   it('a disabled account does not count; an invalid one does', () => {
-    const disabled = [...extras(2), ...extras(1, { id: 'a9', enabled: false })];
-    expect(list(mountIn(true, accountsOf(disabled)))?.getAttribute('data-density')).toBe(
-      'comfortable',
-    );
+    // 2 enabled + 1 disabled: counting the disabled one (3) would be comfortable.
+    const disabled = [...extras(1), ...extras(1, { id: 'a9', name: 'Off', enabled: false })];
+    const off = mountIn(true, accountsOf(disabled));
+    expect(off.querySelectorAll('.lotaje-answer-row')).toHaveLength(2);
+    expect(list(off)?.getAttribute('data-density')).toBe('cards');
+    unmount();
+    // The disabled account would carry a floor warning; it renders nothing, so it adds no line.
+    const tinyOff = [
+      ...extras(1),
+      ...extras(1, {
+        id: 'a9',
+        name: 'Off',
+        balanceText: '400',
+        riskPctText: '0.5',
+        enabled: false,
+      }),
+    ];
+    const offTiny = mountIn(true, accountsOf(tinyOff));
+    expect(offTiny.querySelectorAll('.lotaje-floor-warning')).toHaveLength(0);
+    expect(list(offTiny)?.getAttribute('data-density')).toBe('cards');
     unmount();
     const invalid = extras(4, {}).map((e, i) => (i < 2 ? { ...e, balanceText: '' } : e));
     // primary + 4 extras = 5 enabled rows, two of which cannot size: still compact.
