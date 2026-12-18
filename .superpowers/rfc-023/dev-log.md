@@ -49,7 +49,7 @@
 | T1 derivation + model | done | `39e6307` | 213 / 2955 (+2 files, +36) | 3 inert deviations, below |
 | T2 persistence | done | `ca7b87f` | **214 / 2962** (+1 file, +7) | 1 inert deviation, below; `persistence.ts` zero-diff |
 | T3 page | done | `1b23afd` | **215 / 2988** (+1 file, +26) | first dispatch STOPPED on 3 redesign-b assertions → second owner authorization; both §5 amendments in this commit; see below |
-| T4 companion | pending | | | |
+| T4 companion | done | `4883ded` | **216 / 2998** (+1 file, +10) | no STOP; pre-existing specs zero-diff |
 | Final audit | pending | | | |
 
 ## Wave 1 — T1 + T2 (one implementer dispatch)
@@ -123,3 +123,17 @@
   % text in `LotajeState` or the $ text in `AccountsState`); `buildAccountsStructure` reparenting
   (`insertBefore(brokerField, brokerSymbol)`); `buildRiskUnitControl` keydown; `buildAccountRow` /
   `syncAccountRow`; the editor grid in `lotaje-cuentas.css`.
+
+## Wave 3 — T4 companion
+
+- Implementer committed `4883ded` (`accounts-view.ts` +30/−9, companion paths only; new
+  `lotaje-view.companion-rfc023.spec.ts`, 10 tests). `lotaje-view.ts` and the companion CSS needed
+  no change: account 1's / the common line already followed `primaryRiskUnit` through T3's
+  `syncPrimaryAccountControls`; only the per-account EXTRA lines read the % text with a literal «%».
+  Fixed with `riskUnitSuffix(row)` + `riskText(row)` and a `riskSuffix` ref synced in place.
+- Implementer's red/green check: with the fix stashed exactly the two extra-line tests fail.
+- **Orchestrator scan of `4883ded`:** two files; LF; no pre-existing spec changed since `1b23afd`;
+  broker-id literals only in `brokers.ts`.
+- Gates reported: tsc app 0, tsc spec 0, lint 0, format:check 0, build 0 (681.21 kB, no new
+  warning); ng test 2997 / 2998, the single failure again `candles-writer` «25k rows» (O7; the file
+  passes alone 9/9). Machine still under load at the time (CPU 80%, the game open).
