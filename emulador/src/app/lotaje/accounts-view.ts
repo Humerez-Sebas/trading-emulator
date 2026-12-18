@@ -121,6 +121,12 @@ export interface RiskRowRefs {
   readonly name: HTMLElement;
   /** `null` in shared / single mode, where the line is read-only. */
   readonly riskInput: HTMLInputElement | null;
+  /**
+   * RFC-023 D.23.6: the static «%» / «$» suffix of an EXTRA account's field, synced in
+   * place from its unit. `null` for account 1 (its suffix belongs to the view's
+   * primary field, synced by `syncPrimaryAccountControls`) and where there is no input.
+   */
+  readonly riskSuffix: HTMLElement | null;
   readonly riskUsd: HTMLElement;
 }
 
@@ -387,6 +393,11 @@ export function syncRiskUnitControl(control: RiskUnitControl, unit: RiskUnit): v
 /** The text a risk field shows: the selected unit's own, never converted (P4). */
 function riskText(row: AccountRow): string {
   return row.effectiveRiskUnit === 'usd' ? row.effectiveRiskUsdText : row.effectiveRiskPctText;
+}
+
+/** The static suffix a companion line shows for the unit of the text it edits. */
+function riskUnitSuffix(row: AccountRow): string {
+  return row.effectiveRiskUnit === 'usd' ? '$' : '%';
 }
 
 function buildNumericInput(
@@ -828,20 +839,29 @@ function renderCompanionRisk(
     item.append(name);
 
     let riskInput: HTMLInputElement | null = null;
+    let riskSuffix: HTMLElement | null = null;
     if (perAccount) {
-      riskInput = isPrimary
-        ? primary.riskInput
-        : buildNumericInput(doc, row.id, 'risk', row.effectiveRiskPctText, (v) =>
-            cb.onRisk(row.id, v),
-          );
-      riskInput.setAttribute('data-field', 'risk');
-      item.append(isPrimary ? primary.riskField : buildInputField(doc, riskInput, '%', 'risk'));
+      if (isPrimary) {
+        riskInput = primary.riskInput;
+        riskInput.setAttribute('data-field', 'risk');
+        item.append(primary.riskField);
+      } else {
+        // RFC-023: the line shows and edits the text of the account's own unit; the
+        // unit itself is changed on the page only, so the suffix is static text.
+        riskInput = buildNumericInput(doc, row.id, 'risk', riskText(row), (v) =>
+          cb.onRisk(row.id, v),
+        );
+        riskInput.setAttribute('data-field', 'risk');
+        const field = buildInputField(doc, riskInput, riskUnitSuffix(row), 'risk');
+        riskSuffix = field.querySelector('.lotaje-field-suffix');
+        item.append(field);
+      }
     }
     const riskUsd = doc.createElement('span');
     riskUsd.className = 'lotaje-risk-usd';
     item.append(riskUsd);
 
-    const refs: RiskRowRefs = { id: row.id, row: item, name, riskInput, riskUsd };
+    const refs: RiskRowRefs = { id: row.id, row: item, name, riskInput, riskSuffix, riskUsd };
     syncRiskRow(refs, row, index, isPrimary);
     lines.push(refs);
     list.append(item);
@@ -869,8 +889,9 @@ function syncRiskRow(refs: RiskRowRefs, row: AccountRow, index: number, isPrimar
   if (refs.riskInput) {
     refs.riskInput.setAttribute('aria-label', `Riesgo de ${name}`);
     // Account 1's text is synced by the view's own `syncValue(riskPctInputâ€¦)`.
-    if (!isPrimary) syncValue(refs.riskInput, row.effectiveRiskPctText);
+    if (!isPrimary) syncValue(refs.riskInput, riskText(row));
   }
+  if (refs.riskSuffix) refs.riskSuffix.textContent = riskUnitSuffix(row);
 }
 
 /** In-place sync for edits that never change the section's structure. */
