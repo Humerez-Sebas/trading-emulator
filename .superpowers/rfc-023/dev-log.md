@@ -16,6 +16,7 @@
 | 2026-12-18 | Brief (pasted): A broker per account (`brokerSpec` contract), B risk in USD via `lotsForRiskDistance`, C per-account broker minimum checked host-side (kernel K-D3 unchanged), D NO MT5-points converter. (a) broker = instrument DATA, one formula, amends RFC-020 §7.1-2; (b) USD risk revokes «ni importe fijo» (RFC-020 §7.1-3) and RFC-022's rejected option C |
 | 2026-12-18 | Kernel: narrow the K-D3 data test (0.01 step + minimum a whole number of steps) — «Sí, acótalo»; merge + tag v1.5.0 — «Sí, mergea y etiqueta» (kernel PR #6, `f1dcf0a`, published) |
 | 2026-12-18 | Install the private kernel with `gh auth token` as `NPM_GITHUB_TOKEN` — «Sí, usa el de gh» |
+| 2026-12-18 | **Owner-authorized spec amendment (RFC §5):** re-capture the three whole-page DOM baselines of `lotaje-view.companion-c.spec.ts` (`PAGE_SINGLE`, `PAGE_PER_ACCOUNT`, `PAGE_SHARED`) with the RFC-023 controls — «Sí, retómalas». Every changed line must be a D.23.6 control and is listed in this ledger; no other pre-existing assertion may change |
 
 ## Orchestrator decisions
 
@@ -33,7 +34,7 @@
   211 / 2919.
 - **Found during design:** `lotaje-view.companion-c.spec.ts` pins the WHOLE page DOM in three
   baselines (single, per-account, shared). RFC-023's page controls necessarily change them →
-  RFC §5 «Excepción prevista», **owner authorization pending** (asked 2026-12-18). T3 is gated on it.
+  RFC §5 exception, **authorized by the owner on 2026-12-18** (see Owner decisions).
 - Contract scaffold (types only, zero behaviour): `brokers.ts` (new), `sizing-view-model.ts`
   (`RiskUnit`, `AccountSizing`, `DEFAULT_ACCOUNT_SIZING`), `accounts-model.ts` (optional fields).
   Same inert deviation as RFC-022 W0: the orchestrator authors declarations only.
@@ -46,7 +47,7 @@
 | W0 contract + docs | done | `6dd09ae` | 211 / 2919 | — |
 | T1 derivation + model | done | `39e6307` | 213 / 2955 (+2 files, +36) | 3 inert deviations, below |
 | T2 persistence | done | `ca7b87f` | **214 / 2962** (+1 file, +7) | 1 inert deviation, below; `persistence.ts` zero-diff |
-| T3 page | blocked (owner §5) | | | |
+| T3 page | in progress | | | owner §5 authorization recorded |
 | T4 companion | pending | | | |
 | Final audit | pending | | | |
 

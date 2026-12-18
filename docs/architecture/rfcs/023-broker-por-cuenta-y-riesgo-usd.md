@@ -259,7 +259,7 @@ El diseño es aditivo para que las aserciones preexistentes no cambien:
 Si una tarea encuentra un spec preexistente que falla, se aplica la regla STOP (PHILOSOPHY §5.7):
 no se modifica; se escala al owner y la respuesta queda en la bitácora.
 
-**Excepción prevista, pendiente de la autorización del owner.**
+**Excepción autorizada por el owner el 2026-12-18 («Sí, retómalas»).**
 `lotaje-view.companion-c.spec.ts` (RFC-022 T6) compara **el DOM completo de la página** con tres
 capturas (una cuenta, riesgo por cuenta, riesgo común), tomadas antes del rediseño de la
 acompañante para probar que ese rediseño no tocaba la página. RFC-023 cambia la página a
