@@ -389,9 +389,17 @@ Las decisiones de producto conservan sus identificadores `P1`–`P8`.
    **Enmendado por [RFC-022](./022-calculadora-multicuenta.md) (2026-12-04):** «una cifra de lotaje
    por cuenta activa»; la segunda frase sigue vigente.
 2. El cálculo **jamás** se ramifica por prop firm, tipo de cuenta ni plataforma.
+   **Enmendado por [RFC-023](./023-broker-por-cuenta-y-riesgo-usd.md) (2026-12-18):** una cuenta
+   puede declarar su broker como **dato** del instrumento (contrato y lote mínimo exportados de la
+   terminal de ese broker); la fórmula sigue siendo una y no entra ninguna regla por firma.
 3. Modelo de riesgo: **cuenta + riesgo %**. Ni importe fijo, ni equity en vivo.
+   **Revocado «ni importe fijo» por [RFC-023](./023-broker-por-cuenta-y-riesgo-usd.md)
+   (2026-12-18):** el riesgo puede ser un importe en USD. «Ni equity en vivo» sigue congelado.
 4. La búsqueda de instrumento es **síncrona, pura y disponible en carga** (§4.3).
 5. **Un solo registro**, compartido por emulador y herramienta; procedencia siempre declarada.
+   **Enmendado por [RFC-023](./023-broker-por-cuenta-y-riesgo-usd.md) (2026-12-18):** una sola
+   fuente de datos, el paquete del kernel: sin broker, el registro de siempre; con broker, la ficha
+   de ese broker del mismo paquete, declarada en la fila. El replay sigue usando solo el registro.
 6. La herramienta no depende de `state/trading`, `state/replay`, `state/layout`, `state/link-groups`
    ni `domain/chart`. Verificable por grep.
 7. El flujo de dimensionado en replay del emulador **no se toca**; no se añade UI al gráfico, al

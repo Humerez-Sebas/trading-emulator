@@ -21,9 +21,36 @@ import {
   type AssetSource,
   type AssetSpec,
 } from '@humerez-sebas/sizing-kernel';
+import type { CalculatorBrokerId } from './brokers';
 import { parseDecimal } from './parse-decimal';
 
 export type Method = 'distance' | 'prices';
+
+/**
+ * RFC-023 D.23.2 — the unit of a risk field. `pct` is today's «%» (of the
+ * account size); `usd` is a fixed amount per trade.
+ */
+export type RiskUnit = 'pct' | 'usd';
+
+/**
+ * RFC-023 D.23.3 (CONTRACT SCAFFOLD, Wave 0) — what an account adds to the
+ * shared question. Task T1 makes `deriveLots(state, account?)` read it.
+ * Absent, or equal to `DEFAULT_ACCOUNT_SIZING`, the derivation is EXACTLY
+ * today's: same lots, same messages, same fields.
+ */
+export interface AccountSizing {
+  /** `null` = «Sin broker»: contract from `resolveAsset`, as today. */
+  readonly broker: CalculatorBrokerId | null;
+  readonly riskUnit: RiskUnit;
+  /** Raw text of the USD risk. Read only when `riskUnit === 'usd'`; kept otherwise (P4). */
+  readonly riskUsdText: string;
+}
+
+export const DEFAULT_ACCOUNT_SIZING: AccountSizing = {
+  broker: null,
+  riskUnit: 'pct',
+  riskUsdText: '',
+};
 
 export interface LotajeState {
   readonly balanceText: string;

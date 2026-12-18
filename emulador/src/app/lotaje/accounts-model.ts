@@ -15,7 +15,13 @@
  * `emulador.calculadora` key. Only accounts 2…N, the risk mode and account 1's
  * name/enabled flag live in `AccountsState`.
  */
-import { deriveLots, type LotajeDerived, type LotajeState } from './sizing-view-model';
+import type { CalculatorBrokerId } from './brokers';
+import {
+  deriveLots,
+  type LotajeDerived,
+  type LotajeState,
+  type RiskUnit,
+} from './sizing-view-model';
 
 /**
  * D.22.2. `shared` = «Mismo riesgo para todas»: `LotajeState.riskPctText` is
@@ -35,6 +41,17 @@ export interface ExtraAccount {
   /** Read only in `per-account` mode; kept, never reset, while the mode is `shared` (D.22.2). */
   readonly riskPctText: string;
   readonly enabled: boolean;
+  // ---- RFC-023 (CONTRACT SCAFFOLD, Wave 0). Optional on purpose: ABSENT means
+  // the default («Sin broker», «%», ''), so every pre-RFC-023 object — in
+  // memory, in a spec fixture or in storage — is still a valid account and
+  // derives exactly as before (D.23.5). Read only in `per-account` mode for
+  // the risk fields, like `riskPctText`; the broker is read in both modes.
+  /** D.23.1. Absent = «Sin broker». */
+  readonly broker?: CalculatorBrokerId;
+  /** D.23.2. Absent = `'pct'`. */
+  readonly riskUnit?: RiskUnit;
+  /** D.23.2. Absent = `''`. Kept while the unit is `'pct'` (P4). */
+  readonly riskUsdText?: string;
 }
 
 export interface AccountsState {
@@ -45,6 +62,18 @@ export interface AccountsState {
   readonly primaryEnabled: boolean;
   /** Accounts 2…N in display order. At most `MAX_ACCOUNTS - 1` entries. */
   readonly extras: readonly ExtraAccount[];
+  // ---- RFC-023 (CONTRACT SCAFFOLD, Wave 0): account 1's broker and risk unit.
+  // Account 1's size and % stay in `LotajeState` (D.22.1) and its key
+  // `emulador.calculadora` does not change (D.23.5); these live here, beside
+  // its name. In `shared` mode account 1's risk field IS the common field, so
+  // `primaryRiskUnit` / `primaryRiskUsdText` are also the common unit and $.
+  // Same optionality rule as on `ExtraAccount`.
+  /** D.23.1. Absent = «Sin broker». */
+  readonly primaryBroker?: CalculatorBrokerId;
+  /** D.23.2. Absent = `'pct'`. */
+  readonly primaryRiskUnit?: RiskUnit;
+  /** D.23.2. Absent = `''`. */
+  readonly primaryRiskUsdText?: string;
 }
 
 /** `AccountRow.id` of account 1. Never a valid `ExtraAccount.id` (those are `a<n>`). */

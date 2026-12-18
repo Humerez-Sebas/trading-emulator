@@ -242,6 +242,10 @@ Sincronización de cuentas entre dispositivos (Supabase), monto fijo en USD, rep
 iguales, reglas por prop firm, cuentas fuera de USD, tamaño de contrato distinto por bróker,
 reordenar cuentas y activos distintos por cuenta. Cada uno reentra solo con su propio RFC.
 
+**Revocados por [RFC-023](./023-broker-por-cuenta-y-riesgo-usd.md) (2026-12-18):** «monto fijo en
+USD» (como importe **por cuenta**, no repartido por tamaño) y «tamaño de contrato distinto por
+bróker». El resto de esta lista sigue congelado.
+
 ## 5. Specs preexistentes
 
 El diseño es aditivo precisamente para que **ninguna aserción preexistente cambie**. Si una tarea
