@@ -43,9 +43,38 @@
 | Task | Status | Commit(s) | Tests (files / tests) | Notes |
 | :--- | :--- | :--- | :--- | :--- |
 | W0 kernel bump | done | `1f7c72c` | 211 / 2919 | — |
-| W0 contract + docs | done | (this commit) | 211 / 2919 | — |
-| T1 derivation + model | pending | | | |
-| T2 persistence | pending | | | |
+| W0 contract + docs | done | `6dd09ae` | 211 / 2919 | — |
+| T1 derivation + model | done | `39e6307` | 213 / 2955 (+2 files, +36) | 3 inert deviations, below |
+| T2 persistence | done | `ca7b87f` | **214 / 2962** (+1 file, +7) | 1 inert deviation, below; `persistence.ts` zero-diff |
 | T3 page | blocked (owner §5) | | | |
 | T4 companion | pending | | | |
 | Final audit | pending | | | |
+
+## Wave 1 — T1 + T2 (one implementer dispatch)
+
+- Implementer committed `9558da0` (T1) and `ec233cc` (T2); no STOP, no pre-existing spec touched.
+- **Orchestrator re-ran every gate on `ec233cc`:** tsc app 0, tsc spec 0, lint 0, format:check 0,
+  ng test **214 / 2962**. Scope scan: only the plan's files; pre-existing specs zero-diff
+  (`git diff 1f7c72c..HEAD -- '*.spec.ts'` lists only new `*.rfc023.spec.ts`); `persistence.ts`
+  zero-diff; broker-id literals outside specs only in `brokers.ts`; no `@angular` / `@ngrx` /
+  `state/` / `domain/chart` import under `lotaje/`.
+- **Orchestrator fix (O6):** the implementer converted two LF files to CRLF
+  (`sizing-view-model.ts`, `accounts-persistence.ts`; `accounts-model.ts` was already CRLF on
+  `develop` and stays so), which made 610 + 284 lines read as changed. The unpushed T1/T2
+  commits were rewritten with `git rebase 6dd09ae --exec` to restore LF in exactly those two
+  files: T1 `9558da0` → `39e6307`, T2 `ec233cc` → `ca7b87f`. Net branch diff 1246/417 →
+  853/24 lines. **Gates re-run on `ca7b87f`: tsc app 0, tsc spec 0, lint 0, format:check 0, ng test
+  214 / 2962.** Later briefs require preserving each file's
+  existing line endings.
+- Deviations (all inert, from the report, checked against the diff):
+  1. `LotajeDerived.broker` is the broker APPLIED (`null` without a symbol). The account's
+     declared broker is `AccountRow.broker` / `primarySizing` / `extraSizing`.
+  2. Fail closed: `contractSize` falls back to the registry value while `lots` is 0 and
+     `invalidReason` is `msgNoBrokerData`, which takes precedence over the other reasons.
+  3. `brokers.ts` header reworded to describe its helpers.
+  4. Saving an explicit non-canonical `riskUnit: 'pct'` or `riskUsdText: ''` writes it and load
+     drops it; the model operations never produce that state (canonical-absence rule).
+- FINAL-AUDIT ATTENTION: `withOptional` in `accounts-model.ts` (the one add/delete point for
+  optional keys); in `deriveLots` the broker-minimum raise and the fail-closed `lots = 0` run
+  before `actualRiskUsd`; `updateExtraAccount` destructures the new patch keys so `null` never
+  lands on an extra.
