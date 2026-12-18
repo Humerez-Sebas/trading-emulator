@@ -386,6 +386,8 @@ Las decisiones de producto conservan sus identificadores `P1`–`P8`.
 ### 7.1 Congelado por este RFC
 
 1. El único producto de la herramienta es una cifra de lotaje. Lo que no cambia esa cifra, no entra.
+   **Enmendado por [RFC-022](./022-calculadora-multicuenta.md) (2026-12-04):** «una cifra de lotaje
+   por cuenta activa»; la segunda frase sigue vigente.
 2. El cálculo **jamás** se ramifica por prop firm, tipo de cuenta ni plataforma.
 3. Modelo de riesgo: **cuenta + riesgo %**. Ni importe fijo, ni equity en vivo.
 4. La búsqueda de instrumento es **síncrona, pura y disponible en carga** (§4.3).
@@ -397,6 +399,9 @@ Las decisiones de producto conservan sus identificadores `P1`–`P8`.
 8. No-objetivos: R:R/TP, tarjeta inversa, redondeo a lotes «limpios», paquetes de copiado, shell
    nativo, atajo global, PWA, cuentas fuera de USD, órdenes que no sean a mercado, modo futuros,
    perfiles de cuenta (esquema reservado, cero lecturas).
+   **Revocado solo «perfiles de cuenta» por [RFC-022](./022-calculadora-multicuenta.md)
+   (2026-12-04)**, reemplazado por su lista de cuentas (D.22.1). El resto de este punto sigue
+   congelado.
 9. La superficie acompañante es una **utilidad**, explícitamente exenta del no-goal «paneles
    flotantes / ventanas desacopladas» de 008-012, **que sigue vigente para paneles de gráfico**.
    La exención es verificable: la utilidad no porta `ChartEngine`, ni panel, ni reloj de replay, ni

@@ -13,6 +13,9 @@
  * immediately before the `mount()` call that would otherwise reset it
  * (`unmount()` resets to `INITIAL_STATE`) — this is what carries a typed but
  * unpersisted distance/entry/SL across the move (S-1 spike report §4.2).
+ * RFC-022: `getMountedAccounts()` is read at the same two points and handed to
+ * `mount` as its 4th argument, so a typed-but-unsaved extra account balance
+ * survives the round trip by the same mechanism.
  *
  * Mechanism preference (S-1 spike, `.superpowers/rfc-020/spike-s1-report.md`):
  * `documentPictureInPicture.requestWindow()` is tried first — it is the only
@@ -23,7 +26,14 @@
  * imply success — both the feature-detect and the promise rejection are
  * handled.
  */
-import { getMountedState, LOTAJE_MOUNT_ID, mount, unmount } from './lotaje-view';
+import type { AccountsState } from './accounts-model';
+import {
+  getMountedAccounts,
+  getMountedState,
+  LOTAJE_MOUNT_ID,
+  mount,
+  unmount,
+} from './lotaje-view';
 import type { LotajeState } from './sizing-view-model';
 
 /**
@@ -149,6 +159,7 @@ function attachCompanion(companionWin: Window, hostDoc: Document, hostWin: Windo
   // Read BEFORE the move: `mount()` below calls `unmount()` first, which
   // resets the host's in-memory state to INITIAL_STATE (§4.2).
   const carriedState: LotajeState = getMountedState();
+  const carriedAccounts: AccountsState = getMountedAccounts();
   const companionDoc = companionWin.document;
 
   copyStylesheets(hostDoc, companionDoc);
@@ -159,7 +170,7 @@ function attachCompanion(companionWin: Window, hostDoc: Document, hostWin: Windo
   // never present on the host document.
   companionDoc.documentElement.setAttribute('data-lotaje-companion', 'true');
 
-  mount(companionDoc, companionWin, carriedState);
+  mount(companionDoc, companionWin, carriedState, carriedAccounts);
 
   companionWindow = companionWin;
   hostDocRef = hostDoc;
@@ -209,7 +220,8 @@ function teardownCompanion(): void {
     return;
   }
   const returningState: LotajeState = getMountedState();
-  mount(returningDoc, returningWin, returningState);
+  const returningAccounts: AccountsState = getMountedAccounts();
+  mount(returningDoc, returningWin, returningState, returningAccounts);
 }
 
 /**
