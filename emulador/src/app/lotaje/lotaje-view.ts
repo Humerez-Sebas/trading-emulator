@@ -72,10 +72,15 @@ import {
   addAccount,
   deriveAccounts,
   isMultiAccount,
+  extraSizing,
+  primarySizing,
   removeExtraAccount,
   removePrimaryAccount,
+  setPrimaryBroker,
   setPrimaryEnabled,
   setPrimaryName,
+  setPrimaryRiskUnit,
+  setPrimaryRiskUsdText,
   setRiskMode,
   updateExtraAccount,
   type AccountsState,
@@ -85,15 +90,22 @@ import {
 import { loadLotajeAccounts, saveLotajeAccounts } from './accounts-persistence';
 import {
   accountsStructureKey,
+  buildBrokerField,
   buildMultiAnswerBody,
+  buildRiskUnitControl,
   isAccountNumericInput,
   renderAccountsSection,
   syncAccountsEditorOpen,
   syncAccountsSection,
+  syncBrokerSelect,
+  syncRiskUnitControl,
+  RISK_UNIT_LABEL,
   type AccountsCallbacks,
   type AccountsSectionRefs,
+  type RiskUnitControl,
 } from './accounts-view';
 import { assetDisplay } from './asset-catalog';
+import type { CalculatorBrokerId } from './brokers';
 import { openCompanionWindow } from './companion-window';
 import {
   deriveLots,
@@ -102,6 +114,7 @@ import {
   type LotajeDerived,
   type LotajeState,
   type Method,
+  type RiskUnit,
 } from './sizing-view-model';
 import { DASH, formatLots, formatMoney } from './format';
 import { parseDecimal } from './parse-decimal';
@@ -439,8 +452,24 @@ function transitionBoth(nextState: LotajeState, nextAccounts: AccountsState): vo
 function onBalanceInput(e: Event): void {
   setState({ balanceText: (e.target as HTMLInputElement).value });
 }
+/**
+ * Account 1's risk input writes ONLY the text of its selected unit (RFC-023
+ * D.23.2): the % text lives in `LotajeState`, the $ text beside the broker in
+ * `AccountsState`. The other text is never touched, so switching unit loses nothing.
+ */
 function onRiskPctInput(e: Event): void {
-  setState({ riskPctText: (e.target as HTMLInputElement).value });
+  const value = (e.target as HTMLInputElement).value;
+  if (primarySizing(currentAccounts).riskUnit === 'usd') {
+    transitionAccounts(setPrimaryRiskUsdText(currentAccounts, value));
+  } else {
+    setState({ riskPctText: value });
+  }
+}
+function onPrimaryBroker(broker: CalculatorBrokerId | null): void {
+  transitionAccounts(setPrimaryBroker(currentAccounts, broker));
+}
+function onPrimaryRiskUnit(unit: RiskUnit): void {
+  transitionAccounts(setPrimaryRiskUnit(currentAccounts, unit));
 }
 
 // ---- asset selector (F21-3: a curated listbox, never free text) ------------
@@ -790,8 +819,21 @@ const ACCOUNTS_CALLBACKS: AccountsCallbacks = {
   onName: onAccountName,
   onBalance: (id, balanceText) =>
     transitionAccounts(updateExtraAccount(currentAccounts, id, { balanceText })),
-  onRisk: (id, riskPctText) =>
-    transitionAccounts(updateExtraAccount(currentAccounts, id, { riskPctText })),
+  // RFC-023: an extra's risk input holds the text of its own selected unit.
+  onRisk: (id, value) => {
+    const extra = currentAccounts.extras.find((e) => e.id === id);
+    if (!extra) return;
+    transitionAccounts(
+      updateExtraAccount(
+        currentAccounts,
+        id,
+        extraSizing(extra).riskUnit === 'usd' ? { riskUsdText: value } : { riskPctText: value },
+      ),
+    );
+  },
+  onBroker: (id, broker) => transitionAccounts(updateExtraAccount(currentAccounts, id, { broker })),
+  onRiskUnit: (id, riskUnit) =>
+    transitionAccounts(updateExtraAccount(currentAccounts, id, { riskUnit })),
   onRemove: onAccountRemove,
   onSettingsDone: () => closeRiskSettings(true),
 };
@@ -816,6 +858,8 @@ function buildAccountsStructure(
 ): AccountsSectionRefs {
   fields.balanceCell.append(fields.balanceField);
   fields.riskCell.append(fields.riskField);
+  // RFC-023: back to its cell, BEFORE the muted symbol text it sits above.
+  fields.brokerCell.insertBefore(fields.brokerField, fields.brokerSymbol);
 
   const several = isMultiAccount(currentAccounts);
   const perAccount = several && currentAccounts.riskMode === 'per-account';
@@ -823,6 +867,7 @@ function buildAccountsStructure(
   // toggle): size, risk and total all move into the editor / the answer.
   const pageMulti = several && !companionHost;
   fields.balanceCell.hidden = several;
+  fields.brokerCell.hidden = several;
   fields.riskCell.hidden = perAccount || pageMulti;
   fields.riskUsdCell.hidden = pageMulti;
   fields.riskUsdLabel.textContent = several ? 'Riesgo total' : 'Riesgo en USD';
@@ -842,6 +887,9 @@ function buildAccountsStructure(
       balanceInput: fields.balanceInput,
       riskField: fields.riskField,
       riskInput: fields.riskPctInput,
+      brokerField: fields.brokerField,
+      brokerSelect: fields.brokerSelect,
+      riskUnit: fields.riskUnit,
     },
     companionHost ? { kind: 'companion' } : { kind: 'page', editorOpen: accountsEditorOpen },
   );
@@ -1444,6 +1492,19 @@ interface RiskFields {
   readonly balanceField: HTMLElement;
   readonly riskField: HTMLElement;
   readonly riskUsdLabel: HTMLElement;
+  /**
+   * RFC-023 D.23.6: account 1's broker (the page's own summary cell, the select
+   * reparented into its row, and the muted broker-symbol text under it) and the
+   * %/$ control that replaces the risk field's «%» suffix. The companion carries
+   * the same cells but never attaches the broker cell and keeps a static suffix
+   * (`riskUnit` is `null`, `riskSuffix` set) — its unit display is T4's.
+   */
+  readonly brokerCell: HTMLElement;
+  readonly brokerField: HTMLElement;
+  readonly brokerSelect: HTMLSelectElement;
+  readonly brokerSymbol: HTMLElement;
+  readonly riskUnit: RiskUnitControl | null;
+  readonly riskSuffix: HTMLElement | null;
 }
 
 function buildRiskFields(doc: Document, state: LotajeState, derived: LotajeDerived): RiskFields {
@@ -1472,10 +1533,36 @@ function buildRiskFields(doc: Document, state: LotajeState, derived: LotajeDeriv
   riskPctInput.className = 'ui-input';
   riskPctInput.value = state.riskPctText;
   riskPctInput.addEventListener('input', onRiskPctInput);
-  const riskSuffix = doc.createElement('span');
-  riskSuffix.className = 'lotaje-field-suffix';
-  riskSuffix.textContent = '%';
-  riskField.append(riskPctInput, riskSuffix);
+  riskField.append(riskPctInput);
+  // RFC-023 D.23.2: on the page the unit is a control in the field; the
+  // companion (T4) keeps today's static suffix.
+  let riskUnit: RiskUnitControl | null = null;
+  let riskSuffix: HTMLElement | null = null;
+  if (companionHost) {
+    riskSuffix = doc.createElement('span');
+    riskSuffix.className = 'lotaje-field-suffix';
+    riskSuffix.textContent = '%';
+    riskField.append(riskSuffix);
+  } else {
+    riskUnit = buildRiskUnitControl(doc, 'pct', RISK_UNIT_LABEL, onPrimaryRiskUnit);
+    riskField.append(riskUnit.root);
+  }
+
+  // RFC-023 D.23.1: the broker, one select built once. Its cell is the page's
+  // (single mode); with several accounts the select moves into account 1's row.
+  const broker = buildBrokerField(doc, 'lotaje-broker', 'broker', onPrimaryBroker);
+  const brokerSymbol = doc.createElement('span');
+  brokerSymbol.id = 'lotaje-broker-symbol';
+  brokerSymbol.className = 'lotaje-broker-symbol';
+  brokerSymbol.hidden = true;
+  broker.select.setAttribute('aria-describedby', brokerSymbol.id);
+  const brokerCell = buildSummaryCell(
+    doc,
+    'broker',
+    buildLabel(doc, 'Broker', 'lotaje-broker'),
+    broker.root,
+  );
+  brokerCell.append(brokerSymbol);
 
   // Derived, not editable: no field chrome, accent colour, and its own cell so
   // it stays the honest anchor beside the risk it was computed from (§3.1).
@@ -1504,6 +1591,12 @@ function buildRiskFields(doc: Document, state: LotajeState, derived: LotajeDeriv
     balanceField,
     riskField,
     riskUsdLabel,
+    brokerCell,
+    brokerField: broker.root,
+    brokerSelect: broker.select,
+    brokerSymbol,
+    riskUnit,
+    riskSuffix,
   };
 }
 
@@ -1539,7 +1632,12 @@ function buildZoneContext(
   summary.append(buildSummaryCell(doc, 'asset', assetLabel, asset.root));
 
   if (riskFields) {
-    summary.append(riskFields.balanceCell, riskFields.riskCell, riskFields.riskUsdCell);
+    summary.append(
+      riskFields.brokerCell,
+      riskFields.balanceCell,
+      riskFields.riskCell,
+      riskFields.riskUsdCell,
+    );
   }
 
   root.append(summary);
@@ -1902,7 +2000,7 @@ function render(): void {
 
   // Zone 1 — sync in place, never recreated.
   syncValue(refs.balanceInput, currentState.balanceText);
-  syncValue(refs.riskPctInput, currentState.riskPctText);
+  syncPrimaryAccountControls(refs.riskFields, derived);
   const canonicalSymbol = canonicalSymbolOf(currentState);
   if (companionHost) syncCompanionSymbol(refs.symbolValue, canonicalSymbol);
   else refs.symbolValue.textContent = canonicalSymbol === '' ? 'Símbolo' : canonicalSymbol;
@@ -1972,6 +2070,25 @@ function render(): void {
   } else {
     buildZoneAnswerBody(currentDoc, refs.answerContainer, derived);
   }
+}
+
+/**
+ * Account 1's RFC-023 controls and the risk input's text, in place: the input
+ * shows the text of the selected unit, the unit control and the broker select
+ * mirror the model, and the muted symbol text names the sheet in use (`null`
+ * without a broker or an asset → hidden).
+ */
+function syncPrimaryAccountControls(fields: RiskFields, derived: LotajeDerived): void {
+  const sizing = primarySizing(currentAccounts);
+  syncValue(
+    fields.riskPctInput,
+    sizing.riskUnit === 'usd' ? sizing.riskUsdText : currentState.riskPctText,
+  );
+  if (fields.riskUnit) syncRiskUnitControl(fields.riskUnit, sizing.riskUnit);
+  if (fields.riskSuffix) fields.riskSuffix.textContent = sizing.riskUnit === 'usd' ? '$' : '%';
+  syncBrokerSelect(fields.brokerSelect, sizing.broker);
+  fields.brokerSymbol.textContent = derived.brokerSymbol ?? '';
+  fields.brokerSymbol.hidden = derived.brokerSymbol === null;
 }
 
 /** The companion's one-line answer when there is nothing to size yet; the missing asset wins. */
@@ -2083,7 +2200,7 @@ export function mount(doc: Document, win: Window, ...rest: [LotajeState?, Accoun
   const root = doc.createElement('div');
   root.className = 'lotaje-root';
 
-  const derived = deriveLots(currentState);
+  const derived = deriveLots(currentState, primarySizing(currentAccounts));
   // Built before the header and the context zone because BOTH of them are
   // possible parents for these three cells, and exactly one of them takes
   // ownership (see `RiskFields`).
@@ -2145,6 +2262,9 @@ export function mount(doc: Document, win: Window, ...rest: [LotajeState?, Accoun
     answerContainer: zone3.body,
     result: zone3.body.parentElement as HTMLElement,
   };
+
+  // The risk input and the broker/unit controls start from the stored accounts.
+  syncPrimaryAccountControls(riskFields, derived);
 
   root.addEventListener('focusin', onRootFocusIn);
   root.addEventListener('keydown', onRootKeyDown);

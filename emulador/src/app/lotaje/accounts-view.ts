@@ -29,8 +29,16 @@ import {
   type MultiAccountDerived,
   type RiskMode,
 } from './accounts-model';
+import {
+  CALCULATOR_BROKERS,
+  NO_BROKER_LABEL,
+  calculatorBrokerLabel,
+  isCalculatorBrokerId,
+  type CalculatorBrokerId,
+} from './brokers';
 import { DASH, formatLots, formatMoney } from './format';
 import { parseDecimal } from './parse-decimal';
+import type { RiskUnit } from './sizing-view-model';
 
 /** Same signature as `lotaje-view`'s `buildIcon`; passed in so this file imports nothing from it. */
 export type AccountsIconFactory = (
@@ -50,9 +58,24 @@ export interface AccountsCallbacks {
   /** Extra accounts only: account 1's inputs keep their own handlers. */
   onBalance(id: string, value: string): void;
   onRisk(id: string, value: string): void;
+  /** RFC-023, extra accounts only: account 1's broker select and unit control keep their own handlers. */
+  onBroker(id: string, broker: CalculatorBrokerId | null): void;
+  onRiskUnit(id: string, unit: RiskUnit): void;
   onRemove(id: string): void;
   /** Companion only: the risk settings' «Listo» button. */
   onSettingsDone(): void;
+}
+
+/** RFC-023 D.23.6 — the compact %/$ radiogroup that lives inside a risk field. */
+export interface RiskUnitControl {
+  readonly root: HTMLElement;
+  readonly options: Readonly<Record<RiskUnit, HTMLButtonElement>>;
+}
+
+/** RFC-023 D.23.1 — a labelled native `<select>` of brokers. */
+export interface BrokerFieldRefs {
+  readonly root: HTMLElement;
+  readonly select: HTMLSelectElement;
 }
 
 /** Account 1's own inputs and their field wrappers, reparented into its row. */
@@ -61,6 +84,11 @@ export interface PrimaryFields {
   readonly balanceInput: HTMLInputElement;
   readonly riskField: HTMLElement;
   readonly riskInput: HTMLInputElement;
+  /** RFC-023: account 1's broker select, reparented like the fields above. */
+  readonly brokerField: HTMLElement;
+  readonly brokerSelect: HTMLSelectElement;
+  /** RFC-023: the unit control inside `riskField`; `null` in the companion (T4: static suffix there). */
+  readonly riskUnit: RiskUnitControl | null;
 }
 
 export interface AccountRowRefs {
@@ -69,8 +97,11 @@ export interface AccountRowRefs {
   readonly include: HTMLInputElement;
   readonly nameInput: HTMLInputElement;
   readonly balanceInput: HTMLInputElement;
+  readonly brokerSelect: HTMLSelectElement;
   /** `null` in shared mode. Account 1's is `#lotaje-risk` itself. */
   readonly riskInput: HTMLInputElement | null;
+  /** `null` in shared mode (the common field carries it) and in the companion. */
+  readonly riskUnit: RiskUnitControl | null;
   readonly riskUsd: HTMLElement;
   readonly remove: HTMLButtonElement;
 }
@@ -139,6 +170,12 @@ const MODE_LABELS: Readonly<Record<RiskMode, string>> = {
 };
 const MODES: readonly RiskMode[] = ['shared', 'per-account'];
 
+const RISK_UNITS: readonly RiskUnit[] = ['pct', 'usd'];
+const RISK_UNIT_LABELS: Readonly<Record<RiskUnit, string>> = { pct: '%', usd: '$' };
+const RISK_UNIT_NAMES: Readonly<Record<RiskUnit, string>> = { pct: 'Porcentaje', usd: 'Dólares' };
+/** Accessible name of the unit control for account 1 alone, or for the common field. */
+export const RISK_UNIT_LABEL = 'Unidad del riesgo';
+
 /** Never lets an emptied name leave an accessible name dangling («Incluir »). */
 function labelName(name: string): string {
   return name.trim() === '' ? 'cuenta' : name;
@@ -178,8 +215,15 @@ export function accountsStatusText(
   const count = active === total ? `${total} cuentas` : `${active} de ${total} cuentas activas`;
   let mode = 'riesgo por cuenta';
   if (accounts.riskMode === 'shared') {
-    const pct = parseDecimal(riskPctText);
-    mode = Number.isFinite(pct) && pct > 0 ? `${riskPctText.trim()} % cada una` : 'mismo riesgo';
+    // RFC-023 D.23.6: the common field's unit is account 1's.
+    const common = derived.rows[0];
+    if (common.effectiveRiskUnit === 'usd') {
+      const usd = parseDecimal(common.effectiveRiskUsdText);
+      mode = Number.isFinite(usd) && usd > 0 ? `${formatMoney(usd)} cada una` : 'mismo riesgo';
+    } else {
+      const pct = parseDecimal(riskPctText);
+      mode = Number.isFinite(pct) && pct > 0 ? `${riskPctText.trim()} % cada una` : 'mismo riesgo';
+    }
   }
   return `${count} · ${mode}`;
 }
@@ -218,22 +262,131 @@ export function syncAccountsEditorOpen(
   }
 }
 
+/** `trailing`: a plain unit text (static suffix), a ready control (the %/$ unit), or nothing. */
 function buildInputField(
   doc: Document,
   input: HTMLInputElement,
-  suffix: string | null,
+  trailing: string | Node | null,
   modifier: string,
 ): HTMLElement {
   const field = doc.createElement('div');
   field.className = `lotaje-field lotaje-field-${modifier}`;
   field.append(input);
-  if (suffix !== null) {
+  if (typeof trailing === 'string') {
     const unit = doc.createElement('span');
     unit.className = 'lotaje-field-suffix';
-    unit.textContent = suffix;
+    unit.textContent = trailing;
     field.append(unit);
+  } else if (trailing !== null) {
+    field.append(trailing);
   }
   return field;
+}
+
+/** Keeps `.value` in step without disturbing a field being typed into. */
+function syncSelect(select: HTMLSelectElement, value: string): void {
+  if (select.value !== value) select.value = value;
+}
+
+/**
+ * RFC-023 D.23.1/D.23.7 — a native `<select>`: «Sin broker» first, then the
+ * list in `CALCULATOR_BROKERS` order. Its accessible name is set by the caller
+ * (a `<label for>` for account 1 alone, `aria-label` «Broker de {name}» in a row).
+ */
+export function buildBrokerField(
+  doc: Document,
+  id: string | null,
+  name: string,
+  onChange: (broker: CalculatorBrokerId | null) => void,
+): BrokerFieldRefs {
+  const root = doc.createElement('div');
+  root.className = 'lotaje-broker-field';
+  const select = doc.createElement('select');
+  if (id !== null) select.id = id;
+  select.name = name;
+  select.className = 'lotaje-broker-select';
+  const none = doc.createElement('option');
+  none.value = '';
+  none.textContent = NO_BROKER_LABEL;
+  select.append(none);
+  for (const broker of CALCULATOR_BROKERS) {
+    const option = doc.createElement('option');
+    option.value = broker.id;
+    option.textContent = broker.label;
+    select.append(option);
+  }
+  select.addEventListener('change', () =>
+    onChange(isCalculatorBrokerId(select.value) ? select.value : null),
+  );
+  root.append(select);
+  return { root, select };
+}
+
+/** Applies a broker to its select (`null` = «Sin broker»). */
+export function syncBrokerSelect(select: HTMLSelectElement, broker: CalculatorBrokerId | null) {
+  syncSelect(select, broker ?? '');
+}
+
+/**
+ * RFC-023 D.23.2/D.23.7 — the `%` | `$` unit of a risk field, with the same
+ * mechanics as the mode control (`role=radiogroup`/`radio`, `aria-checked`,
+ * roving tabindex, arrows select). The state is never colour alone: `aria-checked`
+ * plus a filled surface and heavier label. `onSelect` runs the model operation;
+ * the group is synced in place, so focus survives the change.
+ */
+export function buildRiskUnitControl(
+  doc: Document,
+  unit: RiskUnit,
+  label: string,
+  onSelect: (unit: RiskUnit) => void,
+): RiskUnitControl {
+  const group = doc.createElement('div');
+  group.className = 'lotaje-unit-toggle';
+  group.setAttribute('role', 'radiogroup');
+  group.setAttribute('aria-label', label);
+  const options = {} as Record<RiskUnit, HTMLButtonElement>;
+  for (const candidate of RISK_UNITS) {
+    const option = doc.createElement('button');
+    option.type = 'button';
+    option.className = 'lotaje-unit-option';
+    option.setAttribute('role', 'radio');
+    option.setAttribute('data-risk-unit', candidate);
+    option.setAttribute('aria-label', RISK_UNIT_NAMES[candidate]);
+    option.textContent = RISK_UNIT_LABELS[candidate];
+    option.addEventListener('click', () => onSelect(candidate));
+    group.append(option);
+    options[candidate] = option;
+  }
+  group.addEventListener('keydown', (event) => {
+    const key = (event as KeyboardEvent).key;
+    const e = event as KeyboardEvent;
+    if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    if (key !== 'ArrowLeft' && key !== 'ArrowRight' && key !== 'ArrowUp' && key !== 'ArrowDown') {
+      return;
+    }
+    e.preventDefault();
+    const next: RiskUnit = options.pct.getAttribute('aria-checked') === 'true' ? 'usd' : 'pct';
+    onSelect(next);
+    options[next].focus();
+  });
+  const control: RiskUnitControl = { root: group, options };
+  syncRiskUnitControl(control, unit);
+  return control;
+}
+
+export function syncRiskUnitControl(control: RiskUnitControl, unit: RiskUnit): void {
+  for (const candidate of RISK_UNITS) {
+    const selected = candidate === unit;
+    const option = control.options[candidate];
+    option.setAttribute('aria-checked', String(selected));
+    option.tabIndex = selected ? 0 : -1;
+    option.classList.toggle('lotaje-unit-option--selected', selected);
+  }
+}
+
+/** The text a risk field shows: the selected unit's own, never converted (P4). */
+function riskText(row: AccountRow): string {
+  return row.effectiveRiskUnit === 'usd' ? row.effectiveRiskUsdText : row.effectiveRiskPctText;
 }
 
 function buildNumericInput(
@@ -336,15 +489,28 @@ function buildAccountRow(
   // their ids, names, classes and listeners).
   balanceInput.setAttribute('data-field', 'balance');
 
+  // RFC-023: the broker select sits between the name and the size; account 1's
+  // is the reparented one, an extra's is built here.
+  const broker: BrokerFieldRefs = isPrimary
+    ? { root: primary.brokerField, select: primary.brokerSelect }
+    : buildBrokerField(doc, null, `account-broker-${row.id}`, (b) => cb.onBroker(row.id, b));
+
   let riskInput: HTMLInputElement | null = null;
   let riskField: HTMLElement | null = null;
+  let riskUnit: RiskUnitControl | null = null;
   if (perAccountRisk) {
     riskInput = isPrimary
       ? primary.riskInput
-      : buildNumericInput(doc, row.id, 'risk', row.effectiveRiskPctText, (v) =>
-          cb.onRisk(row.id, v),
-        );
-    riskField = isPrimary ? primary.riskField : buildInputField(doc, riskInput, '%', 'risk');
+      : buildNumericInput(doc, row.id, 'risk', riskText(row), (v) => cb.onRisk(row.id, v));
+    if (isPrimary) {
+      riskField = primary.riskField;
+      riskUnit = primary.riskUnit;
+    } else {
+      riskUnit = buildRiskUnitControl(doc, row.effectiveRiskUnit, RISK_UNIT_LABEL, (u) =>
+        cb.onRiskUnit(row.id, u),
+      );
+      riskField = buildInputField(doc, riskInput, riskUnit.root, 'risk');
+    }
     riskInput.setAttribute('data-field', 'risk');
   }
 
@@ -357,7 +523,7 @@ function buildAccountRow(
   remove.append(icon(doc, 'close', 'lotaje-icon'));
   remove.addEventListener('click', () => cb.onRemove(row.id));
 
-  item.append(include, nameField, balanceField);
+  item.append(include, nameField, broker.root, balanceField);
   if (riskField) item.append(riskField);
   item.append(riskUsd, remove);
 
@@ -367,7 +533,9 @@ function buildAccountRow(
     include,
     nameInput,
     balanceInput,
+    brokerSelect: broker.select,
     riskInput,
+    riskUnit,
     riskUsd,
     remove,
   };
@@ -389,9 +557,15 @@ function syncAccountRow(refs: AccountRowRefs, row: AccountRow, isPrimary: boolea
   syncValue(refs.nameInput, row.name);
   refs.balanceInput.setAttribute('aria-label', `Tamaño de ${name}`);
   if (!isPrimary) syncValue(refs.balanceInput, row.balanceText);
+  refs.brokerSelect.setAttribute('aria-label', `Broker de ${name}`);
+  syncBrokerSelect(refs.brokerSelect, row.broker);
   if (refs.riskInput) {
     refs.riskInput.setAttribute('aria-label', `Riesgo de ${name}`);
-    if (!isPrimary) syncValue(refs.riskInput, row.effectiveRiskPctText);
+    if (!isPrimary) syncValue(refs.riskInput, riskText(row));
+  }
+  if (refs.riskUnit) {
+    refs.riskUnit.root.setAttribute('aria-label', `${RISK_UNIT_LABEL} de ${name}`);
+    syncRiskUnitControl(refs.riskUnit, row.effectiveRiskUnit);
   }
   refs.riskUsd.textContent = formatMoney(row.derived.requestedRiskUsd);
   refs.remove.setAttribute('aria-label', `Quitar ${name}`);
@@ -417,8 +591,9 @@ function buildColumnHead(doc: Document, perAccountRisk: boolean): HTMLElement {
   head.className = 'lotaje-accounts-head';
   head.classList.toggle('lotaje-accounts-head--risk', perAccountRisk);
   head.setAttribute('aria-hidden', 'true');
-  const captions = ['Cuenta', 'Tamaño · USD'];
-  if (perAccountRisk) captions.push('Riesgo · %');
+  // RFC-023: the unit lives in each risk field, so the caption no longer names «%».
+  const captions = ['Cuenta', 'Broker', 'Tamaño · USD'];
+  if (perAccountRisk) captions.push('Riesgo');
   captions.push('Riesgo · $');
   for (const text of captions) {
     const cell = doc.createElement('span');
@@ -477,10 +652,14 @@ export function renderAccountsSection(
   if (!multi) {
     primary.balanceInput.removeAttribute('aria-label');
     primary.balanceInput.removeAttribute('data-field');
+    // RFC-023: alone, the select is named by its `<label for>`.
+    primary.brokerSelect.removeAttribute('aria-label');
   }
   if (!perAccountRisk) {
     primary.riskInput.removeAttribute('aria-label');
     primary.riskInput.removeAttribute('data-field');
+    // Single or common field: one unit control, named for what it is.
+    primary.riskUnit?.root.setAttribute('aria-label', RISK_UNIT_LABEL);
   }
 
   if (!page) {
@@ -846,9 +1025,17 @@ function buildAnswerRow(doc: Document, row: AccountRow, deps: MultiAnswerDeps): 
   const name = doc.createElement('span');
   name.className = 'lotaje-answer-name';
   name.textContent = row.name;
+  const d = row.derived;
+  // RFC-023 D.23.6: which sheet sized this row, as muted text under the name
+  // («Exness · US30m»). INSIDE the name cell, so the row's grid is unchanged.
+  if (row.broker !== null && d.brokerSymbol !== null) {
+    const broker = doc.createElement('span');
+    broker.className = 'lotaje-answer-broker';
+    broker.textContent = `${calculatorBrokerLabel(row.broker)} · ${d.brokerSymbol}`;
+    name.append(broker);
+  }
   item.append(name);
 
-  const d = row.derived;
   if (!showsFigure(row)) {
     // An honest state REPLACES the figure, per account (product design §5.3).
     item.append(buildMessage(doc, d.invalidReason ?? DASH));

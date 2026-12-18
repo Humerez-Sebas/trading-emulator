@@ -333,7 +333,7 @@
   white-space: nowrap;
 }
 .lotaje-shared-risk .lotaje-field {
-  width: 6.5rem;
+  width: 9.5rem;
 }
 .lotaje-accounts-foot {
   display: flex;
@@ -416,6 +416,10 @@
     grid-column: 3 / 5;
     grid-row: 2;
   }
+  .lotaje-accounts-editor .lotaje-account > .lotaje-broker-field {
+    grid-column: 2 / 5;
+    grid-row: 3;
+  }
 }
 
 @container lotaje (min-width: 560px) {
@@ -431,13 +435,13 @@
   .lotaje-accounts-editor .lotaje-account,
   .lotaje-accounts-head {
     display: grid;
-    grid-template-columns: 18px minmax(0, 1fr) 8.5rem 5.5rem 28px;
+    grid-template-columns: 18px minmax(0, 1fr) 9rem 8.5rem 5.5rem 28px;
     column-gap: var(--space-3);
     align-items: center;
   }
   .lotaje-accounts-editor .lotaje-account--risk,
   .lotaje-accounts-head--risk {
-    grid-template-columns: 18px minmax(0, 1fr) 8.5rem 5.5rem 5.5rem 28px;
+    grid-template-columns: 18px minmax(0, 1fr) 9rem 8.5rem 9rem 5.5rem 28px;
   }
   .lotaje-accounts-editor .lotaje-account > * {
     grid-row: 1;
@@ -448,23 +452,26 @@
   .lotaje-accounts-editor .lotaje-account > .lotaje-field-account-name {
     grid-column: 2;
   }
-  .lotaje-accounts-editor .lotaje-account > .lotaje-field-balance {
+  .lotaje-accounts-editor .lotaje-account > .lotaje-broker-field {
     grid-column: 3;
   }
-  .lotaje-accounts-editor .lotaje-account > .lotaje-field-risk {
+  .lotaje-accounts-editor .lotaje-account > .lotaje-field-balance {
     grid-column: 4;
+  }
+  .lotaje-accounts-editor .lotaje-account > .lotaje-field-risk {
+    grid-column: 5;
   }
   .lotaje-accounts-editor .lotaje-account > .lotaje-account-risk-usd {
-    grid-column: 4;
+    grid-column: 5;
   }
   .lotaje-accounts-editor .lotaje-account--risk > .lotaje-account-risk-usd {
-    grid-column: 5;
+    grid-column: 6;
   }
   .lotaje-accounts-editor .lotaje-account > .lotaje-account-remove {
-    grid-column: 5;
+    grid-column: 6;
   }
   .lotaje-accounts-editor .lotaje-account--risk > .lotaje-account-remove {
-    grid-column: 6;
+    grid-column: 7;
   }
   .lotaje-accounts-head {
     padding: 0 0 var(--space-1);
@@ -616,4 +623,112 @@
   font-weight: var(--weight-semibold);
   color: var(--text);
   text-align: right;
+}
+
+/* ============================================================
+   RFC-023 (D.23.1, D.23.2, D.23.6, D.23.7) — broker per account and the
+   %/$ unit of each risk field. Every rule hangs off a class only the page
+   builds (the companion carries neither the broker select nor the unit
+   control), and it all lives here, never in `calculadora-page.component.css`.
+   ============================================================ */
+
+/* Broker: a native <select> on the field's own surface. */
+.lotaje-broker-field {
+  display: flex;
+  min-width: 0;
+}
+.lotaje-broker-select {
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+  padding: var(--space-2) var(--space-3);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-sm);
+  cursor: pointer;
+  transition:
+    border-color var(--duration-fast) var(--ease-out),
+    box-shadow var(--duration-fast) var(--ease-out);
+}
+.lotaje-broker-select:hover {
+  border-color: var(--border-strong);
+}
+.lotaje-broker-select:focus-visible {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: var(--ring);
+}
+/* The broker's name for the instrument: information, not a control. */
+.lotaje-broker-symbol {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+.lotaje-broker-symbol[hidden] {
+  display: none;
+}
+.lotaje-answer-broker {
+  display: block;
+  font-size: var(--text-2xs);
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Single account: the broker cell sits right after the asset. */
+.lotaje-summary-cell--broker {
+  grid-column: 1 / -1;
+}
+@container lotaje (min-width: 560px) {
+  .lotaje-summary-cell--broker {
+    grid-column: auto;
+  }
+  .lotaje-summary:not(.lotaje-summary--multi) {
+    grid-template-columns:
+      minmax(0, 1.15fr) minmax(0, 0.95fr) minmax(0, 1fr)
+      minmax(0, 1fr) minmax(0, 0.9fr);
+  }
+}
+
+/* Risk unit: two compact options inside the field, like the mode control.
+   Selection is never colour alone: `aria-checked`, a filled surface, a heavier label. */
+.lotaje-unit-toggle {
+  display: inline-flex;
+  flex: none;
+  gap: 2px;
+}
+.lotaje-unit-option {
+  appearance: none;
+  min-width: 26px;
+  min-height: 26px;
+  padding: 0 var(--space-1);
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+  font: inherit;
+  font-size: var(--text-xs);
+  cursor: pointer;
+  transition:
+    background var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+.lotaje-unit-option:hover {
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+.lotaje-unit-option:focus-visible {
+  outline: none;
+  box-shadow: var(--ring);
+}
+.lotaje-unit-option--selected {
+  background: var(--accent-subtle);
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: var(--weight-semibold);
 }
