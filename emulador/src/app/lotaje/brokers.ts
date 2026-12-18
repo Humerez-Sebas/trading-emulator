@@ -1,9 +1,9 @@
 /**
  * RFC-023 D.23.1 — the brokers a calculator account can declare.
  *
- * CONTRACT SCAFFOLD (Wave 0, orchestrator): the list and its type only. Task T1
- * adds the two helpers named in the plan (`isCalculatorBrokerId`,
- * `calculatorBrokerLabel`) to this file.
+ * Wave 0 scaffold (the list and its type) plus the two helpers of Task T1
+ * (`isCalculatorBrokerId`,
+ * `calculatorBrokerLabel`).
  *
  * This is the ONLY file under `lotaje/` (specs aside) that writes a broker id.
  * Everything else receives the id as data and hands it to the kernel
@@ -16,6 +16,8 @@
  *
  * Framework-free like every sibling under `lotaje/` (RFC-020 §7.1 item 6).
  */
+import { isBrokerId } from '@humerez-sebas/sizing-kernel';
+
 export type CalculatorBrokerId =
   | 'five-percent-online'
   | 'ftmo'
@@ -40,3 +42,18 @@ export const CALCULATOR_BROKERS: readonly CalculatorBroker[] = [
 
 /** The selector's first option: no broker, so the registry (`resolveAsset`) as today. */
 export const NO_BROKER_LABEL = 'Sin broker';
+
+/**
+ * True only for an id this calculator lists AND the kernel knows. Used to
+ * guard stored data (PHILOSOPHY §2.4: parse, don't trust).
+ */
+export function isCalculatorBrokerId(value: unknown): value is CalculatorBrokerId {
+  return (
+    typeof value === 'string' && isBrokerId(value) && CALCULATOR_BROKERS.some((b) => b.id === value)
+  );
+}
+
+/** What the selector and the answer rows show for a broker. */
+export function calculatorBrokerLabel(id: CalculatorBrokerId): string {
+  return CALCULATOR_BROKERS.find((b) => b.id === id)?.label ?? id;
+}
