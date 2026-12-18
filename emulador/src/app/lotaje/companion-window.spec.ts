@@ -283,9 +283,11 @@ describe('companion-window: openCompanionWindow', () => {
     expect(
       companion.document.querySelector<HTMLInputElement>('input[name="distance"]')?.value,
     ).toBe('77');
+    // RFC-022 T6: the asset is TEXT in the header now, not a selector trigger.
     expect(
-      companion.document.querySelector('.lotaje-asset-trigger .lotaje-symbol-value')?.textContent,
+      companion.document.querySelector('.lotaje-header-asset .lotaje-symbol-value')?.textContent,
     ).toBe('XAUUSD');
+    expect(companion.document.querySelector('.lotaje-asset-trigger')).toBeNull();
     // Not the module's INITIAL_STATE defaults (which this carried state
     // deliberately differs from) — proves the carried state actually moved,
     // rather than the companion just cold-starting on its own.
@@ -327,9 +329,9 @@ describe('companion-window: openCompanionWindow', () => {
     expect(companionDoc.querySelector<HTMLElement>('#lotaje-risk-settings')?.hidden).toBe(true);
     // … but already driving the figure, and already carrying the page's values.
     expect(companionDoc.querySelector('.lotaje-lots-value')?.textContent).toBe('20.00');
-    expect(companionDoc.querySelector<HTMLInputElement>('input[name="balance"]')?.value).toBe(
-      '40000',
-    );
+    // RFC-022 T6: the account size is carried and used (the figure above), but it is
+    // no longer editable — and no longer present — in the companion.
+    expect(companionDoc.querySelector('input[name="balance"]')).toBeNull();
     expect(companionDoc.querySelector<HTMLInputElement>('input[name="riskPct"]')?.value).toBe(
       '2.5',
     );
@@ -342,14 +344,14 @@ describe('companion-window: openCompanionWindow', () => {
     const hostStorage = (win as unknown as { localStorage: Storage }).localStorage;
     const companion = fakeCompanionWindow(undefined, hostStorage);
     openPopup.mockReturnValue(companion);
-    mount(doc, win as unknown as Window, state({ distanceText: '50' }));
+    // RFC-022 T6: the size (40 000) comes from the page; only the risk is edited here.
+    mount(doc, win as unknown as Window, state({ distanceText: '50', balanceText: '40000' }));
 
     openCompanionWindow(doc, win as unknown as Window);
     const companionDoc = companion.document;
     companionDoc.querySelector<HTMLButtonElement>('.lotaje-settings-trigger')!.click();
     expect(companionDoc.querySelector<HTMLElement>('#lotaje-risk-settings')?.hidden).toBe(false);
 
-    setValue(companionDoc, 'balance', '40000');
     setValue(companionDoc, 'riskPct', '2.5');
 
     // Re-derived in place, in the companion.

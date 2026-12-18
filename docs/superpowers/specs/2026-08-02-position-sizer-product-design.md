@@ -50,6 +50,8 @@ El sizer profesional más instalado organiza cinco pestañas (Main, Risk, Margin
 **la pestaña principal contiene el trabajo completo**. Todo lo demás es *progressive disclosure*
 a nivel de pestaña. Nuestro alcance es una fracción del suyo — así que **no necesitamos pestañas
 en absoluto**: necesitamos un panel principal y un desplegable.
+*Enmendado por RFC-022 (2026-12-04): con una cuenta, una respuesta; con N cuentas activas, una
+respuesta por cuenta en el mismo panel — sin pestañas.*
 
 **P3 — La herramienta llega precargada, no en blanco (Position Sizer EA).**
 Al adjuntarse, el EA fija entrada = precio actual y SL = mínimo cercano, y **persiste su
@@ -525,7 +527,7 @@ abrir  →  [foco en Cuenta]  →  10000  Tab  1  Tab  US30  Tab  45  →  Enter
 | 10 | **Auto-copiado al cambiar el valor** | Secuestra el portapapeles y la API exige gesto de usuario |
 | 11 | **Validación en rojo sobre los campos** | Entrena ceguera al rojo; los estados honestos son frecuentes y normales (§7.4) |
 | 12 | **Slider de riesgo en el acompañante** | Control de arrastre para una constante de sesión (§7.3) |
-| 13 | **Perfiles/presets de cuenta** | Congelados: esquema reservado, cero sitios de lectura |
+| 13 | **Perfiles/presets de cuenta** | Congelados: esquema reservado, cero sitios de lectura. **Revocada por RFC-022 (2026-12-04):** lista de cuentas con un lotaje por cuenta |
 | 14 | **Siete bloques de IA** | Siete contenedores para cuatro entradas y una salida (§3) |
 
 ---
