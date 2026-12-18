@@ -273,6 +273,20 @@ fijando la página entera. Condiciones:
 - cada línea cambiada queda listada en la bitácora;
 - cualquier otra diferencia es un defecto.
 
+**Segunda excepción, autorizada por el owner el 2026-12-18 («Sí, cámbialas»).** La tarea T3 encontró
+tres aserciones de `lotaje-view.redesign-b.spec.ts` (RFC-022 T5) que fijan justo lo que D.23.6
+reemplaza, y que el barrido de este RFC no había listado:
+
+- el encabezado de columnas en modo por cuenta decía «Riesgo · %»; ahora dice «Riesgo», porque
+  cada fila tiene su propia unidad, y «Riesgo · $» se mantiene;
+- el campo común en modo compartido tenía el sufijo fijo «%»; ahora tiene el control «Unidad del
+  riesgo» con «%» elegido;
+- la fila de una cuenta adicional tenía los sufijos «USD» y «%»; ahora tiene «USD» y el control
+  «Unidad del riesgo de Cuenta 2» con «%» elegido.
+
+Cada aserción sigue protegiendo lo mismo, que la unidad se ve junto al campo y que por defecto es
+%, ahora a través del control nuevo.
+
 Ninguna otra aserción preexistente puede cambiar.
 
 ## 6. Plan y verificación

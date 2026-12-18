@@ -17,6 +17,7 @@
 | 2026-12-18 | Kernel: narrow the K-D3 data test (0.01 step + minimum a whole number of steps) — «Sí, acótalo»; merge + tag v1.5.0 — «Sí, mergea y etiqueta» (kernel PR #6, `f1dcf0a`, published) |
 | 2026-12-18 | Install the private kernel with `gh auth token` as `NPM_GITHUB_TOKEN` — «Sí, usa el de gh» |
 | 2026-12-18 | **Owner-authorized spec amendment (RFC §5):** re-capture the three whole-page DOM baselines of `lotaje-view.companion-c.spec.ts` (`PAGE_SINGLE`, `PAGE_PER_ACCOUNT`, `PAGE_SHARED`) with the RFC-023 controls — «Sí, retómalas». Every changed line must be a D.23.6 control and is listed in this ledger; no other pre-existing assertion may change |
+| 2026-12-18 | **Second owner-authorized spec amendment (STOP escalation from T3):** three assertions of `lotaje-view.redesign-b.spec.ts` that pin what D.23.6 replaces — (1) per-account head `toContain('Riesgo · %')` → caption «Riesgo» without «%» (keep `Riesgo · $`); (2) shared common field `.lotaje-field-suffix` «%» → the «Unidad del riesgo» control with «%» checked; (3) extra row suffixes `['USD','%']` → `['USD']` + «Unidad del riesgo de Cuenta 2» with «%» checked — «Sí, cámbialas». No other assertion in that file may change |
 
 ## Orchestrator decisions
 
