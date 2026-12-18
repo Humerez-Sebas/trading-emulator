@@ -48,7 +48,7 @@
 | W0 contract + docs | done | `6dd09ae` | 211 / 2919 | — |
 | T1 derivation + model | done | `39e6307` | 213 / 2955 (+2 files, +36) | 3 inert deviations, below |
 | T2 persistence | done | `ca7b87f` | **214 / 2962** (+1 file, +7) | 1 inert deviation, below; `persistence.ts` zero-diff |
-| T3 page | in progress | | | owner §5 authorization recorded |
+| T3 page | done | `1b23afd` | **215 / 2988** (+1 file, +26) | first dispatch STOPPED on 3 redesign-b assertions → second owner authorization; both §5 amendments in this commit; see below |
 | T4 companion | pending | | | |
 | Final audit | pending | | | |
 
@@ -80,3 +80,46 @@
   optional keys); in `deriveLots` the broker-minimum raise and the fail-closed `lots = 0` run
   before `actualRiskUsd`; `updateExtraAccount` destructures the new patch keys so `null` never
   lands on an extra.
+
+## Wave 2 — T3 page
+
+- First dispatch STOPPED (correctly) on three pre-existing `lotaje-view.redesign-b.spec.ts`
+  assertions that pin the «%» suffix / «Riesgo · %» caption D.23.6 replaces; my §5 sweep had
+  missed them. Owner authorized the three amendments («Sí, cámbialas», RFC §5 second exception,
+  `231020c`); the same implementer applied exactly them and committed `1b23afd`.
+- **Orchestrator review of `1b23afd`:** scope = `accounts-view.ts`, `lotaje-view.ts`,
+  `lotaje-cuentas.css`, new `lotaje-view.rfc023.spec.ts`, and the two authorized spec files;
+  LF endings kept; `persistence.ts`, `sizing-view-model.ts`, `accounts-model.ts`,
+  `accounts-persistence.ts`, `brokers.ts`, `calculadora-page.component.css`, `package.json`
+  zero-diff; broker-id literals only in `brokers.ts`; no forbidden imports.
+- **Baseline re-capture (authorized), every changed line classified:** PAGE_SINGLE +14/−1 (broker
+  cell: label, field, select, 6 options, hidden symbol span; «%» suffix → unit radiogroup + 2
+  options); PAGE_PER_ACCOUNT +27/−2 (hidden broker cell; head «Broker»; «Riesgo · %» → «Riesgo»;
+  account 1 and account 2 broker fields + selects + options; both «%» suffixes → unit
+  radiogroups); PAGE_SHARED +31/−1 (hidden broker cell; common «%» → unit radiogroup; head
+  «Broker»; both accounts' broker fields). Plus a 2-line comment noting the re-capture. No other
+  difference (orchestrator read every changed line).
+- **redesign-b diff** = exactly the three authorized assertions (17 lines).
+- Gates on `1b23afd`: tsc app 0, tsc spec 0, lint 0, format:check 0, build 0 (initial 681.21 kB,
+  identical to `c23f774`; the +5 kB over 676.11 is the kernel 1.5.0 bump; no component-style
+  warning). ng test **2987 / 2988**: the single failure is `workers/candles-writer.spec.ts` «25k
+  rows @ 10k» (5000 ms timeout) — see O7.
+- **O7 — the candles-writer timeout is machine load, not T3.** Investigation: the test passes alone
+  (9/9) and paired with the new spec (2216 ms); at T3 without the new spec it still times out
+  (5028 ms); and **pre-T3 code (`231020c`) in the same checkout now also times out (5027 ms)**,
+  after passing 3/3 earlier in the run. Cause found: a game started at 14:35 (≈5 GB RAM, CPU at
+  69%) competes with the 15 vitest workers; the test inserts 25 000 rows into fake-indexeddb under
+  a fixed 5 s timeout. No code change; the pre-existing spec is not touched (STOP rule). The final
+  green full run must be taken on an unloaded machine (or CI).
+- Deviations (inert): unit options carry `aria-label` «Porcentaje» / «Dólares»; account 1's input
+  value is synced in `render()` by `syncPrimaryAccountControls`, which also sets the companion's
+  static suffix to «$»/«%» (overlap with T4, no effect with defaults).
+- Requires attention → T4: the companion's per-account risk lines (`renderCompanionRisk`,
+  `syncRiskRow`) still read `effectiveRiskPctText` with a static «%»; a $ extra would show the %
+  text while `onRisk` writes the $ text.
+- Not verifiable in jsdom (no layout): the 6/7-column editor grid, the 5-track single-mode summary
+  row, the unit toggle width in narrow rows → Wave 4 browser check.
+- FINAL-AUDIT ATTENTION: `syncPrimaryAccountControls` and `onRiskPctInput` (routes typing to the
+  % text in `LotajeState` or the $ text in `AccountsState`); `buildAccountsStructure` reparenting
+  (`insertBefore(brokerField, brokerSymbol)`); `buildRiskUnitControl` keydown; `buildAccountRow` /
+  `syncAccountRow`; the editor grid in `lotaje-cuentas.css`.
