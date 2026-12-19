@@ -400,7 +400,8 @@ html[data-lotaje-companion] #lotaje-mount .lotaje-risk-common .lotaje-risk-label
 }
 html[data-lotaje-companion] #lotaje-mount .lotaje-risk-common .lotaje-field {
   flex: none;
-  width: 90px;
+  /* 90 px left the input 49 px wide: «1000.00» (50 px) clipped in $. 96 px gives 55. */
+  width: 96px;
 }
 html[data-lotaje-companion] #lotaje-mount .lotaje-risk-list {
   display: flex;
@@ -418,7 +419,9 @@ html[data-lotaje-companion] #lotaje-mount .lotaje-risk-row {
   gap: var(--space-2);
 }
 html[data-lotaje-companion] #lotaje-mount .lotaje-risk-row--input {
-  grid-template-columns: minmax(0, 1fr) 84px 64px;
+  /* 84 px left the input 43 px wide once the %/$ toggle is inside: «1000.00» clipped. 96 px gives
+     55 px; the name column (320 px window) goes 132 to 120 px. */
+  grid-template-columns: minmax(0, 1fr) 96px 64px;
 }
 html[data-lotaje-companion] #lotaje-mount .lotaje-risk-row .lotaje-field .ui-input {
   padding: 2px 0;
