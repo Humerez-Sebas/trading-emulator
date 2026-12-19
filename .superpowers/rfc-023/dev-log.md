@@ -242,3 +242,25 @@
   two CSS files, LF; gates on `2c5aab7` raw — tsc app 0, tsc spec 0, lint 0, format:check 0,
   ng test 0 (**217 / 3002**), build 0 (initial 681.21 kB, only the known budget warning).
   Audit #2 required only a check of this small diff (its words); done here.
+
+## Design pass on the broker selector and the risk unit (owner request, 2026-12-19)
+
+- Owner asked for a `ui-ux-pro-max` pass on how brokers are chosen and how % ↔ $ is switched, with
+  options to review next to the current state and comment on. The skill was updated by the owner
+  from v2.5.0 to v2.15.0 first; the first design agent (on 2.5.0, no output yet) was stopped and
+  re-run on 2.15.0.
+- Mockups (current state «Actual» first, then A/B/C, same width and data, real DOM + real CSS minus
+  the Inter @import): `.superpowers/rfc-023/mockups/broker-propuestas.html` and
+  `unidad-riesgo-propuestas.html` (+ PNG renders), also created as private claude.ai artifacts for
+  the owner's comments.
+- Designer's recommendations (NOT decided — owner to choose):
+  - **Broker B** — option A's layout polish (Solo CSS) + a broker sheet «US30 · contrato 10» next to
+    each select and in each answer row (Cambia el DOM: page baselines + two rfc023 assertions).
+    A alone is the no-DOM fallback; C (custom listbox) amends D.23.7.
+  - **Unidad A** — one segmented track with a filled pill, +11 px for the number, selected label in
+    `--text` (Solo CSS, `:has()` keeps the companion untouched). B (native select suffix) and C (32 px
+    segmented outside the field) change the DOM and re-break owner-amended assertions.
+- Pre-existing issues the designer found (not fixed, owner to triage): selected unit text
+  `--accent` on `--accent-subtle` 3.66:1 (and «Modo de riesgo» 3.22:1) < 4.5:1; `--text-muted` on
+  `--surface-2` 4.21:1; risk % has no upper bound (500 typed as % meant as $); names clipped at
+  320 px; with one account in $, «Riesgo en USD» repeats the typed amount.
