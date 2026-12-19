@@ -170,3 +170,29 @@
   owner-gated) or restructuring the eager trading import; both cost far more than the growth
   (+0.71 kB transferred). The initial budget warning existed before; the new figure is 681.21 kB.
   Vetoable by the owner in the PR summary.
+
+## Wave 4 — fix wave after audit #1
+
+- Orchestrator (docs, `a23495e`): M-2 attribution corrected in the T3 record and RFC §6 (O8
+  acceptance written into §6); L-2 RFC-022 annotated at §2 option C, §3 row 2, D.22.1, D.22.4 and §7
+  point 1, RFC-023 header + §3 gain D.22.1 / D.22.4; L-3 counts corrected.
+- Implementer: `ad8cee5` (H-1, M-1 — `lotaje-cuentas.css` only, +55/−5, minified 14 617 B of 20 000)
+  and `09362ac` (L-1 characters, L-4 comments, L-5 unit-aware `restored` + new
+  `lotaje-view.rfc023-fixes.spec.ts`, 4 tests; the $-with-empty-size test failed before the fix).
+  - Single account, container ≥ 560: a 6-track grid in two rows (asset · broker · size / risk ·
+    risk in USD). `#lotaje-risk` 224–432 px (base 51–128, HEAD 0–45); «100000», «FundedNext»,
+    «1000.00» all fit.
+  - Accounts editor: the stacked row layout now runs up to 839 px; one line per account from 840.
+    Name input ≥ 132 px everywhere ≥ 560 (HEAD 0 at ≤ 720); no child past the editor, no page
+    horizontal scroll; companion geometry identical to HEAD (70 + 50 rects compared).
+  - Measured in headless Edge with the real DOM + stylesheets at 14 widths; screenshots in the
+    scratchpad `layout\fix\`; orchestrator viewed single and per-account at C=640.
+  - Reported, not fixed: below 560 the per-account $ risk input is 44 px («1000.00» clips; «500»
+    fits) and single-account $ at C=320 is 40 px. **My brief said «no regression versus HEAD» below
+    560 — it should have said versus BASE `1f7c72c`;** the in-field unit toggle is new in RFC-023, so
+    audit #2 must judge these against base.
+- Orchestrator gates on `09362ac` (raw): tsc app 0, tsc spec 0, lint 0, format:check 0, ng test 0
+  (**217 / 3002**), build 0 (initial 681.21 kB, only the known budget warning). Scope: no file
+  existing at `1f7c72c` among the changed specs; the companion-rfc023 spec diff is the two test
+  names only (’ and «»); `calculadora-page.component.css`, `lotaje-companion.css`, the page
+  baselines and `persistence.ts` zero-diff; `accounts-model.ts` stays CRLF.
