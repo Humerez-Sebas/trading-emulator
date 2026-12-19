@@ -1,11 +1,11 @@
 /**
  * RFC-022 — multi-account sizing (docs/architecture/rfcs/022-calculadora-multicuenta.md).
  *
- * CONTRACT SCAFFOLD (Wave 0, orchestrator): types and named limits only, zero
- * runtime behaviour. Task 1 adds the pure operations and `deriveAccounts` to
- * this file; Task 2 consumes these types for persistence. Neither task may
- * change a type declared here without an orchestrator decision recorded in
- * `.superpowers/rfc-022/dev-log.md`.
+ * The contract of the model: the types and named limits, plus the pure
+ * operations and `deriveAccounts` (RFC-022 Task 1); persistence (Task 2)
+ * consumes the types. A type declared here changes only by an orchestrator
+ * decision recorded in `.superpowers/rfc-022/dev-log.md` (RFC-023 additions:
+ * `.superpowers/rfc-023/dev-log.md`).
  *
  * Framework-free like every sibling under `lotaje/` (RFC-020 §7.1 item 6):
  * no Angular, no NgRx, no `state/*`, no `domain/chart`.
@@ -43,7 +43,7 @@ export interface ExtraAccount {
   /** Read only in `per-account` mode; kept, never reset, while the mode is `shared` (D.22.2). */
   readonly riskPctText: string;
   readonly enabled: boolean;
-  // ---- RFC-023 (CONTRACT SCAFFOLD, Wave 0). Optional on purpose: ABSENT means
+  // ---- RFC-023 (D.23.1, D.23.2, D.23.5). Optional on purpose: ABSENT means
   // the default («Sin broker», «%», ''), so every pre-RFC-023 object — in
   // memory, in a spec fixture or in storage — is still a valid account and
   // derives exactly as before (D.23.5). Read only in `per-account` mode for
@@ -64,7 +64,7 @@ export interface AccountsState {
   readonly primaryEnabled: boolean;
   /** Accounts 2…N in display order. At most `MAX_ACCOUNTS - 1` entries. */
   readonly extras: readonly ExtraAccount[];
-  // ---- RFC-023 (CONTRACT SCAFFOLD, Wave 0): account 1's broker and risk unit.
+  // ---- RFC-023: account 1's broker and risk unit.
   // Account 1's size and % stay in `LotajeState` (D.22.1) and its key
   // `emulador.calculadora` does not change (D.23.5); these live here, beside
   // its name. In `shared` mode account 1's risk field IS the common field, so

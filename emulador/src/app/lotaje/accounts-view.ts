@@ -122,7 +122,7 @@ export interface RiskRowRefs {
   /** `null` in shared / single mode, where the line is read-only. */
   readonly riskInput: HTMLInputElement | null;
   /**
-   * RFC-023 D.23.6: the static «%» / «$» suffix of an EXTRA account's field, synced in
+   * RFC-023 D.23.6: the static Â«%Â» / Â«$Â» suffix of an EXTRA account's field, synced in
    * place from its unit. `null` for account 1 (its suffix belongs to the view's
    * primary field, synced by `syncPrimaryAccountControls`) and where there is no input.
    */

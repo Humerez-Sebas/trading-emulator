@@ -1992,8 +1992,9 @@ function buildZoneAnswer(
 function render(): void {
   if (!refs || !currentDoc) return;
   invalidateCopyAttempt();
-  // Row 0 IS account 1: its `derived` is exactly `deriveLots(currentState)`, which
-  // every single-account path below already used (RFC-022 D.22.3).
+  // Row 0 IS account 1: its `derived` is exactly
+  // `deriveLots(currentState, primarySizing(currentAccounts))`, the call every
+  // single-account path below uses (RFC-022 D.22.3, RFC-023 D.23.3).
   const multi = deriveAccounts(currentState, currentAccounts);
   const derived = multi.rows[0].derived;
   const several = isMultiAccount(currentAccounts);
@@ -2188,19 +2189,22 @@ export function mount(doc: Document, win: Window, ...rest: [LotajeState?, Accoun
     transitionState(switchMethod(currentState));
   }
 
+  // «Restored» = the context already holds what the question needs. In % that is a
+  // size and a risk; in $ the risk amount is enough (the size is optional, D.23.2).
+  const sizing = primarySizing(currentAccounts);
   const balance = parseDecimal(currentState.balanceText);
   const riskPct = parseDecimal(currentState.riskPctText);
-  const restored =
-    Number.isFinite(balance) &&
-    balance > 0 &&
-    Number.isFinite(riskPct) &&
-    riskPct > 0 &&
-    currentState.symbolText.trim() !== '';
+  const riskUsd = parseDecimal(sizing.riskUsdText);
+  const riskReady =
+    sizing.riskUnit === 'usd'
+      ? Number.isFinite(riskUsd) && riskUsd > 0
+      : Number.isFinite(balance) && balance > 0 && Number.isFinite(riskPct) && riskPct > 0;
+  const restored = riskReady && currentState.symbolText.trim() !== '';
 
   const root = doc.createElement('div');
   root.className = 'lotaje-root';
 
-  const derived = deriveLots(currentState, primarySizing(currentAccounts));
+  const derived = deriveLots(currentState, sizing);
   // Built before the header and the context zone because BOTH of them are
   // possible parents for these three cells, and exactly one of them takes
   // ownership (see `RiskFields`).

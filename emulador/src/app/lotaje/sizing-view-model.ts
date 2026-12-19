@@ -35,10 +35,10 @@ export type Method = 'distance' | 'prices';
 export type RiskUnit = 'pct' | 'usd';
 
 /**
- * RFC-023 D.23.3 (CONTRACT SCAFFOLD, Wave 0) — what an account adds to the
- * shared question. Task T1 makes `deriveLots(state, account?)` read it.
- * Absent, or equal to `DEFAULT_ACCOUNT_SIZING`, the derivation is EXACTLY
- * today's: same lots, same messages, same fields.
+ * RFC-023 D.23.3 — what an account adds to the shared question;
+ * `deriveLots(state, account?)` reads it. Absent, or equal to
+ * `DEFAULT_ACCOUNT_SIZING`, the derivation is EXACTLY today's: same lots, same
+ * messages, same fields.
  */
 export interface AccountSizing {
   /** `null` = «Sin broker»: contract from `resolveAsset`, as today. */

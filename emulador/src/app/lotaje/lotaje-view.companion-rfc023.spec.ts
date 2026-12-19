@@ -187,7 +187,7 @@ describe('lotaje-view: companion risk settings per unit (RFC-023 T4)', () => {
       expect(a1.riskUsdText).toBe('150');
     });
 
-    it('account 1�s line follows primaryRiskUnit', () => {
+    it('account 1’s line follows primaryRiskUnit', () => {
       const doc = companion(XAU, { ...accounts, primaryRiskUnit: 'usd', primaryRiskUsdText: '90' });
       const first = line(doc, 'primary');
       expect(inputOf(first).value).toBe('90');
@@ -222,7 +222,7 @@ describe('lotaje-view: companion risk settings per unit (RFC-023 T4)', () => {
   });
 
   describe('defaults', () => {
-    it('per-account in %: every line is today�s �%� with the % text', () => {
+    it('per-account in %: every line is today’s «%» with the % text', () => {
       const doc = companion(XAU, perAccount([extra()]));
       expect(suffixOf(line(doc, 'a1'))).toBe('%');
       expect(inputOf(line(doc, 'a1')).value).toBe('0.5');
