@@ -59,7 +59,7 @@ explícita del owner las revoca. Este RFC es esa decisión, escrita. Barrido com
 | :--- | :--- | :--- |
 | 1 | «El único producto de la herramienta es una cifra de lotaje» | **ENMENDADO:** «una cifra de lotaje **por cuenta activa**». La segunda frase («lo que no cambia esa cifra, no entra») sigue vigente: el total en USD entra porque es la suma de lo que esas cifras arriesgan |
 | 2 | El cálculo jamás se ramifica por prop firm, tipo de cuenta ni plataforma | **Preservado.** Una cuenta es nombre + tamaño + riesgo % + activa. Ninguna regla por firma (drawdown diario, pérdida máxima). *Enmendado por [RFC-023](./023-broker-por-cuenta-y-riesgo-usd.md):* nombre + tamaño + riesgo (% o $) + broker + activa |
-| 3 | Modelo de riesgo: cuenta + riesgo %. Ni importe fijo, ni equity en vivo | **Preservado** — por eso se eligió la opción A |
+| 3 | Modelo de riesgo: cuenta + riesgo %. Ni importe fijo, ni equity en vivo | **Preservado** — por eso se eligió la opción A. *«Ni importe fijo» revocado por [RFC-023](./023-broker-por-cuenta-y-riesgo-usd.md) (D.23.2): el riesgo puede ser un importe en $ por cuenta* |
 | 4 | Búsqueda de instrumento síncrona, pura y disponible en carga | Preservado: un activo por cálculo, compartido por todas las cuentas |
 | 5 | Un solo registro, compartido | Preservado. El kernel `@humerez-sebas/sizing-kernel` **no cambia** ni de versión |
 | 6 | Sin dependencias de `state/*` ni `domain/chart` | Preservado, verificable por el mismo grep |

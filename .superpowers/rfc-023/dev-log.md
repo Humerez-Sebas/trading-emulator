@@ -196,3 +196,27 @@
   existing at `1f7c72c` among the changed specs; the companion-rfc023 spec diff is the two test
   names only (’ and «»); `calculadora-page.component.css`, `lotaje-companion.css`, the page
   baselines and `persistence.ts` zero-diff; `accounts-model.ts` stays CRLF.
+
+## Wave 4 — final audit #2 (PASS with three Lows to resolve)
+
+- Auditor on `f358672`: tsc app 0, tsc spec 0, ng test 0 (**217 / 3002**, CPU 17%, candles-writer
+  passed), lint 0, format:check 0, build 0 (initial 681.21 kB vs base 676.11; no vitest in dist);
+  `lotaje-cuentas.css` 14 617 B. All audit #1 findings verified fixed with its own headless-Edge
+  measurements (real `mount()` DOM with real $ state, Inter loaded); L-5's new test fails on
+  `7ae4eb5`'s view and passes at HEAD. O8 judged properly recorded. Verdict **PASS**, with three
+  Lows on production paths that must be resolved before merge:
+  - **L-1** stacked editor rows (< 840): broker on grid row 3 but before size/risk in the DOM, so the
+    tab order jumps down and back up; the remove × on row 1 is last in tab order (on base this
+    already happened below 560 — the RFC-022 narrow pattern — and `ad8cee5` extended it to 560–839).
+  - **L-2** RFC-023's in-field %/$ toggle takes ~43 px: per-account risk input below 560 drops from
+    87 px (base) to 44 px, the single page at C=320 from 83 to 40, the companion $ line is 43 px —
+    «1000.00» shows as «1000.0». The full amount is always visible beside the field.
+  - **L-3** RFC-022 §3 row 3 lacked the RFC-023 pointer — **fixed by the orchestrator in this commit**
+    (cell annotated; RFC-023 «Modifica» now says §3 filas 2 y 3).
+- **O9 — the remove × stays at the top right of a stacked account card** (row 1, last in tab order),
+  the RFC-022 narrow-layout pattern, now used up to 839 px. A destructive control placed last in
+  the tab sequence is deliberate; only the broker/size/risk order is corrected (L-1). Vetoable by
+  the owner.
+- Audit #2 observations, no action: «Broker» caption right-aligned over a left-aligned select from
+  840 (cosmetic); CLAUDE.md's 651.60 kB bundle figure is stale on develop already (676.11) —
+  pre-existing, owner item.

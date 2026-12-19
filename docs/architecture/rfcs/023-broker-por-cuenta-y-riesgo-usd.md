@@ -6,7 +6,7 @@
 | **Fecha** | 2026-12-18 |
 | **Bloque** | Producto — fuera de la secuencia Mastery Block |
 | **Documentos Rectores** | [PHILOSOPHY.md](../../engineering/PHILOSOPHY.md), [RFC-020](./020-lotaje-position-sizer.md) §7.1, [RFC-021](./021-extraccion-sizing-kernel.md), [RFC-022](./022-calculadora-multicuenta.md), [DESIGN_SYSTEM.md](../../../DESIGN_SYSTEM.md), kernel `docs/DECISIONS.md` (K-D3, K-D4) |
-| **Modifica** | RFC-020 §7.1 puntos 2, 3 y 5; RFC-022 §2 opción C, §3 fila 2, D.22.1, D.22.4, D.22.9, §5 y §7 punto 1 |
+| **Modifica** | RFC-020 §7.1 puntos 2, 3 y 5; RFC-022 §2 opción C, §3 filas 2 y 3, D.22.1, D.22.4, D.22.9, §5 y §7 punto 1 |
 | **Plan** | [`docs/superpowers/plans/2026-12-18-rfc-023-broker-y-riesgo-usd.md`](../../superpowers/plans/2026-12-18-rfc-023-broker-y-riesgo-usd.md) |
 | **Decisiones** | D.23.1 – D.23.8 |
 | **Rama / base** | `feature/rfc-023-broker-y-riesgo-usd` (desde `origin/develop` @ `35b91e4`) |
