@@ -264,3 +264,15 @@
   `--accent` on `--accent-subtle` 3.66:1 (and «Modo de riesgo» 3.22:1) < 4.5:1; `--text-muted` on
   `--surface-2` 4.21:1; risk % has no upper bound (500 typed as % meant as $); names clipped at
   320 px; with one account in $, «Riesgo en USD» repeats the typed amount.
+
+### Owner decisions on the design pass (2026-12-19)
+
+- **Unidad A chosen** («coincido con la opción A … que sea como un interruptor»): one segmented
+  track with a filled pill, selected label in `--text`, `:has()` keeps the companion untouched
+  (Solo CSS). Not implemented yet — it goes in one wave with the broker / active-account choice,
+  so the page baselines and the audit run once.
+- Owner wants the **broker selector** and the **active-account selection** (today a native
+  `<select>` and a checkbox per row) to look better, researched against current best practice.
+  Research runs in the owner's Claude Duet; its findings feed a second mockup round (with Unidad A
+  baked in, «Actual» still first). Context for that round: no switch primitive exists in
+  `DESIGN_SYSTEM.md` / `ui-primitives.css`; `MAX_ACCOUNTS = 8`; 5 brokers + «Sin broker».
