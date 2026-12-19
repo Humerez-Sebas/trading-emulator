@@ -220,3 +220,25 @@
 - Audit #2 observations, no action: «Broker» caption right-aligned over a left-aligned select from
   840 (cosmetic); CLAUDE.md's 651.60 kB bundle figure is stale on develop already (676.11) —
   pre-existing, owner item.
+
+## Wave 4 — audit #2 Lows resolved
+
+- Implementer `2c5aab7` (CSS only: `lotaje-cuentas.css` +27/−6 → 14 951 B minified;
+  `lotaje-companion.css` +5/−2 → 14 782 B; `calculadora-page.component.css` and every spec zero-diff).
+  - **L-1:** below 840 the stacked account row is name / broker / size + risk, so visual order =
+    DOM order (focus order measured at 320, 400, 559, 560, 640, 720, 839 for primary, a1, a2 in
+    per-account and shared); the remove × stays on row 1 (O9).
+  - **L-2:** «1000.00» fits every $ risk input: per-account rows below 560 go from 44 to 56 px
+    (risk track 6.25rem), the single page below 400 puts size and risk on their own rows (40 → 180
+    px at C=320), the companion risk-settings field 84/90 → 96 px (input 43/49 → 55 px; the name
+    column in the 320 px window 132 → 120 px; 8 accounts still fit, 315 of 340 px, no scrollbar).
+  - Non-regression measured at the 14 widths: geometry from 560 to 872 identical to `ac1b54d`; the
+    companion's default closed state identical; open state differs only in the risk-settings field.
+  - Accepted trade-off (orchestrator): at C=320 per-account, names lose 12 px (94 → 82), so «Audacity
+    50k» clips by 4 px; longer names already clipped on base. A 320 px container is a phone held
+    upright; the risk amount is the figure that sizes the trade, the name is identity. Shared rows
+    unchanged.
+- Orchestrator: viewed the companion (8 accounts in $) and per-account C=400 screenshots; scope
+  two CSS files, LF; gates on `2c5aab7` raw — tsc app 0, tsc spec 0, lint 0, format:check 0,
+  ng test 0 (**217 / 3002**), build 0 (initial 681.21 kB, only the known budget warning).
+  Audit #2 required only a check of this small diff (its words); done here.
