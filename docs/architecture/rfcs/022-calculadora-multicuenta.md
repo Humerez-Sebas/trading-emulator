@@ -45,6 +45,10 @@ El owner eligió el modelo de riesgo el 2026-12-04, entre tres opciones presenta
 
 La opción elegida es además la única que **no** reabre el modelo de riesgo de RFC-020.
 
+**Enmendado por [RFC-023](./023-broker-por-cuenta-y-riesgo-usd.md) (2026-12-18):** el motivo de rechazo de la opción C deja de valer, porque
+RFC-023 revoca «ni importe fijo». Lo que se adopta no es el reparto por tamaño sino un importe
+**por cuenta** («$500 cada una» o uno propio por cuenta). «1 % para todas» sigue siendo la opción A.
+
 ## 3. El trámite: congelados que este RFC toca
 
 PHILOSOPHY §3.1 pone las decisiones congeladas por encima del juicio del agente; solo una decisión
@@ -54,7 +58,7 @@ explícita del owner las revoca. Este RFC es esa decisión, escrita. Barrido com
 | # | Congelado de RFC-020 §7.1 | Efecto de RFC-022 |
 | :--- | :--- | :--- |
 | 1 | «El único producto de la herramienta es una cifra de lotaje» | **ENMENDADO:** «una cifra de lotaje **por cuenta activa**». La segunda frase («lo que no cambia esa cifra, no entra») sigue vigente: el total en USD entra porque es la suma de lo que esas cifras arriesgan |
-| 2 | El cálculo jamás se ramifica por prop firm, tipo de cuenta ni plataforma | **Preservado.** Una cuenta es nombre + tamaño + riesgo % + activa. Ninguna regla por firma (drawdown diario, pérdida máxima) |
+| 2 | El cálculo jamás se ramifica por prop firm, tipo de cuenta ni plataforma | **Preservado.** Una cuenta es nombre + tamaño + riesgo % + activa. Ninguna regla por firma (drawdown diario, pérdida máxima). *Enmendado por [RFC-023](./023-broker-por-cuenta-y-riesgo-usd.md):* nombre + tamaño + riesgo (% o $) + broker + activa |
 | 3 | Modelo de riesgo: cuenta + riesgo %. Ni importe fijo, ni equity en vivo | **Preservado** — por eso se eligió la opción A |
 | 4 | Búsqueda de instrumento síncrona, pura y disponible en carga | Preservado: un activo por cálculo, compartido por todas las cuentas |
 | 5 | Un solo registro, compartido | Preservado. El kernel `@humerez-sebas/sizing-kernel` **no cambia** ni de versión |
@@ -80,6 +84,11 @@ existente no cambia ni un byte.
 Una cuenta es `{ nombre, tamaño, riesgo %, activa }`. La **cuenta 1 no se mueve**: su tamaño y su
 riesgo siguen siendo `LotajeState.balanceText` y `riskPctText`, persistidos en la clave de siempre.
 Las cuentas 2…N viven en un estado nuevo y separado (`AccountsState.extras`).
+
+**Enmendado por [RFC-023](./023-broker-por-cuenta-y-riesgo-usd.md) (2026-12-18):** una cuenta es `{ nombre, tamaño, riesgo (% o $), broker,
+activa }`; broker y unidad son opcionales y, en sus valores por defecto, no se guardan. La cuenta 1
+sigue siendo `LotajeState` en la clave de siempre: sus campos nuevos viven en
+`emulador.calculadora.cuentas`.
 
 *Por qué:* la ruta de una sola cuenta queda byte a byte igual, y con ella sus ~2 700 tests. Mover
 la cuenta 1 a una lista habría reescrito el estado, la persistencia y cientos de aserciones
@@ -149,6 +158,11 @@ En la **página**, con 1 o más cuentas adicionales:
 
 La ventana acompañante se rediseñó después, en la enmienda del 2026-12-05 de D.22.8. En la página,
 la vista con una sola cuenta no cambia.
+
+**Enmendado por [RFC-023](./023-broker-por-cuenta-y-riesgo-usd.md) (2026-12-18):** el encabezado de columnas pasa a Cuenta · Broker · Tamaño USD ·
+Riesgo · Riesgo $ (cada fila lleva su propio control de unidad, así que «Riesgo %» ya no aplica), y
+la vista con una sola cuenta gana las celdas de broker y de unidad del riesgo (D.23.6). El owner
+autorizó el cambio de las aserciones afectadas (RFC-023 §5, segunda excepción).
 
 ### D.22.5 — Persistencia aditiva en una clave nueva
 
@@ -292,6 +306,8 @@ invariantes de §3 y una auditoría final por un revisor que no escribió el cam
    D.22.8 (enmienda del 2026-12-05), igual con una cuenta que con varias. Los tests preexistentes
    pasan sin modificación, salvo las aserciones que cubren las dos excepciones de §5, cada una
    listada en el registro de la corrida.
+   *Enmendado por [RFC-023](./023-broker-por-cuenta-y-riesgo-usd.md):* con una sola cuenta la página gana el broker y la unidad del riesgo;
+   con «Sin broker» y «%» las cifras y los mensajes son los de hoy.
 2. Con varias cuentas, escribir el stop una vez produce una cifra por cuenta activa, cada una
    idéntica a la que daría la herramienta de hoy para ese tamaño y ese riesgo.
 3. Ambos modos de riesgo funcionan; alternarlos no pierde ningún porcentaje.

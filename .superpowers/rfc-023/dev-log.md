@@ -94,14 +94,14 @@
   zero-diff; broker-id literals only in `brokers.ts`; no forbidden imports.
 - **Baseline re-capture (authorized), every changed line classified:** PAGE_SINGLE +14/−1 (broker
   cell: label, field, select, 6 options, hidden symbol span; «%» suffix → unit radiogroup + 2
-  options); PAGE_PER_ACCOUNT +27/−2 (hidden broker cell; head «Broker»; «Riesgo · %» → «Riesgo»;
+  options); PAGE_PER_ACCOUNT +27/−3 [corrected by audit #1, L-3] (hidden broker cell; head «Broker»; «Riesgo · %» → «Riesgo»;
   account 1 and account 2 broker fields + selects + options; both «%» suffixes → unit
-  radiogroups); PAGE_SHARED +31/−1 (hidden broker cell; common «%» → unit radiogroup; head
+  radiogroups); PAGE_SHARED +23/−1 [corrected by audit #1, L-3] (hidden broker cell; common «%» → unit radiogroup; head
   «Broker»; both accounts' broker fields). Plus a 2-line comment noting the re-capture. No other
   difference (orchestrator read every changed line).
 - **redesign-b diff** = exactly the three authorized assertions (17 lines).
 - Gates on `1b23afd`: tsc app 0, tsc spec 0, lint 0, format:check 0, build 0 (initial 681.21 kB,
-  identical to `c23f774`; the +5 kB over 676.11 is the kernel 1.5.0 bump; no component-style
+  identical to `c23f774`; [WRONG, corrected by audit #1 M-2: the +5.10 kB over 676.11 is RFC-023 code making the kernel broker map live in the shared initial chunk, see O8]; no component-style
   warning). ng test **2987 / 2988**: the single failure is `workers/candles-writer.spec.ts` «25k
   rows @ 10k» (5000 ms timeout) — see O7.
 - **O7 — the candles-writer timeout is machine load, not T3.** Investigation: the test passes alone
@@ -137,3 +137,36 @@
 - Gates reported: tsc app 0, tsc spec 0, lint 0, format:check 0, build 0 (681.21 kB, no new
   warning); ng test 2997 / 2998, the single failure again `candles-writer` «25k rows» (O7; the file
   passes alone 9/9). Machine still under load at the time (CPU 80%, the game open).
+
+## Wave 4 — final audit #1 (NOT PASS)
+
+- Auditor (branch-auditor) on `7ae4eb5`. Interrupted once by an API rate limit, resumed with its
+  state intact. Gates it ran itself: tsc app 0, tsc spec 0, lint 0, format:check 0, build 0
+  (initial 681.21 kB), **ng test 216 / 2998 all green on the unloaded machine** (exit 0). Under
+  the earlier load HEAD failed 3/3 and pre-RFC `1f7c72c` 2/3 on the same candles-writer test, which
+  confirms O7 (load-sensitive, pre-existing).
+- Verdict **NOT PASS**: 1 High, 2 Medium, 5 Low. Model, persistence, keyboard, copy and companion
+  logic all checked correct line by line; the owner's §7.2 cases are pinned with exact values.
+  - **H-1** single-account page, 560 ≤ container < ~800 px: the 5-track summary row
+    (`lotaje-cuentas.css:690-694`) plus the 2×26 px unit toggle squeeze `#lotaje-risk` to 0–45 px
+    (base 51–128), the balance shows «1000» for 10000, the broker select «Exnes». Measured in headless
+    Edge with the real DOM + stylesheets; orchestrator confirmed on the auditor's screenshot.
+  - **M-1** per-account editor at C ≤ 720: fixed 9rem broker + 9rem risk tracks overflow the editor by
+    18–138 px, the page scrolls sideways at C ≤ 600, the name input is 0 px. Confirmed on screenshot.
+  - **M-2** initial bundle +5.10 kB is RFC-023 code, NOT the kernel bump (my T3 ledger line and the
+    auditor brief were wrong): `1f7c72c` (kernel 1.5.0, pre-RFC code) builds 676.11 kB. Cause, confirmed
+    by the orchestrator: the eager `state/trading/trading.models.ts` re-exports from the kernel, so the
+    kernel's shared chunk is initial, and T1's `brokerSpec`/`toBrokerSymbol`/`isBrokerId` make the
+    symbol-map data live in that chunk (1.44 → 6.54 kB). See O8.
+  - **L-1** invalid UTF-8 bytes in a comment at `accounts-view.ts:125` and U+FFFD in two test names of
+    `lotaje-view.companion-rfc023.spec.ts` (T4) — fix.
+  - **L-2** RFC-023 §3 misses RFC-022 D.22.1 and D.22.4; RFC-022 lacks «Enmendado por RFC-023» notes at
+    §2 option C, §3 row 2 and §7.1 — fix (docs).
+  - **L-3** ledger baseline counts wrong: PAGE_PER_ACCOUNT is +27/−3, PAGE_SHARED +23/−1 — fix.
+  - **L-4** stale comments (`lotaje-view.ts` row-0 comment; Wave 0 scaffold notes) — fix with L-1.
+  - **L-5** initial focus ignores $ risk (`restored` requires `riskPct > 0`) — fix, cheap and unit-aware.
+- **O8 — the +5.10 kB initial growth is accepted, measured, not explained away.** The only ways to keep
+  the broker map out of the initial chunk are a kernel subpath export (a kernel release and publish,
+  owner-gated) or restructuring the eager trading import; both cost far more than the growth
+  (+0.71 kB transferred). The initial budget warning existed before; the new figure is 681.21 kB.
+  Vetoable by the owner in the PR summary.

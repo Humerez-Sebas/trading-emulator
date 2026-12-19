@@ -6,7 +6,7 @@
 | **Fecha** | 2026-12-18 |
 | **Bloque** | Producto — fuera de la secuencia Mastery Block |
 | **Documentos Rectores** | [PHILOSOPHY.md](../../engineering/PHILOSOPHY.md), [RFC-020](./020-lotaje-position-sizer.md) §7.1, [RFC-021](./021-extraccion-sizing-kernel.md), [RFC-022](./022-calculadora-multicuenta.md), [DESIGN_SYSTEM.md](../../../DESIGN_SYSTEM.md), kernel `docs/DECISIONS.md` (K-D3, K-D4) |
-| **Modifica** | RFC-020 §7.1 puntos 2, 3 y 5; RFC-022 D.22.9, §3 fila 2, §5 y §7 punto 1 |
+| **Modifica** | RFC-020 §7.1 puntos 2, 3 y 5; RFC-022 §2 opción C, §3 fila 2, D.22.1, D.22.4, D.22.9, §5 y §7 punto 1 |
 | **Plan** | [`docs/superpowers/plans/2026-12-18-rfc-023-broker-y-riesgo-usd.md`](../../superpowers/plans/2026-12-18-rfc-023-broker-y-riesgo-usd.md) |
 | **Decisiones** | D.23.1 – D.23.8 |
 | **Rama / base** | `feature/rfc-023-broker-y-riesgo-usd` (desde `origin/develop` @ `35b91e4`) |
@@ -90,6 +90,14 @@ Y en RFC-022:
   por bróker». El resto sigue congelado: sincronización entre dispositivos, reparto en partes
   iguales, reglas por prop firm, cuentas fuera de USD, reordenar cuentas y activos distintos por
   cuenta.
+- **D.22.1** («una cuenta es `{ nombre, tamaño, riesgo %, activa }`»): **ENMENDADA** como la fila 2
+  de §3. La cuenta 1 sigue siendo `LotajeState` en la clave de siempre; su broker y su unidad
+  viven en `emulador.calculadora.cuentas` (D.23.5).
+- **D.22.4 (la página)**: **ENMENDADA** en dos puntos. El encabezado de columnas cambia «Riesgo %»
+  por «Riesgo» y gana «Broker», porque cada fila lleva su propio control de unidad; y «la vista con
+  una sola cuenta no cambia» deja de valer, porque gana el broker y la unidad (D.23.6). Las
+  aserciones que fijaban lo anterior se cambiaron con autorización del owner (§5, segunda
+  excepción).
 - **D.22.3 (una sola fórmula)**: preservada y extendida (D.23.3).
 - **D.22.5 (persistencia aditiva)**: preservada y extendida (D.23.5). La clave
   `emulador.calculadora` no cambia ni un byte.
@@ -304,7 +312,12 @@ El plan de implementación es la autoridad sobre tareas y archivos. Resumen:
 Verificación exigida antes del merge, toda con salida fresca:
 
 - los cuatro gates de `CLAUDE.md`, `npm run format:check` y `npm run build` sin advertencias
-  **nuevas** (la del paquete inicial, 676.11 kB, es conocida);
+  **nuevas** (la del paquete inicial, 676.11 kB, es conocida). **Medido en la auditoría final #1:**
+  este RFC sube el paquete inicial a **681.21 kB** (+5.10 kB; +0.71 kB transferidos). El código de
+  trading de carga inicial importa el kernel, así que su chunk compartido es inicial, y
+  `brokerSpec`/`toBrokerSymbol` vuelven vivos en ese chunk los datos de los brokers. Se acepta con
+  la medición a la vista (decisión O8 de la bitácora): evitarlo exige un export por subruta en el
+  kernel (una versión nueva) o reestructurar el import de trading, y ambos cuestan más que 0.71 kB;
 - los greps de invariantes:
   - `lotaje/` sigue sin importar `state/*` ni `domain/chart`;
   - ningún id de broker aparece en `lotaje/*.ts` fuera de la lista de opciones de D.23.1, es
