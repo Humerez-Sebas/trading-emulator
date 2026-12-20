@@ -25,8 +25,8 @@ excluded account; no-broker subline; explicit table roles; native radios; `base-
 
 | Task | Status | Commit | Notes |
 | :--- | :--- | :--- | :--- |
-| T1 Página en reposo | done, verified in the harness |  `3445efc` | 9 files +592/−112; lotaje-cuentas.css 14 951 → 17 007 B min; 16 new tests (`lotaje-view.rfc024-page.spec.ts`); full ng test 3015/3016 — the 1 failure is candles-writer «25k rows» under load (Dota 2 running, CPU 65 %), green alone |
-| T2 Editor de cuentas | done, orchestrator harness check below | `ec957d0` | 11 files +1460/−462; 36 new tests (`lotaje-view.rfc024-editor.spec.ts`); lotaje-cuentas.css 14 041 B min; build exit 0 |
+| T1 Página en reposo | done, verified in the harness |  `3445efc` | 9 files +592/−112; lotaje-cuentas.css 14 951 → 17 007 B min; 14 new tests (`lotaje-view.rfc024-page.spec.ts`; corrected by audit L4 — the fix round added 6 more); full ng test 3015/3016 — the 1 failure is candles-writer «25k rows» under load (Dota 2 running, CPU 65 %), green alone |
+| T2 Editor de cuentas | done, orchestrator harness check below | `ec957d0` | 11 files +1460/−462; 36 new tests (`lotaje-view.rfc024-editor.spec.ts`); suite 3058 without the harness; lotaje-cuentas.css 14 041 B min; build exit 0 |
 | T3 Página a 320 px | done | `a8eb2a0`, `ca865e2` | AA fixes scoped to page zones (min 4.9:1 both themes); card header include/×, full-width name; heading «Editar cuentas» while open; «Distancia del stop» (page only); wide column widths retuned for 24-char names; ng test 3065/3066 (candles-writer load timeout, green alone); lotaje-cuentas.css 14 772 B, lotaje-pagina.css 7 780 B |
 | T4 Mini calculadora | done | `6a98727` | header counter (O3), subline per O8, compact keeps the symbol, copied wash + 2 px bar, settings AA; 15 new tests, no rewritten assertions; ng test 3080/3081 (candles-writer load timeout, green alone); lotaje-companion.css 16 158 B |
 
@@ -38,7 +38,7 @@ excluded account; no-broker subline; explicit table roles; native radios; `base-
 
 - lotaje-view.spec.ts — helpers methodOption/checkedMethod — button + [aria-checked=true] → label + .lotaje-method-input:checked (new methodRadio helper)
 - lotaje-view.spec.ts — «the mode control is a two-option radio group…» — role=radio/aria-checked → native type=radio/.checked
-- lotaje-view.spec.ts — «the mode group is one tab stop and an arrow key both moves and switches» → «…a native radio group: one name, change switches, re-picking is a no-op (O6)» — weaker in jsdom (no native arrow navigation); arrow keys verified in a real browser instead
+- lotaje-view.spec.ts — «the mode group is one tab stop and an arrow key both moves and switches» → «…a native radio group: one name, change switches, re-picking is a no-op (O6)» — weaker in jsdom (no native arrow navigation); arrow keys NOT verified in a real browser (corrected by audit L5) — owner to check in Brave
 - lotaje-view.spec.ts — «contains no unit control…» — selector excludes .lotaje-method-input
 - lotaje-view.redesign-b.spec.ts — «Escape outside the editor still clears the stop…» — selector .lotaje-zone--question input → .lotaje-question-fields input (first input is now a radio)
 - lotaje-view.redesign-b.spec.ts — «states the total once…», «uses the singular…» — «· 2 cuentas» → «· 2 cuentas activas», «· 1 cuenta» → «· 1 cuenta activa»
@@ -102,3 +102,28 @@ T2 notes: the % | $ switch restyle is global (also the single view's switch, per
 - All `--text-muted` in lotaje-companion.css → `--text` (AA); light floor-warning text `--warning` (2.74:1) → `--text` (border/tint kept). Not measured: the copy-failure line under a row still uses `--warning` (possible light-theme AA gap).
 - Stepper input stretched to the 32 px box (was 19 px tall, under the 24 px target).
 - Harness spec moved out of the repo to the scratchpad before the final audit (never committed).
+
+## Final audit (branch-auditor, 2026-12-20) — PASS, 5 Lows
+
+Run at `78dcbbe` (first attempt cut by an API rate limit, resumed after the reset). Gates personally: tsc app 0,
+tsc spec 0, ng test 221 files / 3081 tests — 3080 pass, the 1 failure is candles-writer «25k rows @ 10k» (5 000 ms,
+CPU load) and it passes alone 9/9; lint 0; format:check 0; build 0 (681.21 kB initial, unchanged). Suite arithmetic:
+3002 + 14 (T1) + 6 (T1 fix) + 36 (T2) + 8 (T3) + 15 (T4) = 3081. Independent harness (own measure script,
+elementsFromPoint compositing, 19 real states incl. real copy success/failure): page text ≥ 4.9:1 both themes, no
+overflow, grid switches exactly at 840. Invariants clean (no persistence/model/package changes, no hard-coded colours,
+no vitest in app code, owner rules 1 and 2 hold in every dumped state).
+
+- L1 mini copy-failure line `--warning` text 3.17:1 light → fix wave.
+- L2 page footer counted `validEnabledCount` as «cuentas activas» (bar/counter say 2, footer said 1) → fix wave
+  uses `enabledCount` (orchestrator call, matches the spec's wording and the editor counter; vetoable).
+- L3 RFC text vs build (D.22.7 row, D.24.6 compact tier, D.24.5 excluded values, D.24.7 single-view reach) → RFC
+  amended by the orchestrator.
+- L4 ledger counts → corrected above.
+- L5 test title «re-picking is a no-op» without a re-pick → fix wave; ledger's «arrow keys verified» claim → corrected.
+- Also: the footer count below 480 px was `display:none` (hidden from screen readers too) → fix wave makes it
+  visually hidden only.
+
+Owner attention (by design): the page's figure no longer copies on click; the mini's compact tier hides the broker
+and $ when a symbol exists; the % | $ switch restyle reaches the single view; × last in tab order in stacked cards.
+Unverifiable here: the real PiP window and clipboard, real arrow keys, screen readers, the open base-select picker,
+the indeterminate master rendering, the login-gated app.

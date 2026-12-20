@@ -60,7 +60,9 @@ El pie dice «Riesgo total · N cuentas activas». Distancia | Precios usa radio
 Una tabla con semántica de tabla, también cuando sus filas se apilan como tarjetas por debajo de
 840 px. Una casilla maestra con tres estados incluye o excluye todas las cuentas; un contador en
 vivo dice cuántas están activas y el riesgo total. Una cuenta excluida sigue editable y su celda
-«Riesgo · $» dice «Excluida»; no se atenúa como si estuviera deshabilitada. El modo de riesgo se
+«Riesgo · $» dice «Excluida»; no se atenúa como si estuviera deshabilitada. Sus valores conservan
+el color de texto normal, porque el gris secundario no llega a 4,5:1 sobre esa superficie; la
+exclusión se marca con la casilla, el borde punteado de sus campos y «Excluida». El modo de riesgo se
 llama «Mismo para todas | Por cuenta». Cada opción del broker lleva su símbolo («Exness · US30m»);
 el `<select>` sigue siendo nativo y usa `appearance: base-select` donde el navegador lo soporta.
 Junto a «Agregar cuenta» se lee «5 de 8 cuentas».
@@ -69,7 +71,8 @@ Junto a «Agregar cuenta» se lee «5 de 8 cuentas».
 
 La cabecera muestra cuántas cuentas están activas cuando alguna está excluida, porque la mini solo
 lista las activas. Cada fila muestra el broker, el símbolo y el riesgo; en la lista compacta (5 a 8
-cuentas), el símbolo gana al riesgo cuando no entran los dos. La fila copiada se resalta con un
+cuentas), la fila muestra solo el símbolo: el broker y el riesgo en dólares se ocultan siempre que
+haya símbolo, porque el CSS no puede medir si entran los dos (sin broker, se ve el riesgo). La fila copiada se resalta con un
 fondo y una barra a la izquierda. Las tres densidades de RFC-022 (tarjetas, filas cómodas, lista
 compacta) se mantienen.
 
@@ -77,7 +80,9 @@ compacta) se mantienen.
 
 Cálculo, payload del copiado, atajos (`Alt+1`…`Alt+8`, `Enter`), nombres accesibles de copiado,
 persistencia y su clave. La vista con una sola cuenta cambia solo en lo que comparte con la de
-varias: la zona de la pregunta (D.24.4) y el interruptor de D.24.1.
+varias: la zona de la pregunta (D.24.4), el interruptor de D.24.1, el botón de la mini calculadora
+que queda solo con el icono por debajo de 560 px, y el color de texto normal en las etiquetas que
+no llegaban a 4,5:1 (zona de contexto, marca del activo, texto del botón de la mini).
 
 *Enmienda del 2026-12-19, tras revisar T1 en el navegador:* la respuesta de la página usa dos
 composiciones. Desde 840 px, la grilla de cuatro columnas con encabezados; por debajo, la fila de
@@ -96,8 +101,8 @@ antes y después). Ninguna aserción sobre cálculo, copiado o persistencia se t
 | Decisión | Qué dice hoy | Con RFC-024 |
 | :--- | :--- | :--- |
 | RFC-022 D.22.4 | Respuesta sin encabezados; editor como lista con encabezado decorativo; pie «N cuentas» | Enmendada por D.24.4 y D.24.5 |
-| RFC-022 D.22.7 | Cada fila copia su cifra; la cifra es el botón | Se mantiene; el botón pasa a decir «Copiar» (D.24.4) |
-| RFC-022 D.22.8 | Mini: nombre · riesgo · lote; tres densidades; sin textos de atajos | Enmendada por D.24.6; densidades y «sin textos de atajos» se mantienen |
+| RFC-022 D.22.7 | Cada fila copia su cifra; la cifra es el botón | Enmendada en la página: la cifra queda fuera del botón y copia solo el botón «Copiar» (D.24.4), así que hacer clic en la cifra ya no copia. Payload, atajos y nombres accesibles se mantienen. En la mini, la fila entera sigue siendo el botón |
+| RFC-022 D.22.8 | Mini: nombre · riesgo · lote; tres densidades; sin textos de atajos | Enmendada por D.24.6; densidades y «sin textos de atajos» se mantienen. En la lista compacta, una cuenta con broker ya no muestra su riesgo en dólares |
 | RFC-023 D.23.6 | Broker en una línea suelta bajo el selector; respuesta «Broker · símbolo» solo con broker | Enmendada por D.24.4 y D.24.5 |
 | RFC-023 D.23.7 | `<select>` nativo, sin listbox propio | Se mantiene; `appearance: base-select` es el mismo `<select>` |
 | RFC-022 D.22.9, RFC-023 D.23.8 | Fuera de alcance | Sin cambios; tampoco hay conversor de puntos MT5 |
