@@ -144,3 +144,16 @@ load); that file alone: exit 0, 9/9. CSS min: companion 16 292, pagina 7 958, cu
 
 Status: complete on the branch, nothing pushed. Owner to test in Brave (real PiP window, clipboard, arrow keys on the
 native radios, the open base-select picker) and decide push + PR → develop.
+
+## Owner review in Brave (2026-12-20) — fix `011736f`
+
+Owner: «no me gusta la línea amarilla que aparece en la mini calculadora, ni el mensaje de copiado cuando se hace click.
+quiero que lo mejores y lo dejes como estaba antes. arregla la columna de tamaño · usd para que aparezcan en la misma línea».
+Cause: the audit-L1 fix (`5da7ed8`) put a `--warning` tint + border on the base `.lotaje-copy-feedback` rule, so every
+row's EMPTY feedback drew a yellow line and «Copiado» sat in a yellow box. Fix: base rule back to its pre-5da7ed8 form
+with only `color: var(--text)` kept (failure line 17.9:1 light / 14.2:1 dark); «Copiado» plain again. Lesson: the audit
+fix was verified for the failure state only — a shared feedback element must be checked idle, copied AND failed.
+Editor heads: `white-space: nowrap` + `vertical-align: middle` (aligns «Incluir» with the rest); size 82 → 96 px,
+broker 182 → 168 px (fixed total unchanged, name column unchanged). Orchestrator re-rendered 840 dark: heads on one
+line and aligned, selects and 24-char name whole. Implementer gates: tsc 0/0, ng test 3082/3082 exit 0, lint 0,
+format 0, build 0.
