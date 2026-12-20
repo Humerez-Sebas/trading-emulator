@@ -214,7 +214,7 @@ interface Refs {
   questionFieldsContainer: HTMLElement;
   questionFields: ZoneQuestionFields;
   /** `null` in the companion, which has no method toggle. */
-  methodOptions: Readonly<Record<Method, HTMLButtonElement>> | null;
+  methodOptions: Readonly<Record<Method, HTMLInputElement>> | null;
   // Zone 3 — no input lives here; render invalidates its async copy lifecycle before rebuilding.
   answerZone: HTMLElement;
   answerContainer: HTMLElement;
@@ -711,28 +711,6 @@ function onMethodOptionClick(method: Method): void {
   transitionState(switchMethod(currentState));
 }
 
-/**
- * Radio-group arrow semantics: the group is a single tab stop (roving
- * `tabindex`, see `syncMethodOptions`), and an arrow key moves to the other
- * mode AND selects it, which is what `role="radio"` promises. Without this the
- * roving tabindex would make the unselected mode unreachable from a keyboard.
- */
-function onMethodToggleKeyDown(event: KeyboardEvent): void {
-  if (!refs || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-  if (
-    event.key !== 'ArrowLeft' &&
-    event.key !== 'ArrowRight' &&
-    event.key !== 'ArrowUp' &&
-    event.key !== 'ArrowDown'
-  ) {
-    return;
-  }
-  event.preventDefault();
-  const next: Method = currentState.method === 'distance' ? 'prices' : 'distance';
-  onMethodOptionClick(next);
-  refs.methodOptions?.[next].focus();
-}
-
 // ---- accounts (RFC-022) -----------------------------------------------------
 /**
  * Handlers read live module state at event time, like every other handler in
@@ -1109,6 +1087,9 @@ function clearCurrentCopyFeedback(): void {
   currentRoot
     ?.querySelectorAll('.lotaje-copy-action--copied')
     .forEach((button) => button.classList.remove('lotaje-copy-action--copied'));
+  currentRoot
+    ?.querySelectorAll('.lotaje-answer-row--copied')
+    .forEach((row) => row.classList.remove('lotaje-answer-row--copied'));
   currentRoot?.querySelectorAll<HTMLElement>('.lotaje-copy-feedback').forEach((feedback) => {
     feedback.textContent = '';
   });
@@ -1136,6 +1117,13 @@ function isCurrentCopyAttempt(
   );
 }
 
+/** RFC-024 D.24.4: the page's answer row tints while its figure is copied (the companion's rows do not). */
+function markPageRowCopied(button: HTMLButtonElement, copied: boolean): void {
+  button
+    .closest('.lotaje-answer-rows--page > .lotaje-answer-row')
+    ?.classList.toggle('lotaje-answer-row--copied', copied);
+}
+
 function showCopyFailure(
   capturedMountGeneration: number,
   capturedAttemptGeneration: number,
@@ -1156,6 +1144,7 @@ function showCopyFailure(
   }
   clearFeedbackTimer();
   button.classList.remove('lotaje-copy-action--copied');
+  markPageRowCopied(button, false);
   feedback.textContent = COPY_FAILURE;
 }
 
@@ -1180,6 +1169,7 @@ function showCopySuccess(
 
   clearFeedbackTimer();
   button.classList.add('lotaje-copy-action--copied');
+  markPageRowCopied(button, true);
   feedback.textContent = 'Copiado';
 
   const timerId = mountedWindow.setTimeout(() => {
@@ -1196,6 +1186,7 @@ function showCopySuccess(
     }
     activeFeedbackTimer = null;
     button.classList.remove('lotaje-copy-action--copied');
+    markPageRowCopied(button, false);
     feedback.textContent = '';
   }, COPY_FEEDBACK_DURATION_MS);
   activeFeedbackTimer = { window: mountedWindow, id: timerId };
@@ -1803,22 +1794,29 @@ function buildZoneQuestion(
   methodToggle.className = 'lotaje-method-toggle';
   methodToggle.setAttribute('role', 'radiogroup');
   methodToggle.setAttribute('aria-labelledby', 'lotaje-method-label');
-  methodToggle.addEventListener('keydown', onMethodToggleKeyDown);
 
-  const methodOptions = {} as Record<Method, HTMLButtonElement>;
+  // RFC-024 O6: native radios. One `name` makes the pair a single tab stop with the
+  // arrow keys built in, so no roving tabindex or key handler is needed. The input is
+  // stretched invisibly over its label (the label is the painted segment).
+  const methodOptions = {} as Record<Method, HTMLInputElement>;
   for (const candidate of ['distance', 'prices'] as const) {
-    const option = doc.createElement('button');
-    option.type = 'button';
+    const option = doc.createElement('label');
     option.className = 'lotaje-method-option';
-    option.setAttribute('role', 'radio');
     option.setAttribute('data-method', candidate);
-    option.append(buildIcon(doc, METHOD_ICONS[candidate], 'lotaje-icon'));
+    const input = doc.createElement('input');
+    input.type = 'radio';
+    input.name = 'lotaje-method';
+    input.value = candidate;
+    input.className = 'lotaje-method-input';
+    input.addEventListener('change', () => {
+      if (input.checked) onMethodOptionClick(candidate);
+    });
+    option.append(input, buildIcon(doc, METHOD_ICONS[candidate], 'lotaje-icon'));
     const label = doc.createElement('span');
     label.textContent = METHOD_LABELS[candidate];
     option.append(label);
-    option.addEventListener('click', () => onMethodOptionClick(candidate));
     methodToggle.append(option);
-    methodOptions[candidate] = option;
+    methodOptions[candidate] = input;
   }
   syncMethodOptions(methodOptions, state.method);
   method.append(methodLabel, methodToggle);
@@ -1833,21 +1831,18 @@ function buildZoneQuestion(
 }
 
 /**
- * Selection is carried by `aria-checked` for assistive technology and by a
- * filled surface plus a heavier label weight visually — never by the accent
- * colour alone (brief §7).
+ * Selection is carried by the radio's native `checked` state for assistive technology
+ * and by a filled segment visually (`--selected` on its label), never by colour alone.
  */
 function syncMethodOptions(
-  options: Readonly<Record<Method, HTMLButtonElement>>,
+  options: Readonly<Record<Method, HTMLInputElement>>,
   method: Method,
 ): void {
   for (const candidate of ['distance', 'prices'] as const) {
     const selected = candidate === method;
-    const option = options[candidate];
-    option.setAttribute('aria-checked', String(selected));
-    // Roving tabindex: the group is one tab stop, arrows move within it.
-    option.tabIndex = selected ? 0 : -1;
-    option.classList.toggle('lotaje-method-option--selected', selected);
+    const input = options[candidate];
+    input.checked = selected;
+    input.parentElement?.classList.toggle('lotaje-method-option--selected', selected);
   }
 }
 

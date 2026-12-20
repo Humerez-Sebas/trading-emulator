@@ -1047,12 +1047,22 @@ function buildAnswerRow(doc: Document, row: AccountRow, deps: MultiAnswerDeps): 
   name.className = 'lotaje-answer-name';
   name.textContent = row.name;
   const d = row.derived;
-  // RFC-023 D.23.6: which sheet sized this row, as muted text under the name
-  // («Exness · US30m»). INSIDE the name cell, so the row's grid is unchanged.
-  if (row.broker !== null && d.brokerSymbol !== null) {
+  // RFC-024 D.24.4: «Broker · SÍMBOLO» under the name (symbol in the body colour) and,
+  // when this account's risk is a fixed dollar amount, «· riesgo fijo $150». Without a
+  // broker only the fixed-risk part shows, and nothing at all for a % risk (O4). The
+  // contract size is never shown (owner rule 1).
+  const fixedRisk = d.riskUnit === 'usd' ? `riesgo fijo ${formatMoney(d.requestedRiskUsd)}` : null;
+  const hasBroker = row.broker !== null && d.brokerSymbol !== null;
+  if (hasBroker || fixedRisk !== null) {
     const broker = doc.createElement('span');
     broker.className = 'lotaje-answer-broker';
-    broker.textContent = `${calculatorBrokerLabel(row.broker)} · ${d.brokerSymbol}`;
+    if (row.broker !== null && d.brokerSymbol !== null) {
+      const symbol = doc.createElement('span');
+      symbol.className = 'lotaje-answer-symbol';
+      symbol.textContent = d.brokerSymbol;
+      broker.append(`${calculatorBrokerLabel(row.broker)} · `, symbol);
+    }
+    if (fixedRisk !== null) broker.append(hasBroker ? ` · ${fixedRisk}` : fixedRisk);
     name.append(broker);
   }
   item.append(name);
@@ -1090,9 +1100,20 @@ function buildAnswerRow(doc: Document, row: AccountRow, deps: MultiAnswerDeps): 
   label.textContent = 'lotes';
   content.append(value, label);
   copyAction.append(content);
-  // Page rows: the figure is the control, and the glyph is its decorative cue.
-  // «Copiado» stays visible as the feedback word, so there is no check variant.
-  copyAction.append(deps.icon(doc, 'copy', 'lotaje-copy-glyph'));
+  // RFC-024 D.24.4: the visible «Copiar» word (it becomes «Copiado» + check through CSS
+  // while `--copied`; the row's own live region is what announces it). The accessible
+  // name stays the aria-label above, which starts with the visible word.
+  const cue = doc.createElement('span');
+  cue.className = 'lotaje-copy-cue';
+  const cueLabel = doc.createElement('span');
+  cueLabel.className = 'lotaje-copy-cue-label';
+  cueLabel.textContent = 'Copiar';
+  cue.append(
+    deps.icon(doc, 'copy', 'lotaje-copy-glyph lotaje-copy-glyph--copy'),
+    deps.icon(doc, 'check', 'lotaje-copy-glyph lotaje-copy-glyph--check'),
+    cueLabel,
+  );
+  copyAction.append(cue);
   copyAction.addEventListener('click', () => deps.onCopy(copyAction, feedback, payload));
   figure.append(copyAction, feedback);
   item.append(figure);
@@ -1140,6 +1161,25 @@ export function buildMultiAnswerBody(
     return;
   }
 
+  if (!deps.companion) {
+    // RFC-024 D.24.4: column heads. Decorative (aria-hidden): every row names its own
+    // figures, and the narrow layout stacks each row into a card where they would
+    // have nothing to sit over.
+    const head = doc.createElement('div');
+    head.className = 'lotaje-answer-head';
+    head.setAttribute('aria-hidden', 'true');
+    for (const [cls, text] of [
+      ['name', 'Cuenta · símbolo en su broker'],
+      ['risk', 'Riesgo real'],
+      ['lots', 'Lote'],
+    ] as const) {
+      const cell = doc.createElement('span');
+      cell.className = `lotaje-answer-head-${cls}`;
+      cell.textContent = text;
+      head.append(cell);
+    }
+    container.append(head);
+  }
   const list = doc.createElement('ul');
   list.className = 'lotaje-answer-rows';
   list.classList.toggle('lotaje-answer-rows--page', !deps.companion);
@@ -1162,7 +1202,7 @@ export function buildMultiAnswerBody(
   // The companion shows no total (D.22.8 amendment of 2026-12-05): the page does.
   if (!deps.companion && multi.validEnabledCount > 0) {
     const n = multi.validEnabledCount;
-    const noun = n === 1 ? 'cuenta' : 'cuentas';
+    const noun = n === 1 ? 'cuenta activa' : 'cuentas activas';
     // Once, at the foot, as label + value so the value lines up under the risk column.
     const total = doc.createElement('div');
     total.className = 'lotaje-answer-total lotaje-answer-total--page';

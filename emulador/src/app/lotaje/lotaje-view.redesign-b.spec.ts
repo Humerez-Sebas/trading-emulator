@@ -212,7 +212,7 @@ describe('lotaje-view: page redesign B (RFC-022 T5)', () => {
     it('Escape outside the editor still clears the stop and leaves the editor alone', () => {
       const doc = mountPage(multi());
       toggle(doc).click();
-      const distance = q<HTMLInputElement>(doc, '.lotaje-zone--question input');
+      const distance = q<HTMLInputElement>(doc, '.lotaje-question-fields input');
       distance.focus();
       key(distance, 'Escape');
       expect(editor(doc).hidden).toBe(false);
@@ -348,7 +348,7 @@ describe('lotaje-view: page redesign B (RFC-022 T5)', () => {
       const totals = all<HTMLElement>(doc, '.lotaje-answer-total');
       expect(totals).toHaveLength(1);
       expect(totals[0].querySelector('.lotaje-answer-total-label')?.textContent).toBe(
-        'Riesgo total · 2 cuentas',
+        'Riesgo total · 2 cuentas activas',
       );
       expect(totals[0].querySelector('.lotaje-answer-total-value')?.textContent).toBe(
         formatMoney(1250),
@@ -358,7 +358,7 @@ describe('lotaje-view: page redesign B (RFC-022 T5)', () => {
     it('uses the singular for one valid account', () => {
       const doc = mountPage(multi({ extras: [extra({ balanceText: '' })] }));
       expect(q<HTMLElement>(doc, '.lotaje-answer-total-label').textContent).toBe(
-        'Riesgo total · 1 cuenta',
+        'Riesgo total · 1 cuenta activa',
       );
     });
 

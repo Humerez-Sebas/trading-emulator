@@ -125,10 +125,12 @@ const PAGE_SINGLE = String.raw`div [class=lotaje-root]
     div [class=lotaje-method]
       span [class=lotaje-label id=lotaje-method-label] "Modo"
       div [aria-labelledby=lotaje-method-label class=lotaje-method-toggle role=radiogroup]
-        button [aria-checked=true class=lotaje-method-option lotaje-method-option--selected data-method=distance role=radio tabindex=0 type=button]
+        label [class=lotaje-method-option lotaje-method-option--selected data-method=distance]
+          input [class=lotaje-method-input name=lotaje-method type=radio value=distance]
           svg [class=lotaje-icon]
           span [] "Distancia"
-        button [aria-checked=false class=lotaje-method-option data-method=prices role=radio tabindex=-1 type=button]
+        label [class=lotaje-method-option data-method=prices]
+          input [class=lotaje-method-input name=lotaje-method type=radio value=prices]
           svg [class=lotaje-icon]
           span [] "Precios"
     div [class=lotaje-question-fields]
@@ -276,10 +278,12 @@ const PAGE_PER_ACCOUNT = String.raw`div [class=lotaje-root]
     div [class=lotaje-method]
       span [class=lotaje-label id=lotaje-method-label] "Modo"
       div [aria-labelledby=lotaje-method-label class=lotaje-method-toggle role=radiogroup]
-        button [aria-checked=true class=lotaje-method-option lotaje-method-option--selected data-method=distance role=radio tabindex=0 type=button]
+        label [class=lotaje-method-option lotaje-method-option--selected data-method=distance]
+          input [class=lotaje-method-input name=lotaje-method type=radio value=distance]
           svg [class=lotaje-icon]
           span [] "Distancia"
-        button [aria-checked=false class=lotaje-method-option data-method=prices role=radio tabindex=-1 type=button]
+        label [class=lotaje-method-option data-method=prices]
+          input [class=lotaje-method-input name=lotaje-method type=radio value=prices]
           svg [class=lotaje-icon]
           span [] "Precios"
     div [class=lotaje-question-fields]
@@ -299,6 +303,10 @@ const PAGE_PER_ACCOUNT = String.raw`div [class=lotaje-root]
         h2 [class=lotaje-result-title] "Tamaño de posición"
         p [class=lotaje-result-hint] "Con los parámetros actuales, puedes operar el siguiente tamaño."
       div [class=lotaje-result-body]
+        div [aria-hidden=true class=lotaje-answer-head]
+          span [class=lotaje-answer-head-name] "Cuenta · símbolo en su broker"
+          span [class=lotaje-answer-head-risk] "Riesgo real"
+          span [class=lotaje-answer-head-lots] "Lote"
         ul [class=lotaje-answer-rows lotaje-answer-rows--page]
           li [class=lotaje-answer-row data-account-id=primary]
             span [class=lotaje-answer-name] "Cuenta 1"
@@ -308,7 +316,10 @@ const PAGE_PER_ACCOUNT = String.raw`div [class=lotaje-root]
                 span [class=lotaje-copy-content]
                   span [class=lotaje-lots-value] "2.00"
                   span [class=lotaje-lots-label] "lotes"
-                svg [class=lotaje-copy-glyph]
+                span [class=lotaje-copy-cue]
+                  svg [class=lotaje-copy-glyph lotaje-copy-glyph--copy]
+                  svg [class=lotaje-copy-glyph lotaje-copy-glyph--check]
+                  span [class=lotaje-copy-cue-label] "Copiar"
               span [aria-atomic=true aria-live=polite class=lotaje-copy-feedback role=status]
           li [class=lotaje-answer-row data-account-id=a1]
             span [class=lotaje-answer-name] "Cuenta 2"
@@ -318,10 +329,13 @@ const PAGE_PER_ACCOUNT = String.raw`div [class=lotaje-root]
                 span [class=lotaje-copy-content]
                   span [class=lotaje-lots-value] "0.50"
                   span [class=lotaje-lots-label] "lotes"
-                svg [class=lotaje-copy-glyph]
+                span [class=lotaje-copy-cue]
+                  svg [class=lotaje-copy-glyph lotaje-copy-glyph--copy]
+                  svg [class=lotaje-copy-glyph lotaje-copy-glyph--check]
+                  span [class=lotaje-copy-cue-label] "Copiar"
               span [aria-atomic=true aria-live=polite class=lotaje-copy-feedback role=status]
         div [class=lotaje-answer-total lotaje-answer-total--page]
-          span [class=lotaje-answer-total-label] "Riesgo total · 2 cuentas"
+          span [class=lotaje-answer-total-label] "Riesgo total · 2 cuentas activas"
           span [class=lotaje-answer-total-value] "$1250.00"
       p [class=lotaje-result-note] "Valor aproximado. Verifica siempre antes de operar."`;
 const PAGE_SHARED = String.raw`div [class=lotaje-root]
@@ -440,10 +454,12 @@ const PAGE_SHARED = String.raw`div [class=lotaje-root]
     div [class=lotaje-method]
       span [class=lotaje-label id=lotaje-method-label] "Modo"
       div [aria-labelledby=lotaje-method-label class=lotaje-method-toggle role=radiogroup]
-        button [aria-checked=true class=lotaje-method-option lotaje-method-option--selected data-method=distance role=radio tabindex=0 type=button]
+        label [class=lotaje-method-option lotaje-method-option--selected data-method=distance]
+          input [class=lotaje-method-input name=lotaje-method type=radio value=distance]
           svg [class=lotaje-icon]
           span [] "Distancia"
-        button [aria-checked=false class=lotaje-method-option data-method=prices role=radio tabindex=-1 type=button]
+        label [class=lotaje-method-option data-method=prices]
+          input [class=lotaje-method-input name=lotaje-method type=radio value=prices]
           svg [class=lotaje-icon]
           span [] "Precios"
     div [class=lotaje-question-fields]
@@ -463,6 +479,10 @@ const PAGE_SHARED = String.raw`div [class=lotaje-root]
         h2 [class=lotaje-result-title] "Tamaño de posición"
         p [class=lotaje-result-hint] "Con los parámetros actuales, puedes operar el siguiente tamaño."
       div [class=lotaje-result-body]
+        div [aria-hidden=true class=lotaje-answer-head]
+          span [class=lotaje-answer-head-name] "Cuenta · símbolo en su broker"
+          span [class=lotaje-answer-head-risk] "Riesgo real"
+          span [class=lotaje-answer-head-lots] "Lote"
         ul [class=lotaje-answer-rows lotaje-answer-rows--page]
           li [class=lotaje-answer-row data-account-id=primary]
             span [class=lotaje-answer-name] "Cuenta 1"
@@ -472,7 +492,10 @@ const PAGE_SHARED = String.raw`div [class=lotaje-root]
                 span [class=lotaje-copy-content]
                   span [class=lotaje-lots-value] "2.00"
                   span [class=lotaje-lots-label] "lotes"
-                svg [class=lotaje-copy-glyph]
+                span [class=lotaje-copy-cue]
+                  svg [class=lotaje-copy-glyph lotaje-copy-glyph--copy]
+                  svg [class=lotaje-copy-glyph lotaje-copy-glyph--check]
+                  span [class=lotaje-copy-cue-label] "Copiar"
               span [aria-atomic=true aria-live=polite class=lotaje-copy-feedback role=status]
           li [class=lotaje-answer-row data-account-id=a1]
             span [class=lotaje-answer-name] "Cuenta 2"
@@ -482,10 +505,13 @@ const PAGE_SHARED = String.raw`div [class=lotaje-root]
                 span [class=lotaje-copy-content]
                   span [class=lotaje-lots-value] "1.00"
                   span [class=lotaje-lots-label] "lotes"
-                svg [class=lotaje-copy-glyph]
+                span [class=lotaje-copy-cue]
+                  svg [class=lotaje-copy-glyph lotaje-copy-glyph--copy]
+                  svg [class=lotaje-copy-glyph lotaje-copy-glyph--check]
+                  span [class=lotaje-copy-cue-label] "Copiar"
               span [aria-atomic=true aria-live=polite class=lotaje-copy-feedback role=status]
         div [class=lotaje-answer-total lotaje-answer-total--page]
-          span [class=lotaje-answer-total-label] "Riesgo total · 2 cuentas"
+          span [class=lotaje-answer-total-label] "Riesgo total · 2 cuentas activas"
           span [class=lotaje-answer-total-value] "$1500.00"
       p [class=lotaje-result-note] "Valor aproximado. Verifica siempre antes de operar."`;
 
