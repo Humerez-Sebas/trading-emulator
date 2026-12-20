@@ -817,6 +817,16 @@ function syncCounter(counter: HTMLElement, derived: MultiAccountDerived): void {
   }
 }
 
+/**
+ * RFC-024 O3: the mini's header counter, «N de M activas», or `null` when it adds nothing —
+ * every account is active (the list shows them all) or there is a single account.
+ */
+export function companionCountText(derived: MultiAccountDerived): string | null {
+  const total = derived.rows.length;
+  if (total < 2 || derived.enabledCount >= total) return null;
+  return `${derived.enabledCount} de ${total} activas`;
+}
+
 function buildCounter(doc: Document, derived: MultiAccountDerived): HTMLElement {
   const counter = doc.createElement('p');
   counter.className = 'lotaje-accounts-counter';
@@ -1203,8 +1213,45 @@ function buildFeedback(doc: Document): HTMLElement {
 }
 
 /**
+ * The mini's subline (RFC-024 O8): «Broker · SÍMBOLO · $riesgo real», or «$riesgo real» alone
+ * without a broker. Every droppable piece is its own element WITH its separator inside it, so
+ * the compact tier (CSS) can hide the broker and the risk and keep the symbol, as the owner
+ * asked («mostrar el símbolo en lugar del riesgo en $»). With no symbol the risk is the only
+ * thing there is: `--solo` keeps it visible in every tier.
+ */
+function buildCompanionSub(doc: Document, row: AccountRow): HTMLElement {
+  const d = row.derived;
+  const part = (cls: string, text: string): HTMLElement => {
+    const span = doc.createElement('span');
+    span.className = cls;
+    span.textContent = text;
+    return span;
+  };
+  const sub = doc.createElement('span');
+  sub.className = 'lotaje-answer-sub';
+  const hasSymbol = row.broker !== null && d.brokerSymbol !== null;
+  if (row.broker !== null && d.brokerSymbol !== null) {
+    const brokerPart = doc.createElement('span');
+    brokerPart.className = 'lotaje-answer-brokerpart';
+    brokerPart.append(
+      part('lotaje-answer-broker', calculatorBrokerLabel(row.broker)),
+      part('lotaje-answer-sep', ' · '),
+    );
+    sub.append(brokerPart, part('lotaje-answer-symbol', d.brokerSymbol));
+  }
+  const riskPart = doc.createElement('span');
+  riskPart.className = hasSymbol
+    ? 'lotaje-answer-riskpart'
+    : 'lotaje-answer-riskpart lotaje-answer-riskpart--solo';
+  if (hasSymbol) riskPart.append(part('lotaje-answer-sep', ' · '));
+  riskPart.append(part('lotaje-answer-risk', formatMoney(d.actualRiskUsd)));
+  sub.append(riskPart);
+  return sub;
+}
+
+/**
  * The companion's row (D.22.8 amendment of 2026-12-05): the WHOLE row is the copy
- * button — name · actual risk · lots + «lotes» · copy glyph — so a click anywhere
+ * button — name · «Broker · SÍMBOLO · $riesgo» · lots + «lotes» · copy glyph — a click anywhere
  * on it copies that account's figure. The live region and the failure line are the
  * row's own children AFTER the button (a button's children are presentational, so a
  * status inside it would never be announced). An account without a figure renders
@@ -1240,9 +1287,6 @@ function buildCompanionAnswerRow(
   copyAction.setAttribute('aria-label', `Copiar ${payload} lotes de ${displayName(row, index)}`);
   copyAction.title = 'Copiar lotaje';
 
-  const risk = doc.createElement('span');
-  risk.className = 'lotaje-answer-risk';
-  risk.textContent = formatMoney(d.actualRiskUsd);
   const content = doc.createElement('span');
   content.className = 'lotaje-copy-content';
   const value = doc.createElement('span');
@@ -1252,12 +1296,17 @@ function buildCompanionAnswerRow(
   label.className = 'lotaje-lots-label';
   label.textContent = 'lotes';
   content.append(value, label);
+  // RFC-024 D.24.6 / O8: the name over «Broker · SÍMBOLO · $riesgo real» (one text block, so
+  // the compact tier can lay the name and the symbol on one line). The contract size is
+  // never shown (owner rule 1).
+  const text = doc.createElement('span');
+  text.className = 'lotaje-answer-text';
+  text.append(name, buildCompanionSub(doc, row));
   // While `--copied`, the word «Copiado» (the row's live region) and the check glyph
   // replace the lots and the copy glyph (CSS, keyed on `--copied`): colour is never
   // the only success cue.
   copyAction.append(
-    name,
-    risk,
+    text,
     content,
     deps.icon(doc, 'copy', 'lotaje-copy-glyph lotaje-copy-glyph--copy'),
     deps.icon(doc, 'check', 'lotaje-copy-glyph lotaje-copy-glyph--check'),

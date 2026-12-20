@@ -95,6 +95,7 @@ import {
   buildRiskUnitControl,
   isAccountNumericInput,
   renderAccountsSection,
+  companionCountText,
   syncAccountsEditorOpen,
   syncAccountsSection,
   syncBrokerSelect,
@@ -191,6 +192,8 @@ interface Refs {
   symbolValue: HTMLElement;
   symbolMark: HTMLElement;
   symbolBadge: HTMLElement;
+  /** RFC-024 O3, companion only (`null` on the page): the header's «N de M activas». */
+  headerCount: HTMLElement | null;
   balanceInput: HTMLInputElement;
   riskPctInput: HTMLInputElement;
   riskUsd: HTMLElement;
@@ -1261,7 +1264,10 @@ function buildHeaderAsset(
   doc: Document,
   state: LotajeState,
   derived: LotajeDerived,
-): { root: HTMLElement } & Pick<Refs, 'symbolValue' | 'symbolMark' | 'symbolBadge'> {
+): { root: HTMLElement } & Pick<
+  Refs,
+  'symbolValue' | 'symbolMark' | 'symbolBadge' | 'headerCount'
+> {
   const canonicalSymbol = canonicalSymbolOf(state);
   const root = doc.createElement('div');
   root.className = 'lotaje-header-asset';
@@ -1273,8 +1279,13 @@ function buildHeaderAsset(
   symbolBadge.textContent = 'heurística';
   symbolBadge.hidden = !derived.isHeuristic;
   syncCompanionSymbol(symbolValue, canonicalSymbol);
-  root.append(symbolMark, symbolValue, symbolBadge);
-  return { root, symbolValue, symbolMark, symbolBadge };
+  // RFC-024 O3: the mini lists only the active accounts, so it says how many there are when
+  // some are excluded. Text and visibility are synced by `render` (`syncCompanionCount`).
+  const headerCount = doc.createElement('span');
+  headerCount.className = 'lotaje-header-count';
+  headerCount.hidden = true;
+  root.append(symbolMark, symbolValue, symbolBadge, headerCount);
+  return { root, symbolValue, symbolMark, symbolBadge, headerCount };
 }
 
 /** «Sin activo», muted, until the page has chosen one. */
@@ -2019,6 +2030,11 @@ function render(): void {
       : DASH
     : formatMoney(derived.requestedRiskUsd);
   refs.symbolBadge.hidden = !derived.isHeuristic;
+  if (refs.headerCount) {
+    const countText = companionCountText(multi);
+    refs.headerCount.textContent = countText ?? '';
+    refs.headerCount.hidden = countText === null;
+  }
 
   // Accounts section — rebuilt ONLY when its structure changes (an account was
   // added/removed or the risk mode switched: discrete actions, never a
@@ -2249,6 +2265,7 @@ export function mount(doc: Document, win: Window, ...rest: [LotajeState?, Accoun
     symbolValue: assetPieces.symbolValue,
     symbolMark: assetPieces.symbolMark,
     symbolBadge: assetPieces.symbolBadge,
+    headerCount: headerAsset?.headerCount ?? null,
     balanceInput: riskFields.balanceInput,
     riskPctInput: riskFields.riskPctInput,
     riskUsd: riskFields.riskUsd,
