@@ -28,7 +28,7 @@ excluded account; no-broker subline; explicit table roles; native radios; `base-
 | T1 Página en reposo | done, verified in the harness |  `3445efc` | 9 files +592/−112; lotaje-cuentas.css 14 951 → 17 007 B min; 16 new tests (`lotaje-view.rfc024-page.spec.ts`); full ng test 3015/3016 — the 1 failure is candles-writer «25k rows» under load (Dota 2 running, CPU 65 %), green alone |
 | T2 Editor de cuentas | done, orchestrator harness check below | `ec957d0` | 11 files +1460/−462; 36 new tests (`lotaje-view.rfc024-editor.spec.ts`); lotaje-cuentas.css 14 041 B min; build exit 0 |
 | T3 Página a 320 px | done | `a8eb2a0`, `ca865e2` | AA fixes scoped to page zones (min 4.9:1 both themes); card header include/×, full-width name; heading «Editar cuentas» while open; «Distancia del stop» (page only); wide column widths retuned for 24-char names; ng test 3065/3066 (candles-writer load timeout, green alone); lotaje-cuentas.css 14 772 B, lotaje-pagina.css 7 780 B |
-| T4 Mini calculadora | pending | | |
+| T4 Mini calculadora | done | `6a98727` | header counter (O3), subline per O8, compact keeps the symbol, copied wash + 2 px bar, settings AA; 15 new tests, no rewritten assertions; ng test 3080/3081 (candles-writer load timeout, green alone); lotaje-companion.css 16 158 B |
 
 ## Rewritten pre-existing assertions (D.24.8)
 
@@ -95,3 +95,10 @@ T2 notes: the % | $ switch restyle is global (also the single view's switch, per
 - lotaje-view.companion-c.spec.ts — «the page DOM is unchanged» ×3 — label «Distancia del stop»; `h2.lotaje-accounts-heading` line in the two multi baselines
 - × in the stacked card sits top-right but is last in tab order (DOM keeps the wide table's column order). This is RFC-023's O9 (owner-vetoable) carried over; the alternative (× at the end of the «Riesgo · $» row) is ~3 CSS lines if the owner prefers strict visual order.
 - The answer row at 320 ellipsizes long names (T1 single-line design); the full name is in the copy button's accessible name and in the editor.
+
+### T4 notes
+
+- Compact tier ALWAYS hides broker and $ (keeps the symbol); CSS cannot test fit. Cards tier moved the $ from the top-right into the subline (O8 over Mini-dos).
+- All `--text-muted` in lotaje-companion.css → `--text` (AA); light floor-warning text `--warning` (2.74:1) → `--text` (border/tint kept). Not measured: the copy-failure line under a row still uses `--warning` (possible light-theme AA gap).
+- Stepper input stretched to the 32 px box (was 19 px tall, under the 24 px target).
+- Harness spec moved out of the repo to the scratchpad before the final audit (never committed).
