@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 | :--- | :--- |
-| **Estado** | **EN CURSO (2026-12-19)** — rama `feature/ui-mockups-calculadora`, apilada sobre RFC-023 (PR #77). Bitácora: `.superpowers/rfc-024/dev-log.md`. |
+| **Estado** | **EN CURSO (2026-12-19)** — rama `feature/ui-mockups-calculadora` → `develop` (nació apilada sobre RFC-023; el PR #77 entró en `develop` el 2026-12-20 y la rama ya incluye `develop` @ `73b1975`). Bitácora: `.superpowers/rfc-024/dev-log.md`. |
 | **Fecha** | 2026-12-19 |
 | **Bloque** | Producto — fuera de la secuencia Mastery Block |
 | **Documentos Rectores** | [PHILOSOPHY.md](../../engineering/PHILOSOPHY.md), [RFC-022](./022-calculadora-multicuenta.md), [RFC-023](./023-broker-por-cuenta-y-riesgo-usd.md), [DESIGN_SYSTEM.md](../../../DESIGN_SYSTEM.md) |

@@ -26,7 +26,7 @@ excluded account; no-broker subline; explicit table roles; native radios; `base-
 | Task | Status | Commit | Notes |
 | :--- | :--- | :--- | :--- |
 | T1 Página en reposo | done, verified in the harness |  `3445efc` | 9 files +592/−112; lotaje-cuentas.css 14 951 → 17 007 B min; 16 new tests (`lotaje-view.rfc024-page.spec.ts`); full ng test 3015/3016 — the 1 failure is candles-writer «25k rows» under load (Dota 2 running, CPU 65 %), green alone |
-| T2 Editor de cuentas | in progress | | |
+| T2 Editor de cuentas | done, orchestrator harness check below | `ec957d0` | 11 files +1460/−462; 36 new tests (`lotaje-view.rfc024-editor.spec.ts`); lotaje-cuentas.css 14 041 B min; build exit 0 |
 | T3 Página a 320 px | pending | | |
 | T4 Mini calculadora | pending | | |
 
@@ -66,3 +66,25 @@ from 840 px; the single view changes only in the shared question zone and the D.
 - Left for T3: the question label still reads «Distancia» (spec: «Distancia del stop»).
 - Pre-existing contrast gaps outside T1 (not fixed, follow-up candidates): «Activo» label 4.21 dark / 3.29 light; the «30» asset mark ~3.5; single-view muted labels (Broker, Tamaño de cuenta, Riesgo por operación, broker symbol, % option).
 - Rewritten assertions: lotaje-view.accounts.spec.ts «keeps the row, the input and its focus…» and lotaje-view.redesign-b.spec.ts «rows carry name, ACTUAL risk…» — `.lotaje-answer-name` → `.lotaje-answer-name-text`; lotaje-view.companion-c.spec.ts «the page DOM is unchanged» (per-account, shared) — baselines re-pinned for the new row DOM.
+
+### Base update (2026-12-20)
+
+PR #77 (RFC-023) was merged into develop by the owner (`23de040`, 2026-12-20 03:23Z); develop also gained the
+pipeline warm-up fix (#78) and its back-merge (#79). Owner asked to bring those in: `origin/develop` @ `73b1975`
+merged into this branch as `dc50dba` (no conflicts; only pipeline/ and data-pipeline.md changed). The branch
+is no longer stacked: its PR goes to develop. The two RFC-023 commits that were never pushed (`c7eb8d4` design
+mockups, `c7445ff` Unidad A ledger note) reach develop through this branch.
+
+### T2 (`ec957d0`) — rewritten assertions (implementer's list)
+
+- lotaje-view.accounts.spec.ts — accountRows helper — `.lotaje-accounts > li` → `.lotaje-accounts .lotaje-account`
+- lotaje-view.accounts.spec.ts — modeOption helper — button + aria-checked → native radio `.lotaje-mode-input`
+- lotaje-view.accounts.spec.ts — «click «Agregar cuenta» → multi DOM…» — «Mismo riesgo»/«Riesgo por cuenta» → «Mismo para todas»/«Por cuenta»; aria-checked → .checked
+- lotaje-view.accounts.spec.ts — «is a radiogroup with roving tabindex and arrows…» → «is a native radio group: one name, change switches, focus stays…(O6)» (weaker in jsdom; arrow keys need a real browser)
+- lotaje-view.copy-targeting.spec.ts, lotaje-view.redesign-b.spec.ts (3 sites), lotaje-view.companion-accounts.spec.ts — row selector `> li` → `.lotaje-account` (selector only)
+- lotaje-view.rfc023.spec.ts — «every editor row has its own broker select…» — row selector only
+- lotaje-view.rfc023.spec.ts — «the column head adds «Broker» once…» — head cells → table `th` minus Incluir/Quitar (expected lists unchanged)
+- lotaje-view.redesign-b.spec.ts — «holds one column-header row…» — aria-hidden div head → real `thead`/`th`; «Riesgo», no-«%», «Riesgo · $» kept
+- lotaje-view.companion-c.spec.ts — «the page DOM is unchanged» (per-account, shared) — PAGE_* re-pinned (table, radios, master, counter, broker symbols)
+
+T2 notes: the % | $ switch restyle is global (also the single view's switch, per D.24.1); the editor bar keeps the status line beside «Listo» (the mockup shows the heading «Editar cuentas» instead — cheap to change if the owner wants it).
