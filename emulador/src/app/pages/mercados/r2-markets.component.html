@@ -100,7 +100,7 @@
                   (click)="downloadAll(entry)"
                   [disabled]="busySymbol() !== null"
                 >
-                  {{ busySymbol() === entry.symbol ? 'Descargando…' : 'Descargar lo que falta' }}
+                  {{ pendingLabel(entry) }}
                 </button>
               }
             </header>
@@ -116,19 +116,22 @@
 
             <ul class="parts" aria-label="Históricos disponibles">
               @for (p of entry.partitions; track p.tf + '|' + p.partition) {
-                <li class="part" [class.is-downloaded]="p.downloaded">
+                <!-- Three columns: timeframe chip | period over its status | actions.
+                     The status sits UNDER the period so it never competes with the
+                     buttons for width (the old inline badge pushed them out of the card). -->
+                <li class="part">
                   <span class="part-tf">{{ p.tf.toUpperCase() }}</span>
-                  <span class="part-key">{{ partitionLabel(p) }}</span>
-                  @if (p.downloaded) {
-                    @if (p.updateAvailable) {
-                      <span appBadge tone="accent" class="part-status"
-                        >Actualización disponible</span
-                      >
-                    } @else {
-                      <span class="part-status downloaded" aria-label="Descargado">
+                  <span class="part-info">
+                    <span class="part-key">{{ partitionLabel(p) }}</span>
+                    @if (deletingId() === rowId(entry.symbol, p)) {
+                      <span class="part-status">Eliminando…</span>
+                    } @else if (p.updateAvailable) {
+                      <span class="part-status is-stale">Datos nuevos</span>
+                    } @else if (p.downloaded) {
+                      <span class="part-status is-downloaded">
                         <svg
-                          width="13"
-                          height="13"
+                          width="12"
+                          height="12"
                           viewBox="0 0 24 24"
                           fill="none"
                           stroke="currentColor"
@@ -141,10 +144,10 @@
                         </svg>
                         Descargado
                       </span>
+                    } @else {
+                      <span class="part-status">Disponible</span>
                     }
-                  } @else {
-                    <span appBadge tone="outline" class="part-status">Disponible</span>
-                  }
+                  </span>
 
                   <span class="part-actions">
                     @if (!p.downloaded || p.updateAvailable) {
@@ -152,6 +155,10 @@
                         appButton
                         variant="subtle"
                         size="sm"
+                        [attr.aria-label]="
+                          (p.updateAvailable ? 'Actualizar ' : 'Descargar ') +
+                          rowName(entry.symbol, p)
+                        "
                         (click)="downloadPartition(entry.symbol, p)"
                         [disabled]="busySymbol() !== null"
                       >
@@ -160,18 +167,15 @@
                     }
                     @if (p.downloaded) {
                       <button
-                        appButton
-                        variant="danger"
+                        appIconButton
                         size="sm"
+                        [danger]="true"
+                        appTooltip="Eliminar"
+                        [attr.aria-label]="'Eliminar ' + rowName(entry.symbol, p)"
                         (click)="deletePartition(entry.symbol, p)"
                         [disabled]="deletingId() !== null"
                       >
-                        {{
-                          deletingId() ===
-                          entry.symbol + '|' + p.tf.toUpperCase() + '|' + p.partition
-                            ? 'Eliminando…'
-                            : 'Eliminar'
-                        }}
+                        <app-trash-icon />
                       </button>
                     }
                   </span>
