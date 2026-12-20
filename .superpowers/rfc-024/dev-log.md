@@ -27,7 +27,7 @@ excluded account; no-broker subline; explicit table roles; native radios; `base-
 | :--- | :--- | :--- | :--- |
 | T1 Página en reposo | done, verified in the harness |  `3445efc` | 9 files +592/−112; lotaje-cuentas.css 14 951 → 17 007 B min; 16 new tests (`lotaje-view.rfc024-page.spec.ts`); full ng test 3015/3016 — the 1 failure is candles-writer «25k rows» under load (Dota 2 running, CPU 65 %), green alone |
 | T2 Editor de cuentas | done, orchestrator harness check below | `ec957d0` | 11 files +1460/−462; 36 new tests (`lotaje-view.rfc024-editor.spec.ts`); lotaje-cuentas.css 14 041 B min; build exit 0 |
-| T3 Página a 320 px | pending | | |
+| T3 Página a 320 px | done | `a8eb2a0`, `ca865e2` | AA fixes scoped to page zones (min 4.9:1 both themes); card header include/×, full-width name; heading «Editar cuentas» while open; «Distancia del stop» (page only); wide column widths retuned for 24-char names; ng test 3065/3066 (candles-writer load timeout, green alone); lotaje-cuentas.css 14 772 B, lotaje-pagina.css 7 780 B |
 | T4 Mini calculadora | pending | | |
 
 ## Rewritten pre-existing assertions (D.24.8)
@@ -88,3 +88,10 @@ mockups, `c7445ff` Unidad A ledger note) reach develop through this branch.
 - lotaje-view.companion-c.spec.ts — «the page DOM is unchanged» (per-account, shared) — PAGE_* re-pinned (table, radios, master, counter, broker symbols)
 
 T2 notes: the % | $ switch restyle is global (also the single view's switch, per D.24.1); the editor bar keeps the status line beside «Listo» (the mockup shows the heading «Editar cuentas» instead — cheap to change if the owner wants it).
+
+### T3 — rewritten assertions and notes
+
+- lotaje-view.spec.ts — «the mode control is a two-option radio group…» — label `Distancia` → `Distancia del stop`
+- lotaje-view.companion-c.spec.ts — «the page DOM is unchanged» ×3 — label «Distancia del stop»; `h2.lotaje-accounts-heading` line in the two multi baselines
+- × in the stacked card sits top-right but is last in tab order (DOM keeps the wide table's column order). This is RFC-023's O9 (owner-vetoable) carried over; the alternative (× at the end of the «Riesgo · $» row) is ~3 CSS lines if the owner prefers strict visual order.
+- The answer row at 320 ellipsizes long names (T1 single-line design); the full name is in the copy button's accessible name and in the editor.
