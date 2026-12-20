@@ -113,6 +113,8 @@ export interface AccountsBarRefs {
   /** A summary cell; the CALLER attaches it to the summary row (it lives beside the asset). */
   readonly root: HTMLElement;
   readonly status: HTMLElement;
+  /** RFC-024 T3: «Editar cuentas», shown in the status line's place while the editor is open. */
+  readonly heading: HTMLElement;
   readonly toggle: HTMLButtonElement;
 }
 
@@ -265,8 +267,11 @@ function buildAccountsBar(
   toggle.className = 'lotaje-accounts-toggle';
   toggle.setAttribute('aria-controls', ACCOUNTS_EDITOR_ID);
   toggle.addEventListener('click', () => cb.onEditorToggle());
-  root.append(status, toggle);
-  const bar = { root, status, toggle };
+  const heading = doc.createElement('h2');
+  heading.className = 'lotaje-accounts-heading';
+  heading.textContent = TOGGLE_LABEL_CLOSED;
+  root.append(status, heading, toggle);
+  const bar = { root, status, heading, toggle };
   syncAccountsEditorOpen({ bar, editor: null }, open);
   return bar;
 }
@@ -278,6 +283,9 @@ export function syncAccountsEditorOpen(
 ): void {
   if (refs.editor) refs.editor.hidden = !open;
   if (refs.bar) {
+    // The editor's own counter carries the counts while it is open, so the bar names the mode.
+    refs.bar.status.hidden = open;
+    refs.bar.heading.hidden = !open;
     refs.bar.toggle.textContent = open ? TOGGLE_LABEL_OPEN : TOGGLE_LABEL_CLOSED;
     // RFC-024: «Listo» is the editor's primary action.
     refs.bar.toggle.classList.toggle('lotaje-accounts-toggle--primary', open);

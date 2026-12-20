@@ -137,7 +137,7 @@ const PAGE_SINGLE = String.raw`div [class=lotaje-root]
           span [] "Precios"
     div [class=lotaje-question-fields]
       div [class=lotaje-field-group lotaje-field-group--distance]
-        label [class=lotaje-label for=lotaje-distance] "Distancia"
+        label [class=lotaje-label for=lotaje-distance] "Distancia del stop"
         div [class=lotaje-distance-control]
           button [aria-label=Disminuir distancia del stop class=lotaje-stop-step type=button] "-"
           div [class=lotaje-field lotaje-field-stop]
@@ -214,6 +214,7 @@ const PAGE_PER_ACCOUNT = String.raw`div [class=lotaje-root]
         span [class=lotaje-risk-usd] "$1250.00"
       div [class=lotaje-summary-cell lotaje-summary-cell--accounts]
         span [class=lotaje-accounts-status] "2 cuentas · riesgo por cuenta"
+        h2 [class=lotaje-accounts-heading hidden=] "Editar cuentas"
         button [aria-controls=lotaje-accounts-editor aria-expanded=false class=lotaje-accounts-toggle type=button] "Editar cuentas"
     div [class=lotaje-accounts-section]
       div [aria-label=Cuentas class=lotaje-accounts-editor hidden= id=lotaje-accounts-editor role=group]
@@ -337,7 +338,7 @@ const PAGE_PER_ACCOUNT = String.raw`div [class=lotaje-root]
           span [] "Precios"
     div [class=lotaje-question-fields]
       div [class=lotaje-field-group lotaje-field-group--distance]
-        label [class=lotaje-label for=lotaje-distance] "Distancia"
+        label [class=lotaje-label for=lotaje-distance] "Distancia del stop"
         div [class=lotaje-distance-control]
           button [aria-label=Disminuir distancia del stop class=lotaje-stop-step type=button] "-"
           div [class=lotaje-field lotaje-field-stop]
@@ -446,6 +447,7 @@ const PAGE_SHARED = String.raw`div [class=lotaje-root]
         span [class=lotaje-risk-usd] "$1500.00"
       div [class=lotaje-summary-cell lotaje-summary-cell--accounts]
         span [class=lotaje-accounts-status] "2 cuentas · 1 % cada una"
+        h2 [class=lotaje-accounts-heading hidden=] "Editar cuentas"
         button [aria-controls=lotaje-accounts-editor aria-expanded=false class=lotaje-accounts-toggle type=button] "Editar cuentas"
     div [class=lotaje-accounts-section]
       div [aria-label=Cuentas class=lotaje-accounts-editor hidden= id=lotaje-accounts-editor role=group]
@@ -561,7 +563,7 @@ const PAGE_SHARED = String.raw`div [class=lotaje-root]
           span [] "Precios"
     div [class=lotaje-question-fields]
       div [class=lotaje-field-group lotaje-field-group--distance]
-        label [class=lotaje-label for=lotaje-distance] "Distancia"
+        label [class=lotaje-label for=lotaje-distance] "Distancia del stop"
         div [class=lotaje-distance-control]
           button [aria-label=Disminuir distancia del stop class=lotaje-stop-step type=button] "-"
           div [class=lotaje-field lotaje-field-stop]

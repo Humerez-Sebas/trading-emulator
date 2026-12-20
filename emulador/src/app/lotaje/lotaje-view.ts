@@ -1704,7 +1704,8 @@ function buildZoneQuestionFields(
       buildFieldGroup(
         doc,
         'distance',
-        buildLabel(doc, 'Distancia', 'lotaje-distance'),
+        // The page asks the full question; the companion's stepper has no room and keeps «Distancia».
+        buildLabel(doc, companionHost ? 'Distancia' : 'Distancia del stop', 'lotaje-distance'),
         distanceControl,
       ),
     );

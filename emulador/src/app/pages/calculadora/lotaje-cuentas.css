@@ -243,6 +243,21 @@
   font-variant-numeric: tabular-nums;
   color: var(--text);
 }
+.lotaje-accounts-status[hidden],
+.lotaje-accounts-heading[hidden] {
+  display: none;
+}
+/* While the editor is open the bar names it («Editar cuentas») beside «Listo»; the status line
+   (counts and risk mode) returns when it closes. Same slot, so nothing else moves. */
+.lotaje-accounts-heading {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-tight);
+  color: var(--text);
+}
 .lotaje-accounts-toggle {
   flex: none;
   align-self: center;
@@ -336,7 +351,9 @@
   border-color: var(--accent-hover);
 }
 
-/* ---- the accounts table (RFC-024 D.24.5): wide from 840 px, stacked cards below ---- */
+/* ---- the accounts table (RFC-024 D.24.5): wide from 840 px, stacked cards below ----
+   The name column takes what the fixed ones leave: ~172 px of input at 840 px, enough for a
+   24-character name in the monospace face. */
 .lotaje-accounts {
   width: 100%;
   margin: 0;
@@ -353,24 +370,24 @@
   vertical-align: bottom;
 }
 .lotaje-th--include {
-  width: 72px;
+  width: 68px;
 }
 .lotaje-th--broker {
-  width: 184px;
+  width: 182px;
 }
 .lotaje-th--balance {
-  width: 100px;
+  width: 82px;
   text-align: right;
 }
 .lotaje-th--risk {
-  width: 150px;
+  width: 140px;
 }
 .lotaje-th--usd {
-  width: 76px;
+  width: 70px;
   text-align: right;
 }
 .lotaje-th--remove {
-  width: 32px;
+  width: 28px;
 }
 .lotaje-th-more {
   display: none;
@@ -567,6 +584,38 @@
   }
   .lotaje-account--risk > .lotaje-cell--usd {
     grid-row: 4;
+  }
+}
+/* Below 560 px the card header is one line, «[ ] Incluir … x», and the name is a field like the
+   others: its own full-width row under its visible «Cuenta» label (it shared row 1 with the
+   include box and the remove button and was ~128 px wide). Order of rows = visual order. */
+@container lotaje (width < 560px) {
+  .lotaje-cell--include {
+    grid-area: 1 / 1 / 2 / 4;
+    align-items: flex-start;
+    justify-content: center;
+  }
+  .lotaje-cell--remove {
+    grid-area: 1 / 4;
+    justify-content: center;
+  }
+  .lotaje-cell--name {
+    grid-area: 2 / 1 / 3 / -1;
+  }
+  .lotaje-cell--broker {
+    grid-area: 3 / 1 / 4 / -1;
+  }
+  .lotaje-cell--balance {
+    grid-area: 4 / 1 / 5 / -1;
+  }
+  .lotaje-cell--risk {
+    grid-area: 5 / 1 / 6 / -1;
+  }
+  .lotaje-cell--usd {
+    grid-area: 6 / 1 / 7 / -1;
+  }
+  .lotaje-account:not(.lotaje-account--risk) > .lotaje-cell--usd {
+    grid-row: 5;
   }
 }
 /* Wide: the head carries the units, so the per-field suffix goes. */

@@ -1043,11 +1043,14 @@ describe('lotaje-view: mount/unmount', () => {
       'radio',
     ]);
 
-    // Distancia: exactly one field, named «Distancia» — no reserved Entrada/SL row.
+    // Distancia: exactly one field, named «Distancia del stop» on the page (RFC-024 T3) — no
+    // reserved Entrada/SL row.
     expect(checkedMethod(doc)).toBe('distance');
     expect(points.classList.contains('lotaje-method-option--selected')).toBe(true);
     expect(methodRadio(doc, 'prices').checked).toBe(false);
-    expect(doc.querySelector('label[for="lotaje-distance"]')?.textContent).toBe('Distancia');
+    expect(doc.querySelector('label[for="lotaje-distance"]')?.textContent).toBe(
+      'Distancia del stop',
+    );
     expect(doc.querySelectorAll('.lotaje-question-fields .lotaje-field-group')).toHaveLength(1);
     expect(doc.querySelector('.lotaje-field-entry')).toBeNull();
     expect(doc.querySelector('.lotaje-field-sl')).toBeNull();
