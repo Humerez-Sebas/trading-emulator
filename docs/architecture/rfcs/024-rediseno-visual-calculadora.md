@@ -76,7 +76,14 @@ compacta) se mantienen.
 ### D.24.7 — Lo que no cambia
 
 Cálculo, payload del copiado, atajos (`Alt+1`…`Alt+8`, `Enter`), nombres accesibles de copiado,
-persistencia y su clave, y la vista con una sola cuenta salvo el interruptor de D.24.1.
+persistencia y su clave. La vista con una sola cuenta cambia solo en lo que comparte con la de
+varias: la zona de la pregunta (D.24.4) y el interruptor de D.24.1.
+
+*Enmienda del 2026-12-19, tras revisar T1 en el navegador:* la respuesta de la página usa dos
+composiciones. Desde 840 px, la grilla de cuatro columnas con encabezados; por debajo, la fila de
+dos líneas del mockup de 320 px (nombre y lote arriba; símbolo y riesgo real abajo; copiar como
+botón de icono con el mismo nombre accesible). Con la grilla ancha en contenedores angostos, la
+columna del nombre quedaba en unos 40 px.
 
 ### D.24.8 — Tests
 

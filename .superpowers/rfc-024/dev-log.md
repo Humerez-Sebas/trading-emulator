@@ -45,3 +45,14 @@ excluded account; no-broker subline; explicit table roles; native radios; `base-
 - lotaje-view.accounts.spec.ts — totalLine in 4 tests — same wording change
 - lotaje-view.companion-c.spec.ts — «the page DOM is unchanged» ×3 — PAGE_* baselines re-pinned: method radios, copy cue span, footer wording, answer head div (test names kept)
 - lotaje-view.copy-targeting.spec.ts — «the page host renders no check glyph in its rows» → «…carries the check glyph in each row cue, with the visible «Copiar» word»
+
+### T1 browser review (orchestrator, headless Edge harness — localhost needs the owner's login)
+
+Real mount() DOM + real stylesheets, dark and light, containers 320–872. Found: wide 4-track grid
+from 560 starves the name track (~40 px at 560, truncation at 640; heads/footer wrap); at 320 names
+break mid-word and sublines wrap word by word; copied state grows the row at 320 (130 → 165 px);
+muted text on the answer card surface below 4.5:1 (both themes); question zone still the old icon
+tiles, not the spec's 32 px segmented; title clipped by the launcher at 320/400. Light theme and
+the copied tint/«Copiado» pill otherwise render correctly. Sent back to the T1 implementer with
+the harness (`zz-rfc024-dump.spec.ts`, temporary, never committed). D.24.7 amended: wide grid only
+from 840 px; the single view changes only in the shared question zone and the D.24.1 switch.
