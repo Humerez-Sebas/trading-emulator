@@ -52,7 +52,9 @@ fijo.
 
 La respuesta tiene encabezados de columna («Cuenta · símbolo en su broker», «Riesgo real», «Lote»).
 Bajo cada nombre va «Broker · SÍMBOLO» y, si el riesgo de esa cuenta es en dólares, «· riesgo fijo
-$150». El copiado es un botón visible «Copiar» que pasa a «Copiado»; la fila copiada se resalta.
+$150». El copiado es un botón visible «Copiar» que pasa a «Copiado»; la fila copiada se resalta. Un clic en
+cualquier parte de la fila copia lo mismo que el botón (no si se está seleccionando texto); el botón es el único
+control de teclado de la fila.
 El pie dice «Riesgo total · N cuentas activas». Distancia | Precios usa radios nativos.
 
 ### D.24.5 — Editor de cuentas
@@ -101,7 +103,7 @@ antes y después). Ninguna aserción sobre cálculo, copiado o persistencia se t
 | Decisión | Qué dice hoy | Con RFC-024 |
 | :--- | :--- | :--- |
 | RFC-022 D.22.4 | Respuesta sin encabezados; editor como lista con encabezado decorativo; pie «N cuentas» | Enmendada por D.24.4 y D.24.5 |
-| RFC-022 D.22.7 | Cada fila copia su cifra; la cifra es el botón | Enmendada en la página: la cifra queda fuera del botón y copia solo el botón «Copiar» (D.24.4), así que hacer clic en la cifra ya no copia. Payload, atajos y nombres accesibles se mantienen. En la mini, la fila entera sigue siendo el botón |
+| RFC-022 D.22.7 | Cada fila copia su cifra; la cifra es el botón | Enmendada en la página: la cifra queda fuera del botón «Copiar» (D.24.4), pero un clic en cualquier parte de la fila copia, igual que en la mini (pedido del owner, 2026-12-20). El botón sigue siendo el único control de teclado de la fila. Payload, atajos y nombres accesibles se mantienen. En la mini, la fila entera sigue siendo el botón |
 | RFC-022 D.22.8 | Mini: nombre · riesgo · lote; tres densidades; sin textos de atajos | Enmendada por D.24.6; densidades y «sin textos de atajos» se mantienen. En la lista compacta, una cuenta con broker ya no muestra su riesgo en dólares |
 | RFC-023 D.23.6 | Broker en una línea suelta bajo el selector; respuesta «Broker · símbolo» solo con broker | Enmendada por D.24.4 y D.24.5 |
 | RFC-023 D.23.7 | `<select>` nativo, sin listbox propio | Se mantiene; `appearance: base-select` es el mismo `<select>` |

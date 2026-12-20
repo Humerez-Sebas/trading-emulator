@@ -157,3 +157,16 @@ Editor heads: `white-space: nowrap` + `vertical-align: middle` (aligns «Incluir
 broker 182 → 168 px (fixed total unchanged, name column unchanged). Orchestrator re-rendered 840 dark: heads on one
 line and aligned, selects and 24-char name whole. Implementer gates: tsc 0/0, ng test 3082/3082 exit 0, lint 0,
 format 0, build 0.
+
+## Owner fix (2026-12-20) — whole page row copies (`5df54b5`)
+
+Owner: «cualquier parte de las filas para copiar el lotaje en la página de calculadora sirve para copiar, no solo el
+botón. similar a lo que hace la minicalculadora. luego está todo bien». A primary click anywhere on a page answer row
+with a figure delegates to that row's «Copiar» button (one path: payload, «Copiado», tint, timer, failure line); ignored
+on the button itself (no double copy), on the feedback span, for non-primary clicks and while a text selection sits in
+the row. No tabindex/role on the row; the button stays the only focusable control. Hover (`--surface-3`, inside
+`@media (hover: hover)`) and `cursor: pointer` keyed on `:has(.lotaje-copy-action)` so the page DOM baselines stay
+identical (the implementer first added a marker class, saw it break the two companion-c page snapshots, and dropped it
+under the STOP rule). 11 new tests (`lotaje-view.page-row-click.spec.ts`), no rewritten assertions; lotaje-pagina.css
+8 200 B. RFC D.24.4 and the §4 D.22.7 row updated. Implementer gates: tsc 0/0, ng test 222 files / 3093 exit 0, lint 0,
+format 0, build 0.
