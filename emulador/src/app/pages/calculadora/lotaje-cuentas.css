@@ -367,16 +367,19 @@
   font-weight: var(--weight-medium);
   color: var(--text);
   text-align: left;
-  vertical-align: bottom;
+  /* One line per head, all on the same line: the «Incluir» head holds a 24 px target, so the
+     row centres its cells instead of sitting them on the bottom edge. */
+  white-space: nowrap;
+  vertical-align: middle;
 }
 .lotaje-th--include {
   width: 68px;
 }
 .lotaje-th--broker {
-  width: 182px;
+  width: 168px;
 }
 .lotaje-th--balance {
-  width: 82px;
+  width: 96px;
   text-align: right;
 }
 .lotaje-th--risk {
