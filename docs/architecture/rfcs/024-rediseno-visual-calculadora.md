@@ -1,0 +1,101 @@
+# RFC-024: Rediseño visual de la calculadora (página, editor de cuentas y mini calculadora)
+
+| Campo | Valor |
+| :--- | :--- |
+| **Estado** | **EN CURSO (2026-12-19)** — rama `feature/ui-mockups-calculadora`, apilada sobre RFC-023 (PR #77). Bitácora: `.superpowers/rfc-024/dev-log.md`. |
+| **Fecha** | 2026-12-19 |
+| **Bloque** | Producto — fuera de la secuencia Mastery Block |
+| **Documentos Rectores** | [PHILOSOPHY.md](../../engineering/PHILOSOPHY.md), [RFC-022](./022-calculadora-multicuenta.md), [RFC-023](./023-broker-por-cuenta-y-riesgo-usd.md), [DESIGN_SYSTEM.md](../../../DESIGN_SYSTEM.md) |
+| **Modifica** | RFC-022 D.22.4, D.22.7 y D.22.8; RFC-023 D.23.6 y D.23.7 (solo presentación; ningún cálculo cambia) |
+| **Especificación** | `.superpowers/rfc-024/brief.md` (especificación del owner, traducción a tokens y reparto en tareas) |
+| **Mockups** | `.superpowers/rfc-024/mockups-duet/` (hechos en Claude Duet a partir de la investigación de patrones) |
+| **Decisiones** | D.24.1 – D.24.8 |
+
+---
+
+## 1. Veredicto
+
+La calculadora cambia de forma, no de cálculo. La página muestra la respuesta con encabezados y un
+botón «Copiar» visible; el editor de cuentas pasa a ser una tabla con una casilla maestra y un
+contador en vivo; la mini calculadora gana el símbolo del broker en cada fila. Todas las cifras,
+mensajes, atajos y datos guardados siguen iguales.
+
+## 2. Motivación
+
+Tras RFC-023 el owner pidió (2026-12-19) que elegir el broker y elegir las cuentas activas «se vea
+más bonito», investigado contra buenas prácticas actuales. La investigación y los mockups se
+hicieron en Claude Duet; el owner entregó la especificación resultante y pidió aplicarla con los
+tokens del emulador o sus equivalentes, no con los colores fijos de la especificación.
+
+## 3. Decisiones
+
+### D.24.1 — El riesgo se elige con un interruptor % | $
+
+Opción A de la pasada de diseño de RFC-023, elegida por el owner el 2026-12-19: una sola pista con
+la unidad elegida como pastilla rellena. Mismo control (`radiogroup`), mismo comportamiento: cambiar
+de unidad nunca borra el otro valor (P4).
+
+### D.24.2 — Tokens del emulador, sin tokens nuevos
+
+Los colores de la especificación se traducen a los tokens registrados (`DESIGN.md`,
+`DESIGN_SYSTEM.md` §2.1); la tabla está en el brief. No se agrega ningún token: hacerlo exige el
+procedimiento de `DESIGN_SYSTEM.md` §6.4. El tema claro sigue funcionando, porque nada usa un color
+fijo.
+
+### D.24.3 — Dos reglas del owner
+
+1. El tamaño de contrato (×1, ×10) no se muestra en ningún lugar. Solo el símbolo y el riesgo.
+2. Debajo de la respuesta no hay ningún mensaje sobre cuentas excluidas. Incluir o excluir se hace
+   solo desde «Editar cuentas».
+
+### D.24.4 — Página en reposo
+
+La respuesta tiene encabezados de columna («Cuenta · símbolo en su broker», «Riesgo real», «Lote»).
+Bajo cada nombre va «Broker · SÍMBOLO» y, si el riesgo de esa cuenta es en dólares, «· riesgo fijo
+$150». El copiado es un botón visible «Copiar» que pasa a «Copiado»; la fila copiada se resalta.
+El pie dice «Riesgo total · N cuentas activas». Distancia | Precios usa radios nativos.
+
+### D.24.5 — Editor de cuentas
+
+Una tabla con semántica de tabla, también cuando sus filas se apilan como tarjetas por debajo de
+840 px. Una casilla maestra con tres estados incluye o excluye todas las cuentas; un contador en
+vivo dice cuántas están activas y el riesgo total. Una cuenta excluida sigue editable y su celda
+«Riesgo · $» dice «Excluida»; no se atenúa como si estuviera deshabilitada. El modo de riesgo se
+llama «Mismo para todas | Por cuenta». Cada opción del broker lleva su símbolo («Exness · US30m»);
+el `<select>` sigue siendo nativo y usa `appearance: base-select` donde el navegador lo soporta.
+Junto a «Agregar cuenta» se lee «5 de 8 cuentas».
+
+### D.24.6 — Mini calculadora
+
+La cabecera muestra cuántas cuentas están activas cuando alguna está excluida, porque la mini solo
+lista las activas. Cada fila muestra el broker, el símbolo y el riesgo; en la lista compacta (5 a 8
+cuentas), el símbolo gana al riesgo cuando no entran los dos. La fila copiada se resalta con un
+fondo y una barra a la izquierda. Las tres densidades de RFC-022 (tarjetas, filas cómodas, lista
+compacta) se mantienen.
+
+### D.24.7 — Lo que no cambia
+
+Cálculo, payload del copiado, atajos (`Alt+1`…`Alt+8`, `Enter`), nombres accesibles de copiado,
+persistencia y su clave, y la vista con una sola cuenta salvo el interruptor de D.24.1.
+
+### D.24.8 — Tests
+
+El owner pidió seguir con la especificación (2026-12-19). Las aserciones existentes que fijan lo que
+esta especificación reemplaza se reescriben, y cada una queda anotada en la bitácora (archivo, test,
+antes y después). Ninguna aserción sobre cálculo, copiado o persistencia se toca.
+
+## 4. Barrido de decisiones congeladas
+
+| Decisión | Qué dice hoy | Con RFC-024 |
+| :--- | :--- | :--- |
+| RFC-022 D.22.4 | Respuesta sin encabezados; editor como lista con encabezado decorativo; pie «N cuentas» | Enmendada por D.24.4 y D.24.5 |
+| RFC-022 D.22.7 | Cada fila copia su cifra; la cifra es el botón | Se mantiene; el botón pasa a decir «Copiar» (D.24.4) |
+| RFC-022 D.22.8 | Mini: nombre · riesgo · lote; tres densidades; sin textos de atajos | Enmendada por D.24.6; densidades y «sin textos de atajos» se mantienen |
+| RFC-023 D.23.6 | Broker en una línea suelta bajo el selector; respuesta «Broker · símbolo» solo con broker | Enmendada por D.24.4 y D.24.5 |
+| RFC-023 D.23.7 | `<select>` nativo, sin listbox propio | Se mantiene; `appearance: base-select` es el mismo `<select>` |
+| RFC-022 D.22.9, RFC-023 D.23.8 | Fuera de alcance | Sin cambios; tampoco hay conversor de puntos MT5 |
+
+## 5. Fuera de alcance
+
+El cambio global de `--text-muted` y cualquier token nuevo; el selector de activo (los mockups lo
+incluyen, pero la especificación no lo pide); el kernel.

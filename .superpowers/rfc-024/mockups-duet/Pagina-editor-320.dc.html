@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Calculadora, editor de cuentas, 320 px</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#000}
+*{box-sizing:border-box}
+.lbl{font-size:11px;font-weight:500;color:#8a8d98;margin:0}
+.fld{height:36px;width:100%;background:#000;border:1px solid #666975;border-radius:6px;color:#d1d4dc;font:500 14px Inter,sans-serif;font-variant-numeric:tabular-nums;padding:0 10px;min-width:0}
+.sel{appearance:none;-webkit-appearance:none;padding-right:30px}
+.btn{height:36px;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:0 12px;border-radius:6px;border:1px solid #666975;background:transparent;color:#d1d4dc;font:500 13px Inter,sans-serif;white-space:nowrap}
+.ib{width:36px;height:36px;flex:none;display:inline-flex;align-items:center;justify-content:center;border-radius:6px;border:0;background:transparent;color:#8a8d98}
+.seg{display:inline-flex;border:1px solid #666975;border-radius:6px;overflow:hidden;height:36px;flex:none}
+.seg label{display:flex;align-items:center;justify-content:center;min-width:28px;padding:0 6px;font:500 13px Inter,sans-serif;color:#8a8d98}
+.seg label:has(input:checked){background:#2962ff;color:#fff;font-weight:600}
+.seg input{position:absolute;opacity:0;width:1px;height:1px}
+.cb{display:inline-flex;align-items:center;cursor:pointer}
+.cb input{width:18px;height:18px;margin:0;flex:none;accent-color:#2962ff}
+.n{font-variant-numeric:tabular-nums}
+.k10{font-weight:600;color:#fff;border:1px solid #d1d4dc;border-radius:4px;padding:0 4px}
+.f2{display:flex;flex-direction:column;gap:4px}
+</style>
+</helmet>
+<div style="width: 320px; min-height: 1500px; background: #0a0a0a; color: #d1d4dc; font: 400 13px/1.5 Inter, system-ui, sans-serif; padding: 16px; display: flex; flex-direction: column; gap: 14px">
+  <div style="display: flex; align-items: center; justify-content: space-between">
+    <p style="margin: 0; font-size: 16px; font-weight: 600; color: #fff">Editar cuentas</p>
+    <button class="btn" type="button" style="color: #fff; background: #2962ff; border-color: #2962ff">Listo</button>
+  </div>
+  <div class="seg" role="radiogroup" aria-label="Modo de riesgo" style="width: 100%">
+    <label style="flex: 1"><input type="radio" name="mo3">Mismo para todas</label>
+    <label style="flex: 1"><input type="radio" name="mo3" checked="checked">Por cuenta</label>
+  </div>
+  <div style="position: sticky; top: 0; z-index: 1; background: #0a0a0a; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 0; border-top: 1px solid #222; border-bottom: 1px solid #222">
+    <label class="cb" style="gap: 10px; min-height: 36px; color: #d1d4dc; font-weight: 500"><input type="checkbox" ref="{{ setMixed }}">Incluir todas</label>
+    <p role="status" aria-live="polite" class="n" style="margin: 0; font-size: 12px; text-align: right; line-height: 1.35"><span style="color: #fff; font-weight: 600">4 de 5 activas</span><br><span style="color: #8a8d98">total </span><span style="color: #fff; font-weight: 600">$2245.50</span></p>
+  </div>
+    <div style="border: 1px solid #333; background: #000; border-radius: 10px; padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 10px">
+      <div style="display: flex; align-items: center; gap: 4px">
+        <label class="cb" style="flex: 1; justify-content: flex-start; gap: 10px; min-height: 36px; min-width: 0"><input type="checkbox" checked="checked"><span style="color: #fff; font-weight: 500; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">FTMO 100k</span></label>
+        <button class="ib" type="button" aria-label="Quitar FTMO 100k"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+      </div>
+      <div class="f2">
+        <span style="position: relative; display: block"><select class="fld sel" aria-label="Broker de FTMO 100k" style=""><option>Sin broker</option><option selected="selected">FTMO · US30.cash</option></select><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#8a8d98" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="position: absolute; right: 10px; top: 11px; pointer-events: none"><path d="M6 9l6 6 6-6"></path></svg></span>
+      </div>
+      <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+        <div class="f2"><span class="lbl">Tamaño · USD</span><input class="fld n" value="100000" aria-label="Tamaño de FTMO 100k" style="text-align: right;"></div>
+        <div class="f2"><span class="lbl">Riesgo</span><div style="display: flex; gap: 4px"><input class="fld n" value="1" aria-label="Riesgo de FTMO 100k" style="text-align: right;"><div class="seg" role="radiogroup" aria-label="Unidad del riesgo de FTMO 100k"><label><input type="radio" name="q1" checked="checked">%</label><label><input type="radio" name="q1">$</label></div></div></div>
+      </div>
+      <div style="display: flex; justify-content: space-between; align-items: baseline; border-top: 1px solid #1c1c1c; padding-top: 8px"><span class="lbl">Riesgo · $</span><span class="n" style="color: #d1d4dc">$1000.00</span></div>
+    </div>
+    <div style="border: 1px solid #333; background: #000; border-radius: 10px; padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 10px">
+      <div style="display: flex; align-items: center; gap: 4px">
+        <label class="cb" style="flex: 1; justify-content: flex-start; gap: 10px; min-height: 36px; min-width: 0"><input type="checkbox" checked="checked"><span style="color: #fff; font-weight: 500; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">FundedNext 100k</span></label>
+        <button class="ib" type="button" aria-label="Quitar FundedNext 100k"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+      </div>
+      <div class="f2">
+        <span style="position: relative; display: block"><select class="fld sel" aria-label="Broker de FundedNext 100k" style=""><option>Sin broker</option><option selected="selected">FundedNext · US30</option></select><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#8a8d98" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="position: absolute; right: 10px; top: 11px; pointer-events: none"><path d="M6 9l6 6 6-6"></path></svg></span>
+      </div>
+      <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+        <div class="f2"><span class="lbl">Tamaño · USD</span><input class="fld n" value="100000" aria-label="Tamaño de FundedNext 100k" style="text-align: right;"></div>
+        <div class="f2"><span class="lbl">Riesgo</span><div style="display: flex; gap: 4px"><input class="fld n" value="0.5" aria-label="Riesgo de FundedNext 100k" style="text-align: right;"><div class="seg" role="radiogroup" aria-label="Unidad del riesgo de FundedNext 100k"><label><input type="radio" name="q2" checked="checked">%</label><label><input type="radio" name="q2">$</label></div></div></div>
+      </div>
+      <div style="display: flex; justify-content: space-between; align-items: baseline; border-top: 1px solid #1c1c1c; padding-top: 8px"><span class="lbl">Riesgo · $</span><span class="n" style="color: #d1d4dc">$500.00</span></div>
+    </div>
+    <div style="border: 1px solid #333; background: #000; border-radius: 10px; padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 10px">
+      <div style="display: flex; align-items: center; gap: 4px">
+        <label class="cb" style="flex: 1; justify-content: flex-start; gap: 10px; min-height: 36px; min-width: 0"><input type="checkbox" checked="checked"><span style="color: #fff; font-weight: 500; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">The5ers 60k</span></label>
+        <button class="ib" type="button" aria-label="Quitar The5ers 60k"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+      </div>
+      <div class="f2">
+        <span style="position: relative; display: block"><select class="fld sel" aria-label="Broker de The5ers 60k" style=""><option>Sin broker</option><option selected="selected">The5ers · US30</option></select><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#8a8d98" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="position: absolute; right: 10px; top: 11px; pointer-events: none"><path d="M6 9l6 6 6-6"></path></svg></span>
+      </div>
+      <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+        <div class="f2"><span class="lbl">Tamaño · USD</span><input class="fld n" value="60000" aria-label="Tamaño de The5ers 60k" style="text-align: right;"></div>
+        <div class="f2"><span class="lbl">Riesgo</span><div style="display: flex; gap: 4px"><input class="fld n" value="1" aria-label="Riesgo de The5ers 60k" style="text-align: right;"><div class="seg" role="radiogroup" aria-label="Unidad del riesgo de The5ers 60k"><label><input type="radio" name="q3" checked="checked">%</label><label><input type="radio" name="q3">$</label></div></div></div>
+      </div>
+      <div style="display: flex; justify-content: space-between; align-items: baseline; border-top: 1px solid #1c1c1c; padding-top: 8px"><span class="lbl">Riesgo · $</span><span class="n" style="color: #d1d4dc">$600.00</span></div>
+    </div>
+    <div style="border: 1px solid #2a2a2a; background: #050505; border-radius: 10px; padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 10px">
+      <div style="display: flex; align-items: center; gap: 4px">
+        <label class="cb" style="flex: 1; justify-content: flex-start; gap: 10px; min-height: 36px; min-width: 0"><input type="checkbox"><span style="color: #fff; font-weight: 500; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Audacity 25k</span></label>
+        <button class="ib" type="button" aria-label="Quitar Audacity 25k"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+      </div>
+      <div class="f2">
+        <span style="position: relative; display: block"><select class="fld sel" aria-label="Broker de Audacity 25k" style=" color: #8a8d98;"><option>Sin broker</option><option selected="selected">Audacity · DJ30</option></select><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#8a8d98" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="position: absolute; right: 10px; top: 11px; pointer-events: none"><path d="M6 9l6 6 6-6"></path></svg></span>
+      </div>
+      <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+        <div class="f2"><span class="lbl">Tamaño · USD</span><input class="fld n" value="25000" aria-label="Tamaño de Audacity 25k" style="text-align: right; color: #8a8d98;"></div>
+        <div class="f2"><span class="lbl">Riesgo</span><div style="display: flex; gap: 4px"><input class="fld n" value="1" aria-label="Riesgo de Audacity 25k" style="text-align: right; color: #8a8d98;"><div class="seg" role="radiogroup" aria-label="Unidad del riesgo de Audacity 25k"><label><input type="radio" name="q4" checked="checked">%</label><label><input type="radio" name="q4">$</label></div></div></div>
+      </div>
+      <div style="display: flex; justify-content: space-between; align-items: baseline; border-top: 1px solid #1c1c1c; padding-top: 8px"><span class="lbl">Riesgo · $</span><span style="color: #fff; font-weight: 600">Excluida</span></div>
+    </div>
+    <div style="border: 1px solid #333; background: #000; border-radius: 10px; padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 10px">
+      <div style="display: flex; align-items: center; gap: 4px">
+        <label class="cb" style="flex: 1; justify-content: flex-start; gap: 10px; min-height: 36px; min-width: 0"><input type="checkbox" checked="checked"><span style="color: #fff; font-weight: 500; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Exness personal</span></label>
+        <button class="ib" type="button" aria-label="Quitar Exness personal"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+      </div>
+      <div class="f2">
+        <span style="position: relative; display: block"><select class="fld sel" aria-label="Broker de Exness personal" style=""><option>Sin broker</option><option selected="selected">Exness · US30m</option></select><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#8a8d98" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="position: absolute; right: 10px; top: 11px; pointer-events: none"><path d="M6 9l6 6 6-6"></path></svg></span>
+      </div>
+      <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+        <div class="f2"><span class="lbl">Tamaño · USD</span><input class="fld n" value="3000" aria-label="Tamaño de Exness personal" style="text-align: right;"></div>
+        <div class="f2"><span class="lbl">Riesgo</span><div style="display: flex; gap: 4px"><input class="fld n" value="150" aria-label="Riesgo de Exness personal" style="text-align: right;"><div class="seg" role="radiogroup" aria-label="Unidad del riesgo de Exness personal"><label><input type="radio" name="q5">%</label><label><input type="radio" name="q5" checked="checked">$</label></div></div></div>
+      </div>
+      <div style="display: flex; justify-content: space-between; align-items: baseline; border-top: 1px solid #1c1c1c; padding-top: 8px"><span class="lbl">Riesgo · $</span><span class="n" style="color: #d1d4dc">$150.00</span></div>
+    </div>
+  <button type="button" class="btn" style="border-style: dashed; width: 100%">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>
+    Agregar cuenta
+  </button>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":320,"height":1500}}'>
+class Component extends DCLogic {
+renderVals() {
+return { setMixed: (el) => { if (el) el.indeterminate = true; } };
+}
+}
+</script>
+</body>
+</html>
