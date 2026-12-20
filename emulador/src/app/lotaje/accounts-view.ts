@@ -1426,6 +1426,23 @@ function buildAnswerRow(doc: Document, row: AccountRow, deps: MultiAnswerDeps): 
   figure.append(content, copyAction, feedback);
   item.append(figure);
 
+  // Clickable row: a primary click anywhere on the row delegates to the row's own button, so
+  // there is one code path and one accessible control (no role, no tabindex on the row, and no
+  // marker class: the page DOM is pinned, so the CSS keys on :has(.lotaje-copy-action)).
+  // A click on the button itself (it bubbles here) or on the failure line is left alone, and
+  // so is a click that ends a text selection inside the row.
+  item.addEventListener('click', (event) => {
+    if (event.button !== 0) return;
+    const target = event.target as Node | null;
+    if (target !== null && (copyAction.contains(target) || feedback.contains(target))) return;
+    const selection = doc.getSelection();
+    if (selection !== null && !selection.isCollapsed && selection.toString() !== '') {
+      const anchor = selection.anchorNode;
+      if (anchor !== null && item.contains(anchor)) return;
+    }
+    copyAction.click();
+  });
+
   // The min-lot/rounding warning ACCOMPANIES the figure, never replaces it.
   if (d.minLotWarning !== null) {
     const warning = doc.createElement('p');

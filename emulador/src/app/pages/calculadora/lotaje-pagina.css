@@ -111,6 +111,16 @@
 .lotaje-answer-row--copied {
   background: var(--accent-subtle);
 }
+/* A click anywhere on a figure row copies (the button stays the one control): show it. */
+.lotaje-answer-rows--page .lotaje-answer-row:has(.lotaje-copy-action) {
+  cursor: pointer;
+}
+@media (hover: hover) {
+  .lotaje-answer-rows--page
+    .lotaje-answer-row:has(.lotaje-copy-action):not(.lotaje-answer-row--copied):hover {
+    background: var(--surface-3);
+  }
+}
 /* The row's live region stays in the tree but is visually hidden (the visible «Copiado» is
    the button's own cue); a copy FAILURE has no `--copied` class and its message is shown. */
 .lotaje-answer-rows--page .lotaje-copy-feedback {
