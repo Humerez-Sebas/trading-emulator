@@ -155,8 +155,20 @@ truncated history.
 
 `mt5_common.calentar_historial` (`symbol_select` + retried `copy_rates_from_pos`, which
 *is* what forces the sync) now runs once before the first range copy in
-`iter_rango_troceado`, so every caller is covered. Afterwards coverage is verified
-against the terminal's own newest bar: short by >24 h raises `HistorialTruncado` (the
+`iter_rango_troceado`, so every caller is covered.
+
+A first answer from `copy_rates_from_pos` is **not** proof the sync finished. With an
+old local cache it instantly returns that cache's last bar while the download is still
+in flight. On 2026-12-19 NAS100/SP500 had a June cache on the WSFunded terminal: the
+warm-up took that stale bar as done, the Nov→Dec range came back empty and the first
+pass failed with "Sin datos M1 nuevos". EURUSD, with a February cache, took 1.7 s to
+catch up. So the warm-up keeps polling until the newest bar reaches the minute of the
+last tick, within one bar of the timeframe and never less than 5 min. It gives up after
+about 60 s (120 polls × 0.5 s), returns the last bar it saw and logs a warning. With no
+tick there is nothing to compare against, so it keeps waiting too. Usually the first poll
+already passes: a never-loaded symbol syncs in about 0.2 s.
+
+After the harvest, coverage is verified against the terminal's own newest bar: short by >24 h raises `HistorialTruncado` (the
 symbol fails and is reported instead of uploading), short by >5 min only warns — with a
 large backlog the terminal serves the newest bar before the download finishes, and the
 next run completes it.

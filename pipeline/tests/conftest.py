@@ -11,6 +11,16 @@ CACHE LOCAL de la terminal; hasta que no se llama a `copy_rates_from_pos` la
 terminal no descarga el historial del servidor. Por eso el doble distingue entre
 ``barras`` (lo que el servidor puede servir) y ``cache`` (lo que devuelve el
 rango mientras el simbolo siga frio).
+
+Tambien modela el segundo defecto, el de la CACHE RANCIA: si la terminal ya tenia
+historial local viejo, `copy_rates_from_pos` devuelve AL INSTANTE la ultima vela
+de esa cache (``from_pos_rancios`` llamadas) mientras la descarga sigue en vuelo.
+Observado en vivo el 2026-12-19: EURUSD con cache de febrero respondio 02-02 16:22
+y el rango nov->dic vacio; 1,7 s despues ya estaba al dia.
+
+El tick sigue a la terminal real: un simbolo oculto no tiene tick, y uno visible
+con historial en el servidor tiene como tick su ultima vela (salvo que el test
+fije uno con ``ticks`` o lo quite con ``sin_tick``).
 """
 
 from __future__ import annotations
@@ -77,9 +87,13 @@ class FakeMT5(types.ModuleType):
         self.visible: dict[str, bool] = {}
         self.caliente: set[str] = set()
         self.ticks: dict[str, int] = {}
+        self.sin_tick: set[str] = set()
         self.maxbars = 100_000
         self.error = (1, "Success")
         self.from_pos_vacios = 0
+        # Llamadas a copy_rates_from_pos que devuelven la cache local vieja (sin
+        # calentar) antes de que llegue la sincronizacion con el servidor.
+        self.from_pos_rancios = 0
         self.rango_devuelve_none = False
         # Tope duro por simbolo: el rango nunca devuelve velas posteriores,
         # ni siquiera tras calentar (truncado que la terminal no sabe resolver).
@@ -118,7 +132,11 @@ class FakeMT5(types.ModuleType):
 
     def symbol_info_tick(self, symbol: str):
         self.llamadas.append(("symbol_info_tick", symbol))
+        if symbol in self.sin_tick:
+            return None
         t = self.ticks.get(symbol)
+        if t is None and self.visible.get(symbol) and len(self.barras.get(symbol, barras([]))):
+            t = int(self.barras[symbol]["time"][-1])
         return _Tick(t) if t is not None else None
 
     def symbol_select(self, symbol: str, enable: bool = True) -> bool:
@@ -131,6 +149,11 @@ class FakeMT5(types.ModuleType):
         if self.from_pos_vacios > 0:
             self.from_pos_vacios -= 1
             return barras([])
+        if self.from_pos_rancios > 0:
+            # Sincronizacion en vuelo: responde la cache local, sin calentar.
+            self.from_pos_rancios -= 1
+            rancias = self.cache.get(symbol, barras([]))
+            return rancias[-count:] if len(rancias) else barras([])
         # Esta es la llamada que fuerza la sincronizacion con el servidor.
         self.caliente.add(symbol)
         disponibles = self.barras.get(symbol, barras([]))
