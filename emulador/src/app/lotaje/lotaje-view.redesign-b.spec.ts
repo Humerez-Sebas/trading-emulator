@@ -255,7 +255,10 @@ describe('lotaje-view: page redesign B (RFC-022 T5)', () => {
       const head = q<HTMLElement>(perAccount, '.lotaje-accounts-head');
       expect(head.getAttribute('aria-hidden')).toBe('true');
       expect(all(perAccount, '.lotaje-accounts-head')).toHaveLength(1);
-      expect(head.textContent).toContain('Riesgo · %');
+      expect(
+        Array.from(head.querySelectorAll('.lotaje-accounts-head-cell')).map((c) => c.textContent),
+      ).toContain('Riesgo');
+      expect(head.textContent).not.toContain('%');
       expect(head.textContent).toContain('Riesgo · $');
       unmount();
 
@@ -272,7 +275,11 @@ describe('lotaje-view: page redesign B (RFC-022 T5)', () => {
       expect(editor(doc).contains(risk)).toBe(true);
       expect(risk.closest('.lotaje-account')).toBeNull();
       expect(risk.getAttribute('aria-label')).toBe('Riesgo común');
-      expect(risk.parentElement?.querySelector('.lotaje-field-suffix')?.textContent).toBe('%');
+      const unit = risk.parentElement?.querySelector('.lotaje-unit-toggle');
+      expect(unit?.getAttribute('aria-label')).toBe('Unidad del riesgo');
+      expect(unit?.querySelector('[data-risk-unit=pct]')?.getAttribute('aria-checked')).toBe(
+        'true',
+      );
     });
 
     it("per-account mode keeps #lotaje-risk inside account 1's row", () => {
@@ -301,8 +308,12 @@ describe('lotaje-view: page redesign B (RFC-022 T5)', () => {
       const row = all<HTMLElement>(doc, '.lotaje-accounts > li')[1];
       expect(all<HTMLElement>(row, '.lotaje-field-suffix').map((n) => n.textContent)).toEqual([
         'USD',
-        '%',
       ]);
+      const unit = row.querySelector('.lotaje-unit-toggle');
+      expect(unit?.getAttribute('aria-label')).toBe('Unidad del riesgo de Cuenta 2');
+      expect(unit?.querySelector('[data-risk-unit=pct]')?.getAttribute('aria-checked')).toBe(
+        'true',
+      );
     });
 
     it('the toggle is a plain button carrying its own class', () => {

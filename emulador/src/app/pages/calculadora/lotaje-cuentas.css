@@ -333,7 +333,7 @@
   white-space: nowrap;
 }
 .lotaje-shared-risk .lotaje-field {
-  width: 6.5rem;
+  width: 9.5rem;
 }
 .lotaje-accounts-foot {
   display: flex;
@@ -370,6 +370,16 @@
   display: none;
 }
 
+/* Single account, container < 400 px: size and risk each take a full row. In two columns the
+   risk input (field minus the 2 x 26 px %/$ toggle) was 40 px at 320, too narrow for «1000.00»
+   (needs ~50 px); on its own row it is ~190 px. */
+@container lotaje (width < 400px) {
+  .lotaje-summary:not(.lotaje-summary--multi) > .lotaje-summary-cell--balance,
+  .lotaje-summary:not(.lotaje-summary--multi) > .lotaje-summary-cell--risk {
+    grid-column: 1 / -1;
+  }
+}
+
 /* Narrow: the column header is hidden, so each field shows its own unit. */
 @container lotaje (width < 560px) {
   .lotaje-summary:has(> .lotaje-summary-cell--accounts) {
@@ -379,7 +389,18 @@
   .lotaje-summary:has(> .lotaje-summary-cell--accounts) > .lotaje-summary-cell--asset {
     grid-column: 1 / -1;
   }
+}
 
+/* Editor rows keep the stacked grid up to 839 px. Measured in headless Edge, real DOM and
+   stylesheets, 3 accounts (names up to 15 characters, «FundedNext» the longest broker label):
+   the single-line grid below needs a container >= 840 px to leave the name >= 132 px in
+   per-account mode; with fixed 9 rem broker + 9 rem risk tracks it left the name 0-84 px at
+   560-760 px and pushed the last tracks 18-138 px past the editor (page scroll at <= 600 px).
+   Here the name owns a whole line: 262 px at 560, 462 at 760, 541 at 839; the risk field 100 px
+   (1000.00 fits). Size and broker are capped so they do not stretch across a 700 px row.
+   Tab order = DOM order = visual order: row 1 name · requested $ · remove (the remove × stays
+   at the top right and last in the tab order, decision O9), row 2 broker, row 3 size + risk. */
+@container lotaje (width < 840px) {
   /* Editor row, two lines: check · name · requested $ · remove, then size
      (and %) under the name. The base card grid left the size field ~80 px wide
      and clipped a 6-digit value next to its unit. */
@@ -405,16 +426,40 @@
     grid-column: 4;
     grid-row: 1;
   }
-  .lotaje-accounts-editor .lotaje-account > .lotaje-field-balance {
+  .lotaje-accounts-editor .lotaje-account > .lotaje-broker-field {
     grid-column: 2 / 5;
     grid-row: 2;
+  }
+  .lotaje-accounts-editor .lotaje-account > .lotaje-field-balance {
+    grid-column: 2 / 5;
+    grid-row: 3;
   }
   .lotaje-accounts-editor .lotaje-account--risk > .lotaje-field-balance {
     grid-column: 2;
   }
   .lotaje-accounts-editor .lotaje-account > .lotaje-field-risk {
     grid-column: 3 / 5;
-    grid-row: 2;
+    grid-row: 3;
+  }
+}
+/* Below 560 the risk field (input + the 2 x 26 px %/$ toggle) spans tracks 3-4: with a 5.5 rem
+   third track its input was 44 px (base 87) and clipped «1000.00» (needs ~50 px). 6.25 rem gives
+   56 px and takes 12 px from the name (320 px: 94 to 82; 400: 174 to 162; 559: 333 to 321).
+   Shared rows have no risk field, so they keep 5.5 rem. */
+@container lotaje (width < 560px) {
+  .lotaje-accounts-editor .lotaje-account--risk {
+    grid-template-columns: 16px minmax(0, 1fr) 6.25rem 28px;
+  }
+}
+@container lotaje (min-width: 560px) and (width < 840px) {
+  /* A wider third track gives the risk field (input + unit toggle spans tracks 3-4)
+     ~100 px instead of 44, enough for «1000.00». */
+  .lotaje-accounts-editor .lotaje-account {
+    grid-template-columns: 16px minmax(0, 1fr) 9rem 28px;
+  }
+  .lotaje-accounts-editor .lotaje-account > .lotaje-field-balance,
+  .lotaje-accounts-editor .lotaje-account > .lotaje-broker-field {
+    max-width: 16rem;
   }
 }
 
@@ -424,6 +469,13 @@
     grid-auto-flow: row;
     grid-template-columns: minmax(9rem, max-content) minmax(0, 1fr);
   }
+}
+
+/* Wide: one line per account, container >= 840 px (editor content 774 px, 3 accounts). Measured:
+   name 132 px per-account / 288 px shared at 840, 164 / 320 px at 872; broker 128 px (the longest
+   label needs 116), size 136, risk 144 (input 56), requested $ 88. The broker track used to be
+   a fixed 9 rem, which starved the name below 760 px. */
+@container lotaje (min-width: 840px) {
   /* Wide: the header carries the units, so the per-field suffix goes. */
   .lotaje-accounts-editor .lotaje-account .lotaje-field-suffix {
     display: none;
@@ -431,13 +483,13 @@
   .lotaje-accounts-editor .lotaje-account,
   .lotaje-accounts-head {
     display: grid;
-    grid-template-columns: 18px minmax(0, 1fr) 8.5rem 5.5rem 28px;
+    grid-template-columns: 18px minmax(0, 1fr) minmax(7.5rem, 8rem) 8.5rem 5.5rem 28px;
     column-gap: var(--space-3);
     align-items: center;
   }
   .lotaje-accounts-editor .lotaje-account--risk,
   .lotaje-accounts-head--risk {
-    grid-template-columns: 18px minmax(0, 1fr) 8.5rem 5.5rem 5.5rem 28px;
+    grid-template-columns: 18px minmax(0, 1fr) minmax(7.5rem, 8rem) 8.5rem 9rem 5.5rem 28px;
   }
   .lotaje-accounts-editor .lotaje-account > * {
     grid-row: 1;
@@ -448,23 +500,26 @@
   .lotaje-accounts-editor .lotaje-account > .lotaje-field-account-name {
     grid-column: 2;
   }
-  .lotaje-accounts-editor .lotaje-account > .lotaje-field-balance {
+  .lotaje-accounts-editor .lotaje-account > .lotaje-broker-field {
     grid-column: 3;
   }
-  .lotaje-accounts-editor .lotaje-account > .lotaje-field-risk {
+  .lotaje-accounts-editor .lotaje-account > .lotaje-field-balance {
     grid-column: 4;
+  }
+  .lotaje-accounts-editor .lotaje-account > .lotaje-field-risk {
+    grid-column: 5;
   }
   .lotaje-accounts-editor .lotaje-account > .lotaje-account-risk-usd {
-    grid-column: 4;
+    grid-column: 5;
   }
   .lotaje-accounts-editor .lotaje-account--risk > .lotaje-account-risk-usd {
-    grid-column: 5;
+    grid-column: 6;
   }
   .lotaje-accounts-editor .lotaje-account > .lotaje-account-remove {
-    grid-column: 5;
+    grid-column: 6;
   }
   .lotaje-accounts-editor .lotaje-account--risk > .lotaje-account-remove {
-    grid-column: 6;
+    grid-column: 7;
   }
   .lotaje-accounts-head {
     padding: 0 0 var(--space-1);
@@ -616,4 +671,135 @@
   font-weight: var(--weight-semibold);
   color: var(--text);
   text-align: right;
+}
+
+/* ============================================================
+   RFC-023 (D.23.1, D.23.2, D.23.6, D.23.7) — broker per account and the
+   %/$ unit of each risk field. Every rule hangs off a class only the page
+   builds (the companion carries neither the broker select nor the unit
+   control), and it all lives here, never in `calculadora-page.component.css`.
+   ============================================================ */
+
+/* Broker: a native <select> on the field's own surface. */
+.lotaje-broker-field {
+  display: flex;
+  min-width: 0;
+}
+.lotaje-broker-select {
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+  padding: var(--space-2) var(--space-3);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-sm);
+  cursor: pointer;
+  transition:
+    border-color var(--duration-fast) var(--ease-out),
+    box-shadow var(--duration-fast) var(--ease-out);
+}
+.lotaje-broker-select:hover {
+  border-color: var(--border-strong);
+}
+.lotaje-broker-select:focus-visible {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: var(--ring);
+}
+/* The broker's name for the instrument: information, not a control. */
+.lotaje-broker-symbol {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+.lotaje-broker-symbol[hidden] {
+  display: none;
+}
+.lotaje-answer-broker {
+  display: block;
+  font-size: var(--text-2xs);
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Single account: the broker cell sits right after the asset. */
+.lotaje-summary-cell--broker {
+  grid-column: 1 / -1;
+}
+/* Single account, full page: two rows. Row 1 = asset · broker · size, row 2 = risk
+   (with its %/$ unit toggle) · risk in USD, so the risk field gets two thirds of the row.
+   Visual order = DOM order. The old five tracks left `#lotaje-risk` 0-45 px wide between
+   560 and 800 px (51-128 px before RFC-023) and clipped the size («10000» read «1000») and
+   the broker («Exness» read «Exnes»). Measured now (input widths, balance «100000», risk
+   «1000.00»): #lotaje-risk 224 px at 560, 277 at 640, 331 at 720, 432 at 872; size 83 / 110 /
+   137 / 187; broker select 139 / 166 / 192 / 243 («FundedNext» needs 116). */
+@container lotaje (min-width: 560px) {
+  .lotaje-summary-cell--broker {
+    grid-column: auto;
+  }
+  .lotaje-summary:not(.lotaje-summary--multi) {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  .lotaje-summary:not(.lotaje-summary--multi) > .lotaje-summary-cell--asset,
+  .lotaje-summary:not(.lotaje-summary--multi) > .lotaje-summary-cell--broker,
+  .lotaje-summary:not(.lotaje-summary--multi) > .lotaje-summary-cell--balance {
+    grid-column: span 2;
+  }
+  .lotaje-summary:not(.lotaje-summary--multi) > .lotaje-summary-cell--risk {
+    grid-column: span 4;
+    border-left: 0;
+  }
+  .lotaje-summary:not(.lotaje-summary--multi) > .lotaje-summary-cell--risk-usd {
+    grid-column: span 2;
+  }
+  .lotaje-summary:not(.lotaje-summary--multi) > .lotaje-summary-cell--risk,
+  .lotaje-summary:not(.lotaje-summary--multi) > .lotaje-summary-cell--risk-usd {
+    margin-top: var(--space-2);
+    padding-top: var(--space-3);
+    border-top: 1px solid var(--border);
+  }
+}
+
+/* Risk unit: two compact options inside the field, like the mode control.
+   Selection is never colour alone: `aria-checked`, a filled surface, a heavier label. */
+.lotaje-unit-toggle {
+  display: inline-flex;
+  flex: none;
+  gap: 2px;
+}
+.lotaje-unit-option {
+  appearance: none;
+  min-width: 26px;
+  min-height: 26px;
+  padding: 0 var(--space-1);
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+  font: inherit;
+  font-size: var(--text-xs);
+  cursor: pointer;
+  transition:
+    background var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+.lotaje-unit-option:hover {
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+.lotaje-unit-option:focus-visible {
+  outline: none;
+  box-shadow: var(--ring);
+}
+.lotaje-unit-option--selected {
+  background: var(--accent-subtle);
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: var(--weight-semibold);
 }
