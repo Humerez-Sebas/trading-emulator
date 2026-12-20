@@ -392,7 +392,20 @@
 
 /* ---- contrast: small text on the page surfaces reaches 4.5:1 in both themes ---- */
 .lotaje-zone--question .lotaje-label,
-.lotaje-zone--question .lotaje-field-suffix {
+.lotaje-zone--question .lotaje-field-suffix,
+.lotaje-zone--context .lotaje-label,
+.lotaje-zone--context .lotaje-broker-symbol,
+.lotaje-zone--context .lotaje-field-suffix,
+.lotaje-zone--context .lotaje-risk-usd,
+.lotaje-zone--context .lotaje-add-account,
+.lotaje-zone--answer .lotaje-lots-label,
+.lotaje-zone--answer .lotaje-result-hint,
+.lotaje-zone--answer .lotaje-result-note {
+  color: var(--text);
+}
+/* The asset mark is 9 px text on a tint of its tone: the tone coloured the glyph (3.5:1); the
+   tint keeps the identity and the glyph takes the body colour. */
+.lotaje-zone--context .lotaje-asset-mark {
   color: var(--text);
 }
 .lotaje-companion-trigger {
