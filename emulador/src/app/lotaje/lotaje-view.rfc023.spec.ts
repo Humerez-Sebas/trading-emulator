@@ -324,7 +324,7 @@ describe('lotaje-view: broker and risk unit on the page (RFC-023 T3)', () => {
   describe('several accounts', () => {
     it('every editor row has its own broker select and, per account, a unit control', () => {
       const doc = mountPage(US30, multi());
-      const rows = all<HTMLElement>(doc, '.lotaje-accounts > li');
+      const rows = all<HTMLElement>(doc, '.lotaje-accounts .lotaje-account');
       expect(rows).toHaveLength(2);
       expect(all(rows[0], 'select')).toHaveLength(1);
       expect(rows[0].querySelector('select')?.getAttribute('aria-label')).toBe(
@@ -343,16 +343,16 @@ describe('lotaje-view: broker and risk unit on the page (RFC-023 T3)', () => {
 
     it('the column head adds «Broker» once, after «Cuenta», and the risk caption drops «%»', () => {
       const doc = mountPage(US30, multi());
-      const captions = all(doc, '.lotaje-accounts-head-cell').map(textOf);
-      expect(captions).toEqual(['Cuenta', 'Broker', 'Tamaño · USD', 'Riesgo', 'Riesgo · $']);
+      // RFC-024: the captions are the table's `th` (the first, «Incluir», holds the master
+      // checkbox; the last, «Quitar», is visually hidden).
+      const captionsOf = (d: Document) =>
+        all(d, '.lotaje-accounts th')
+          .filter((th) => !th.matches('.lotaje-th--include, .lotaje-th--remove'))
+          .map(textOf);
+      expect(captionsOf(doc)).toEqual(['Cuenta', 'Broker', 'Tamaño · USD', 'Riesgo', 'Riesgo · $']);
       unmount();
       const shared = mountPage(US30, multi({ riskMode: 'shared' }));
-      expect(all(shared, '.lotaje-accounts-head-cell').map(textOf)).toEqual([
-        'Cuenta',
-        'Broker',
-        'Tamaño · USD',
-        'Riesgo · $',
-      ]);
+      expect(captionsOf(shared)).toEqual(['Cuenta', 'Broker', 'Tamaño · USD', 'Riesgo · $']);
     });
 
     it('account 1’s select is the SAME element in the cell and in its row, never recreated', () => {

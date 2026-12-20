@@ -134,11 +134,11 @@ describe('lotaje-view: multi-account (RFC-022 T3)', () => {
     return Array.from(doc.querySelectorAll<T>(selector));
   }
 
-  const accountRows = (doc: Document) => all<HTMLElement>(doc, '.lotaje-accounts > li');
+  const accountRows = (doc: Document) => all<HTMLElement>(doc, '.lotaje-accounts .lotaje-account');
   const answerRows = (doc: Document) => all<HTMLElement>(doc, '.lotaje-answer-row');
   const figures = (doc: Document) =>
     all<HTMLElement>(doc, '.lotaje-answer-row .lotaje-lots-value').map((n) => n.textContent);
-  /** Page total (T5): «label value», e.g. `Riesgo total · 2 cuentas $1500.00`. */
+  /** Page total (T5): «label value», e.g. `Riesgo total · 2 cuentas activas $1500.00`. */
   const totalLine = (doc: Document) => {
     const total = doc.querySelector('.lotaje-answer-total');
     const label = total?.querySelector('.lotaje-answer-total-label')?.textContent;
@@ -146,8 +146,9 @@ describe('lotaje-view: multi-account (RFC-022 T3)', () => {
     return `${label} ${value}`;
   };
   const addButton = (doc: Document) => q<HTMLButtonElement>(doc, '.lotaje-add-account');
+  // RFC-024 O6: the mode options are native radios inside their label.
   const modeOption = (doc: Document, mode: 'shared' | 'per-account') =>
-    q<HTMLButtonElement>(doc, `.lotaje-mode-option[data-risk-mode="${mode}"]`);
+    q<HTMLInputElement>(doc, `.lotaje-mode-option[data-risk-mode="${mode}"] .lotaje-mode-input`);
   const rowInput = (row: HTMLElement, name: string) =>
     q<HTMLInputElement>(row, `input[data-field="${name}"]`);
 
@@ -221,9 +222,9 @@ describe('lotaje-view: multi-account (RFC-022 T3)', () => {
       const mode = q(doc, '.lotaje-mode-toggle');
       expect(mode.getAttribute('role')).toBe('radiogroup');
       expect(mode.getAttribute('aria-label')).toBe('Modo de riesgo');
-      expect(modeOption(doc, 'shared').textContent).toBe('Mismo riesgo');
-      expect(modeOption(doc, 'per-account').textContent).toBe('Riesgo por cuenta');
-      expect(modeOption(doc, 'shared').getAttribute('aria-checked')).toBe('true');
+      expect(modeOption(doc, 'shared').parentElement?.textContent).toBe('Mismo para todas');
+      expect(modeOption(doc, 'per-account').parentElement?.textContent).toBe('Por cuenta');
+      expect(modeOption(doc, 'shared').checked).toBe(true);
       expect(getMountedAccounts().extras).toEqual([
         { id: 'a1', name: 'Cuenta 2', balanceText: '', riskPctText: '1', enabled: true },
       ]);
@@ -301,7 +302,7 @@ describe('lotaje-view: multi-account (RFC-022 T3)', () => {
       mount(doc, targetWindow(), XAU, multi());
 
       expect(figures(doc)).toEqual([formatLots(2), formatLots(1)]);
-      expect(totalLine(doc)).toBe(`Riesgo total · 2 cuentas ${formatMoney(1500)}`);
+      expect(totalLine(doc)).toBe(`Riesgo total · 2 cuentas activas ${formatMoney(1500)}`);
       // No per-account % inputs in shared mode; the shared one sits in the editor (T5).
       expect(all(doc, 'input[data-field="risk"]')).toHaveLength(0);
       expect(q<HTMLElement>(doc, '.lotaje-summary-cell--risk').hidden).toBe(true);
@@ -313,7 +314,7 @@ describe('lotaje-view: multi-account (RFC-022 T3)', () => {
       mount(doc, targetWindow(), XAU, multi({ riskMode: 'per-account' }));
 
       expect(figures(doc)).toEqual([formatLots(2), formatLots(0.5)]);
-      expect(totalLine(doc)).toBe(`Riesgo total · 2 cuentas ${formatMoney(1250)}`);
+      expect(totalLine(doc)).toBe(`Riesgo total · 2 cuentas activas ${formatMoney(1250)}`);
       expect(q<HTMLElement>(doc, '.lotaje-summary-cell--risk').hidden).toBe(true);
       const [first, second] = accountRows(doc);
       expect(first.contains(q(doc, '#lotaje-risk'))).toBe(true);
@@ -354,22 +355,24 @@ describe('lotaje-view: multi-account (RFC-022 T3)', () => {
       expect(rowInput(accountRows(doc)[1], 'risk').value).toBe('0.5');
     });
 
-    it('is a radiogroup with roving tabindex and arrows that select the other mode', () => {
+    it('is a native radio group: one name, change switches, focus stays on the chosen radio (O6)', () => {
       const doc = freshDoc();
       mount(doc, targetWindow(), XAU, multi());
 
-      expect(modeOption(doc, 'shared').tabIndex).toBe(0);
-      expect(modeOption(doc, 'per-account').tabIndex).toBe(-1);
+      const shared = modeOption(doc, 'shared');
+      const perAccount = modeOption(doc, 'per-account');
+      expect(shared.type).toBe('radio');
+      expect(shared.name).toBe(perAccount.name);
+      expect(shared.checked).toBe(true);
+      expect(perAccount.checked).toBe(false);
 
-      const event = key(modeOption(doc, 'shared'), 'ArrowRight');
-      expect(event.defaultPrevented).toBe(true);
+      perAccount.click();
       expect(getMountedAccounts().riskMode).toBe('per-account');
-      expect(modeOption(doc, 'per-account').getAttribute('aria-checked')).toBe('true');
-      expect(modeOption(doc, 'per-account').tabIndex).toBe(0);
-      expect(modeOption(doc, 'shared').tabIndex).toBe(-1);
+      expect(modeOption(doc, 'per-account').checked).toBe(true);
+      expect(modeOption(doc, 'shared').checked).toBe(false);
       expect(doc.activeElement).toBe(modeOption(doc, 'per-account'));
 
-      key(modeOption(doc, 'per-account'), 'ArrowLeft');
+      modeOption(doc, 'shared').click();
       expect(getMountedAccounts().riskMode).toBe('shared');
       expect(doc.activeElement).toBe(modeOption(doc, 'shared'));
     });
@@ -399,7 +402,7 @@ describe('lotaje-view: multi-account (RFC-022 T3)', () => {
       expect(getMountedAccounts().extras[0].enabled).toBe(false);
       expect(figures(doc)).toEqual([formatLots(2)]);
       expect(answerRows(doc)).toHaveLength(1);
-      expect(totalLine(doc)).toBe(`Riesgo total · 1 cuenta ${formatMoney(1000)}`);
+      expect(totalLine(doc)).toBe(`Riesgo total · 1 cuenta activa ${formatMoney(1000)}`);
       expect(accountRows(doc)[1]).toBe(rowsBefore[1]);
       expect(doc.activeElement).toBe(check);
       expect(check.checked).toBe(false);
@@ -499,8 +502,8 @@ describe('lotaje-view: multi-account (RFC-022 T3)', () => {
       const name = rowInput(row, 'name');
       type(name, 'Fondeo B');
       expect(getMountedAccounts().extras[0].name).toBe('Fondeo B');
-      expect(q(doc, '.lotaje-answer-row .lotaje-answer-name').textContent).toBe('Cuenta 1');
-      expect(all(doc, '.lotaje-answer-name').map((n) => n.textContent)).toEqual([
+      expect(q(doc, '.lotaje-answer-row .lotaje-answer-name-text').textContent).toBe('Cuenta 1');
+      expect(all(doc, '.lotaje-answer-name-text').map((n) => n.textContent)).toEqual([
         'Cuenta 1',
         'Fondeo B',
       ]);
@@ -646,7 +649,7 @@ describe('lotaje-view: multi-account (RFC-022 T3)', () => {
       expect(rows).toHaveLength(2);
       expect(rows[1].querySelector('.lotaje-copy-action')).toBeNull();
       expect(rows[1].querySelector('.lotaje-invalid-state')?.textContent).toBeTruthy();
-      expect(totalLine(doc)).toBe(`Riesgo total · 1 cuenta ${formatMoney(1000)}`);
+      expect(totalLine(doc)).toBe(`Riesgo total · 2 cuentas activas ${formatMoney(1000)}`);
     });
 
     it('when every enabled account has the same reason, the message appears once', () => {

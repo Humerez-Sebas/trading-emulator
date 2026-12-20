@@ -1,0 +1,438 @@
+/*
+ * RFC-024 (D.24.4) — the page at rest: the account answer, the question zone and the
+ * header launcher. A SEPARATE stylesheet on purpose: `calculadora-page.component.css`
+ * sits at the 20 kB `anyComponentStyle` budget and `lotaje-cuentas.css` is close behind.
+ * Nothing here reaches the companion: every rule hangs off a class only the page builds
+ * (`--page`, `.lotaje-answer-head`, `.lotaje-method`, the launcher).
+ *
+ * Text on the answer card (`--surface-2`) is `--text` or a heavier weight of it, never
+ * `--text-muted` or `--accent` at body sizes: those pairs measure under 4.5:1 there.
+ */
+
+/* ---- the answer: stacked first (container < 840 px), the four-track grid from 840 ---- */
+.lotaje-answer-head {
+  display: none;
+}
+.lotaje-answer-rows--page .lotaje-answer-row {
+  grid-template-columns: minmax(0, 1fr) auto 44px;
+  align-items: center;
+  column-gap: var(--space-2);
+  padding: var(--space-2);
+  border-radius: var(--radius-sm);
+}
+/* The name cell dissolves in the stack so its pieces seat in the row's own grid. */
+.lotaje-answer-rows--page .lotaje-answer-name {
+  display: contents;
+}
+.lotaje-answer-name-text,
+.lotaje-answer-sub-narrow {
+  grid-column: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lotaje-answer-name-text {
+  grid-row: 1;
+  font-size: var(--text-base);
+  font-weight: var(--weight-medium);
+  color: var(--text);
+}
+.lotaje-answer-sub-narrow {
+  grid-row: 2;
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+.lotaje-answer-rows--page .lotaje-answer-broker,
+.lotaje-answer-rows--page .lotaje-answer-risk {
+  display: none;
+}
+.lotaje-answer-rows--page .lotaje-answer-risk {
+  color: var(--text);
+}
+.lotaje-answer-rows--page .lotaje-answer-figure {
+  display: contents;
+}
+.lotaje-answer-rows--page .lotaje-copy-content {
+  grid-column: 2;
+  grid-row: 1 / 3;
+  justify-self: end;
+  align-self: center;
+}
+.lotaje-answer-rows--page .lotaje-lots-value {
+  font-size: var(--text-lg);
+}
+.lotaje-answer-rows--page .lotaje-lots-label {
+  color: var(--text);
+}
+/* 44 px icon button; the visible word returns with the wide grid. */
+.lotaje-answer-rows--page .lotaje-copy-action {
+  grid-column: 3;
+  grid-row: 1 / 3;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+}
+.lotaje-copy-cue {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  min-width: 0;
+  color: var(--text);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+  white-space: nowrap;
+}
+.lotaje-copy-cue-label {
+  display: none;
+}
+.lotaje-answer-rows--page .lotaje-copy-glyph {
+  width: 16px;
+  height: 16px;
+  color: var(--text);
+}
+.lotaje-answer-rows--page .lotaje-copy-glyph--check,
+.lotaje-answer-rows--page .lotaje-copy-action--copied .lotaje-copy-glyph--copy {
+  display: none;
+}
+.lotaje-answer-rows--page .lotaje-copy-action--copied .lotaje-copy-glyph--check {
+  display: block;
+  color: var(--accent);
+}
+.lotaje-answer-rows--page .lotaje-copy-action--copied {
+  border-color: var(--accent);
+}
+.lotaje-answer-row--copied {
+  background: var(--accent-subtle);
+}
+/* A click anywhere on a figure row copies (the button stays the one control): show it. */
+.lotaje-answer-rows--page .lotaje-answer-row:has(.lotaje-copy-action) {
+  cursor: pointer;
+}
+@media (hover: hover) {
+  .lotaje-answer-rows--page
+    .lotaje-answer-row:has(.lotaje-copy-action):not(.lotaje-answer-row--copied):hover {
+    background: var(--surface-3);
+  }
+}
+/* The row's live region stays in the tree but is visually hidden (the visible «Copiado» is
+   the button's own cue); a copy FAILURE has no `--copied` class and its message is shown. */
+.lotaje-answer-rows--page .lotaje-copy-feedback {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.lotaje-answer-rows--page
+  .lotaje-copy-action:not(.lotaje-copy-action--copied)
+  + .lotaje-copy-feedback:not(:empty) {
+  position: static;
+  grid-column: 1 / -1;
+  grid-row: 3;
+  width: auto;
+  height: auto;
+  overflow: visible;
+  clip-path: none;
+  white-space: normal;
+  color: var(--text);
+  text-align: right;
+}
+.lotaje-answer-rows--page .lotaje-floor-warning,
+.lotaje-answer-rows--page .lotaje-invalid-state {
+  grid-column: 1 / -1;
+}
+
+/* Footer: «Riesgo total» + the total on one line. */
+.lotaje-answer-total--page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  column-gap: var(--space-3);
+  margin-top: var(--space-2);
+  padding: var(--space-2) var(--space-2) 0;
+  border-top: 1px solid var(--border);
+  font-family: inherit;
+  text-align: left;
+}
+.lotaje-answer-total-label {
+  min-width: 0;
+  font-size: var(--text-xs);
+  color: var(--text);
+  white-space: nowrap;
+}
+.lotaje-answer-total-count {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.lotaje-answer-total-value {
+  grid-column: 2;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--weight-semibold);
+  color: var(--text);
+  text-align: right;
+}
+.lotaje-result--multi > .lotaje-result-note {
+  color: var(--text);
+}
+@container lotaje (min-width: 480px) {
+  .lotaje-answer-total-count {
+    position: static;
+    width: auto;
+    height: auto;
+    margin: 0;
+    overflow: visible;
+    clip-path: none;
+    white-space: normal;
+  }
+}
+
+@container lotaje (min-width: 840px) {
+  .lotaje-answer-head,
+  .lotaje-answer-rows--page .lotaje-answer-row,
+  .lotaje-answer-total--page {
+    grid-template-columns: minmax(0, 1fr) 7.5rem 9.5rem 7rem;
+    column-gap: var(--space-3);
+  }
+  .lotaje-answer-head {
+    display: grid;
+    column-gap: var(--space-3);
+    padding: 0 var(--space-2) var(--space-1);
+    border-bottom: 1px solid var(--border);
+    font-size: var(--text-xs);
+    font-weight: var(--weight-medium);
+    color: var(--text);
+    white-space: nowrap;
+  }
+  .lotaje-answer-head-risk {
+    text-align: right;
+  }
+  .lotaje-answer-head-lots {
+    grid-column: 3 / 5;
+    text-align: right;
+  }
+  .lotaje-answer-rows--page .lotaje-answer-name {
+    display: block;
+    grid-column: 1;
+    grid-row: 1;
+    min-width: 0;
+  }
+  .lotaje-answer-name-text {
+    display: block;
+  }
+  .lotaje-answer-sub-narrow {
+    display: none;
+  }
+  /* The subline wraps between its parts, never inside one, and never ellipsizes. */
+  .lotaje-answer-rows--page .lotaje-answer-broker {
+    display: block;
+    font-size: var(--text-xs);
+    color: var(--text);
+    white-space: normal;
+  }
+  .lotaje-answer-part {
+    white-space: nowrap;
+  }
+  .lotaje-answer-rows--page .lotaje-answer-risk {
+    display: block;
+    grid-column: 2;
+    grid-row: 1;
+    font-family: var(--font-mono);
+    font-size: var(--text-sm);
+    text-align: right;
+  }
+  .lotaje-answer-rows--page .lotaje-copy-content {
+    grid-column: 3;
+    grid-row: 1;
+  }
+  .lotaje-answer-rows--page .lotaje-lots-value {
+    font-size: var(--text-xl);
+  }
+  .lotaje-answer-rows--page .lotaje-copy-action {
+    grid-column: 4;
+    grid-row: 1;
+    justify-self: end;
+    width: auto;
+    height: auto;
+    border: 0;
+  }
+  .lotaje-copy-cue {
+    min-height: 24px;
+    padding: 0 var(--space-2);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+  }
+  .lotaje-copy-cue-label {
+    display: inline;
+  }
+  .lotaje-answer-rows--page .lotaje-copy-glyph {
+    width: 14px;
+    height: 14px;
+  }
+  .lotaje-answer-rows--page .lotaje-copy-action--copied .lotaje-copy-cue {
+    border-color: var(--accent);
+  }
+  .lotaje-answer-rows--page .lotaje-copy-action--copied .lotaje-copy-cue-label {
+    font-size: 0;
+  }
+  .lotaje-answer-rows--page .lotaje-copy-action--copied .lotaje-copy-cue-label::after {
+    content: 'Copiado';
+    font-size: var(--text-xs);
+  }
+  .lotaje-answer-rows--page .lotaje-copy-action--copied {
+    border: 0;
+  }
+  .lotaje-answer-total-value {
+    grid-column: 2;
+  }
+}
+
+/* ---- the question: a compact 32 px segmented Distancia | Precios (native radios) ---- */
+.lotaje-method > .lotaje-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.lotaje-method-toggle {
+  display: flex;
+  grid-template-columns: none;
+  gap: 0;
+  width: 100%;
+  max-width: none;
+  height: 32px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+}
+.lotaje-method-option {
+  position: relative;
+  flex: 1 1 0;
+  flex-direction: row;
+  gap: 0;
+  min-height: 0;
+  padding: 0 var(--space-3);
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  color: var(--text);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  white-space: nowrap;
+}
+.lotaje-method-option:first-child {
+  border-radius: calc(var(--radius-sm) - 1px) 0 0 calc(var(--radius-sm) - 1px);
+}
+.lotaje-method-option:last-child {
+  border-radius: 0 calc(var(--radius-sm) - 1px) calc(var(--radius-sm) - 1px) 0;
+}
+.lotaje-method-option .lotaje-icon {
+  display: none;
+}
+.lotaje-method-input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.lotaje-method-option:has(.lotaje-method-input:focus-visible) {
+  z-index: 1;
+  box-shadow: var(--ring);
+}
+.lotaje-method-option--selected,
+.lotaje-method-option--selected:hover {
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: var(--weight-semibold);
+}
+.lotaje-zone--question:has(.lotaje-method) {
+  grid-template-columns: minmax(0, 1fr);
+}
+@container lotaje (min-width: 560px) {
+  .lotaje-zone--question:has(.lotaje-method) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: var(--space-4);
+  }
+  .lotaje-zone--question > .lotaje-question-fields {
+    order: 1;
+    flex: 0 1 auto;
+    grid-auto-columns: 200px;
+  }
+  .lotaje-zone--question > .lotaje-method {
+    order: 2;
+    flex: none;
+  }
+  .lotaje-method-toggle {
+    width: auto;
+  }
+  .lotaje-method-option {
+    flex: none;
+  }
+  .lotaje-zone--question .lotaje-field-group--distance {
+    width: 200px;
+  }
+}
+
+/* ---- header: the launcher goes icon-only where title and launcher do not both fit ---- */
+@container lotaje (width < 560px) {
+  .lotaje-companion-trigger {
+    justify-content: center;
+    min-width: 36px;
+    min-height: 36px;
+    padding: 0;
+  }
+  .lotaje-companion-trigger > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+/* ---- contrast: small text on the page surfaces reaches 4.5:1 in both themes ---- */
+.lotaje-zone--question .lotaje-label,
+.lotaje-zone--question .lotaje-field-suffix,
+.lotaje-zone--context .lotaje-label,
+.lotaje-zone--context .lotaje-broker-symbol,
+.lotaje-zone--context .lotaje-field-suffix,
+.lotaje-zone--context .lotaje-risk-usd,
+.lotaje-zone--context .lotaje-add-account,
+.lotaje-zone--answer .lotaje-lots-label,
+.lotaje-zone--answer .lotaje-result-hint,
+.lotaje-zone--answer .lotaje-result-note {
+  color: var(--text);
+}
+/* The asset mark is 9 px text on a tint of its tone: the tone coloured the glyph (3.5:1); the
+   tint keeps the identity and the glyph takes the body colour. */
+.lotaje-zone--context .lotaje-asset-mark {
+  color: var(--text);
+}
+.lotaje-companion-trigger {
+  color: var(--text);
+}
+.lotaje-companion-trigger .lotaje-icon {
+  color: var(--accent);
+}

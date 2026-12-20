@@ -201,21 +201,22 @@ describe('lotaje-view: mount/unmount', () => {
     return doc.querySelector('.lotaje-asset-trigger .lotaje-symbol-value')?.textContent ?? null;
   }
 
-  function methodOption(doc: Document, method: 'distance' | 'prices'): HTMLButtonElement {
-    const option = doc.querySelector<HTMLButtonElement>(
+  /** RFC-024 O6: the segment's `<label>`; clicking it checks its native radio. */
+  function methodOption(doc: Document, method: 'distance' | 'prices'): HTMLLabelElement {
+    const option = doc.querySelector<HTMLLabelElement>(
       `.lotaje-method-option[data-method="${method}"]`,
     );
     if (!option) throw new Error(`no .lotaje-method-option[data-method="${method}"] found`);
     return option;
   }
 
-  /** The mode the segmented control reports as chosen, via ARIA — never via colour. */
+  /** The mode the segmented control reports as chosen, via the native radio — never via colour. */
   function checkedMethod(doc: Document): string | null {
-    return (
-      doc
-        .querySelector('.lotaje-method-option[aria-checked="true"]')
-        ?.getAttribute('data-method') ?? null
-    );
+    return doc.querySelector<HTMLInputElement>('.lotaje-method-input:checked')?.value ?? null;
+  }
+
+  function methodRadio(doc: Document, method: 'distance' | 'prices'): HTMLInputElement {
+    return methodOption(doc, method).querySelector<HTMLInputElement>('input[type="radio"]')!;
   }
 
   function driveRealLot(doc: Document, distance = '45'): void {
@@ -608,7 +609,9 @@ describe('lotaje-view: mount/unmount', () => {
     // the view offers to set it.
     const root = doc.querySelector<HTMLElement>('.lotaje-root')!;
     expect(root.querySelector('[name*="unit" i]')).toBeNull();
-    expect(root.querySelector('input[type="checkbox"], input[type="radio"]')).toBeNull();
+    expect(
+      root.querySelector('input[type="checkbox"], input[type="radio"]:not(.lotaje-method-input)'),
+    ).toBeNull();
     const stopUnit = doc.querySelector<HTMLElement>('.lotaje-stop-unit');
     expect(stopUnit?.tagName).toBe('SPAN');
     expect(stopUnit?.textContent).toBe('pips');
@@ -1034,13 +1037,20 @@ describe('lotaje-view: mount/unmount', () => {
     expect(group.getAttribute('aria-labelledby')).toBe('lotaje-method-label');
     expect(doc.querySelector('#lotaje-method-label')?.textContent).toBe('Modo');
     expect([points.textContent, prices.textContent]).toEqual(['Distancia', 'Precios']);
-    expect([points.getAttribute('role'), prices.getAttribute('role')]).toEqual(['radio', 'radio']);
+    // RFC-024 O6: native radios, no ARIA role needed.
+    expect([methodRadio(doc, 'distance').type, methodRadio(doc, 'prices').type]).toEqual([
+      'radio',
+      'radio',
+    ]);
 
-    // Distancia: exactly one field, named «Distancia» — no reserved Entrada/SL row.
+    // Distancia: exactly one field, named «Distancia del stop» on the page (RFC-024 T3) — no
+    // reserved Entrada/SL row.
     expect(checkedMethod(doc)).toBe('distance');
     expect(points.classList.contains('lotaje-method-option--selected')).toBe(true);
-    expect(prices.getAttribute('aria-checked')).toBe('false');
-    expect(doc.querySelector('label[for="lotaje-distance"]')?.textContent).toBe('Distancia');
+    expect(methodRadio(doc, 'prices').checked).toBe(false);
+    expect(doc.querySelector('label[for="lotaje-distance"]')?.textContent).toBe(
+      'Distancia del stop',
+    );
     expect(doc.querySelectorAll('.lotaje-question-fields .lotaje-field-group')).toHaveLength(1);
     expect(doc.querySelector('.lotaje-field-entry')).toBeNull();
     expect(doc.querySelector('.lotaje-field-sl')).toBeNull();
@@ -1070,26 +1080,41 @@ describe('lotaje-view: mount/unmount', () => {
     expect(doc.querySelector<HTMLInputElement>('input[name="sl"]')?.value).toBe('39950');
   });
 
-  it('the mode group is one tab stop and an arrow key both moves and switches', () => {
+  it('the mode group is a native radio group: one name, change switches, re-picking is a no-op (O6)', () => {
     const doc = freshFocusableDoc();
     mount(doc, window, state({ distanceText: '50' }));
-    const points = methodOption(doc, 'distance');
-    const prices = methodOption(doc, 'prices');
+    const points = methodRadio(doc, 'distance');
+    const prices = methodRadio(doc, 'prices');
 
-    // Roving tabindex: only the checked option is in the tab order.
-    expect([points.tabIndex, prices.tabIndex]).toEqual([0, -1]);
+    // One shared `name` is what makes the browser give the pair one tab stop and the
+    // arrow keys (jsdom has no keyboard navigation, so the native behaviour is not simulated).
+    expect(points.name).toBe('lotaje-method');
+    expect(prices.name).toBe(points.name);
+    expect([points.checked, prices.checked]).toEqual([true, false]);
 
-    points.focus();
-    const arrow = dispatchKey(points, 'ArrowRight');
-    expect(arrow.defaultPrevented).toBe(true);
+    // What an arrow key does natively: check the other radio and fire `change`.
+    prices.checked = true;
+    prices.dispatchEvent(new Event('change', { bubbles: true }));
     expect(checkedMethod(doc)).toBe('prices');
-    expect(doc.activeElement).toBe(prices);
-    expect([points.tabIndex, prices.tabIndex]).toEqual([-1, 0]);
+    expect(methodOption(doc, 'prices').classList.contains('lotaje-method-option--selected')).toBe(
+      true,
+    );
 
-    dispatchKey(prices, 'ArrowLeft');
+    points.checked = true;
+    points.dispatchEvent(new Event('change', { bubbles: true }));
     expect(checkedMethod(doc)).toBe('distance');
-    expect(doc.activeElement).toBe(points);
     expect(doc.querySelector<HTMLInputElement>('input[name="distance"]')?.value).toBe('50');
+
+    // Re-picking the already-checked radio (a click on it, and a stray `change`) changes
+    // nothing: same method, same field value, same derived figure, no conversion.
+    const figure = doc.querySelector('.lotaje-lots-value')?.textContent;
+    expect(figure).toBeTruthy();
+    points.click();
+    points.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(checkedMethod(doc)).toBe('distance');
+    expect(doc.querySelector<HTMLInputElement>('input[name="distance"]')?.value).toBe('50');
+    expect(doc.querySelector('.lotaje-lots-value')?.textContent).toBe(figure);
+    expect(doc.querySelector('input[name="entry"]')).toBeNull();
   });
 
   it('cold two-argument mount focuses Cuenta and selects its complete default text', () => {

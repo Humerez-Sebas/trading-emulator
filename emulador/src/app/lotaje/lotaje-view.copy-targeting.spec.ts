@@ -116,7 +116,7 @@ describe('lotaje-view: copy targeting (RFC-022 audit F1)', () => {
     return el;
   }
   const accountRows = (doc: Document) =>
-    Array.from(doc.querySelectorAll<HTMLElement>('.lotaje-accounts > li'));
+    Array.from(doc.querySelectorAll<HTMLElement>('.lotaje-accounts .lotaje-account'));
   const answerRows = (doc: Document) =>
     Array.from(doc.querySelectorAll<HTMLElement>('.lotaje-answer-row'));
   const sizeInput = (doc: Document, index: number) =>
@@ -301,12 +301,19 @@ describe('lotaje-view: copy targeting (RFC-022 audit F1)', () => {
       expect(copied).toEqual([false, true, false]);
     });
 
-    it('the page host renders no check glyph in its rows', () => {
+    it('the page host carries the check glyph in each row cue, with the visible «Copiar» word', () => {
       const { doc } = mounted(three(), XAU, false);
 
-      // T5: page rows carry the decorative copy glyph, never the check variant
-      // (the visible «Copiado» word is the page's success cue).
-      expect(doc.querySelectorAll('.lotaje-answer-row .lotaje-copy-glyph--check')).toHaveLength(0);
+      // RFC-024 D.24.4: «Copiar» becomes «Copiado» + check through CSS while copied, so the
+      // page rows carry both decorative glyphs; the live region stays the announcement.
+      const rows = doc.querySelectorAll('.lotaje-answer-row');
+      expect(rows).toHaveLength(3);
+      rows.forEach((row) => {
+        expect(row.querySelectorAll('.lotaje-copy-glyph--check[aria-hidden="true"]')).toHaveLength(
+          1,
+        );
+        expect(row.querySelector('.lotaje-copy-cue-label')?.textContent).toBe('Copiar');
+      });
     });
   });
 });

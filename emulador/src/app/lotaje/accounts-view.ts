@@ -33,6 +33,7 @@ import {
   CALCULATOR_BROKERS,
   NO_BROKER_LABEL,
   calculatorBrokerLabel,
+  calculatorBrokerOptionLabel,
   isCalculatorBrokerId,
   type CalculatorBrokerId,
 } from './brokers';
@@ -50,7 +51,8 @@ export type AccountsIconFactory = (
 export interface AccountsCallbacks {
   onAdd(): void;
   onModeSelect(mode: RiskMode): void;
-  onModeKeyDown(event: KeyboardEvent): void;
+  /** RFC-024: the master checkbox includes (`true`) or excludes (`false`) every account. */
+  onToggleAll(enabled: boolean): void;
   /** Page only: opens/closes the account editor (D.22.4 amendment). */
   onEditorToggle(): void;
   onToggle(id: string, enabled: boolean): void;
@@ -111,6 +113,8 @@ export interface AccountsBarRefs {
   /** A summary cell; the CALLER attaches it to the summary row (it lives beside the asset). */
   readonly root: HTMLElement;
   readonly status: HTMLElement;
+  /** RFC-024 T3: «Editar cuentas», shown in the status line's place while the editor is open. */
+  readonly heading: HTMLElement;
   readonly toggle: HTMLButtonElement;
 }
 
@@ -138,13 +142,17 @@ export interface CompanionRiskRefs {
 
 export interface AccountsSectionRefs {
   /** `null` while there is a single account (D.22.4). */
-  readonly modeOptions: Readonly<Record<RiskMode, HTMLButtonElement>> | null;
+  readonly modeOptions: Readonly<Record<RiskMode, HTMLInputElement>> | null;
   readonly rows: readonly AccountRowRefs[];
   /** `null` in the companion: «Agregar cuenta» is page-only (D.22.8, amended). */
   readonly addButton: HTMLButtonElement | null;
   /** Page with several accounts only (D.22.4 amendment); `null` otherwise. */
   readonly bar: AccountsBarRefs | null;
   readonly editor: HTMLElement | null;
+  /** RFC-024 D.24.5, page with several accounts: the «Incluir todas las cuentas» checkbox. */
+  readonly master: HTMLInputElement | null;
+  /** RFC-024 D.24.5: the editor's live counter («4 de 5 activas · Riesgo total $2245.50»). */
+  readonly counter: HTMLElement | null;
   /** Companion only: the risk-only settings that replaced the account editor there. */
   readonly risk: CompanionRiskRefs | null;
 }
@@ -154,6 +162,11 @@ export interface AccountsSectionInput {
   readonly derived: MultiAccountDerived;
   /** Account 1's / the shared risk text, for the status line («1 % cada una»). */
   readonly riskPctText: string;
+  /**
+   * RFC-024: the canonical symbol of the current asset (`''` = none). The editor's broker
+   * options read «Broker · SÍMBOLO» from it; absent = no symbols.
+   */
+  readonly assetSymbol?: string;
 }
 
 /**
@@ -171,10 +184,14 @@ const TOGGLE_LABEL_CLOSED = 'Editar cuentas';
 const TOGGLE_LABEL_OPEN = 'Listo';
 
 const MODE_LABELS: Readonly<Record<RiskMode, string>> = {
-  shared: 'Mismo riesgo',
-  'per-account': 'Riesgo por cuenta',
+  shared: 'Mismo para todas',
+  'per-account': 'Por cuenta',
 };
 const MODES: readonly RiskMode[] = ['shared', 'per-account'];
+
+/** RFC-024 D.24.5. */
+const EXCLUDED_LABEL = 'Excluida';
+const MASTER_LABEL = 'Incluir todas las cuentas';
 
 const RISK_UNITS: readonly RiskUnit[] = ['pct', 'usd'];
 const RISK_UNIT_LABELS: Readonly<Record<RiskUnit, string>> = { pct: '%', usd: '$' };
@@ -250,8 +267,11 @@ function buildAccountsBar(
   toggle.className = 'lotaje-accounts-toggle';
   toggle.setAttribute('aria-controls', ACCOUNTS_EDITOR_ID);
   toggle.addEventListener('click', () => cb.onEditorToggle());
-  root.append(status, toggle);
-  const bar = { root, status, toggle };
+  const heading = doc.createElement('h2');
+  heading.className = 'lotaje-accounts-heading';
+  heading.textContent = TOGGLE_LABEL_CLOSED;
+  root.append(status, heading, toggle);
+  const bar = { root, status, heading, toggle };
   syncAccountsEditorOpen({ bar, editor: null }, open);
   return bar;
 }
@@ -263,7 +283,12 @@ export function syncAccountsEditorOpen(
 ): void {
   if (refs.editor) refs.editor.hidden = !open;
   if (refs.bar) {
+    // The editor's own counter carries the counts while it is open, so the bar names the mode.
+    refs.bar.status.hidden = open;
+    refs.bar.heading.hidden = !open;
     refs.bar.toggle.textContent = open ? TOGGLE_LABEL_OPEN : TOGGLE_LABEL_CLOSED;
+    // RFC-024: «Listo» is the editor's primary action.
+    refs.bar.toggle.classList.toggle('lotaje-accounts-toggle--primary', open);
     refs.bar.toggle.setAttribute('aria-expanded', String(open));
   }
 }
@@ -331,6 +356,25 @@ export function buildBrokerField(
 /** Applies a broker to its select (`null` = «Sin broker»). */
 export function syncBrokerSelect(select: HTMLSelectElement, broker: CalculatorBrokerId | null) {
   syncSelect(select, broker ?? '');
+}
+
+/**
+ * RFC-024 D.24.5 — the options of an editor row read «Broker · SÍMBOLO» for the current
+ * asset; `withSymbols = false` restores the plain broker names (single account, companion).
+ * Only the text changes: values, order and the selection are untouched.
+ */
+export function syncBrokerOptionLabels(
+  select: HTMLSelectElement,
+  assetSymbol: string,
+  withSymbols: boolean,
+): void {
+  for (const option of Array.from(select.options)) {
+    if (!isCalculatorBrokerId(option.value)) continue;
+    const text = withSymbols
+      ? calculatorBrokerOptionLabel(option.value, assetSymbol)
+      : calculatorBrokerLabel(option.value);
+    if (option.textContent !== text) option.textContent = text;
+  }
 }
 
 /**
@@ -419,42 +463,92 @@ function buildNumericInput(
   return input;
 }
 
+/**
+ * RFC-024 O6 — «Riesgo: Mismo para todas | Por cuenta» as native radios. One `name` makes the
+ * pair a single tab stop with the arrow keys built in, so no roving tabindex or key handler is
+ * needed; each input is stretched invisibly over its label (the label is the painted segment).
+ */
 function buildModeControl(
   doc: Document,
   mode: RiskMode,
   cb: AccountsCallbacks,
-): { root: HTMLElement; options: Record<RiskMode, HTMLButtonElement> } {
+): { root: HTMLElement; group: HTMLElement; options: Record<RiskMode, HTMLInputElement> } {
+  const root = doc.createElement('div');
+  root.className = 'lotaje-mode';
+  const caption = doc.createElement('span');
+  caption.className = 'lotaje-mode-label';
+  caption.setAttribute('aria-hidden', 'true');
+  caption.textContent = 'Riesgo';
   const group = doc.createElement('div');
   group.className = 'lotaje-mode-toggle';
   group.setAttribute('role', 'radiogroup');
   group.setAttribute('aria-label', 'Modo de riesgo');
-  group.addEventListener('keydown', (event) => cb.onModeKeyDown(event as KeyboardEvent));
 
-  const options = {} as Record<RiskMode, HTMLButtonElement>;
+  const options = {} as Record<RiskMode, HTMLInputElement>;
   for (const candidate of MODES) {
-    const option = doc.createElement('button');
-    option.type = 'button';
+    const option = doc.createElement('label');
     option.className = 'lotaje-mode-option';
-    option.setAttribute('role', 'radio');
     option.setAttribute('data-risk-mode', candidate);
-    option.textContent = MODE_LABELS[candidate];
-    option.addEventListener('click', () => cb.onModeSelect(candidate));
+    const input = doc.createElement('input');
+    input.type = 'radio';
+    input.name = 'lotaje-risk-mode';
+    input.value = candidate;
+    input.className = 'lotaje-mode-input';
+    input.addEventListener('change', () => {
+      if (input.checked) cb.onModeSelect(candidate);
+    });
+    const text = doc.createElement('span');
+    text.textContent = MODE_LABELS[candidate];
+    option.append(input, text);
     group.append(option);
-    options[candidate] = option;
+    options[candidate] = input;
   }
   syncModeOptions(options, mode);
-  return { root: group, options };
+  root.append(caption, group);
+  return { root, group, options };
 }
 
-/** Selection is carried by `aria-checked` and a filled surface, never colour alone. */
-function syncModeOptions(options: Readonly<Record<RiskMode, HTMLButtonElement>>, mode: RiskMode) {
+/** Selection is the radio's native `checked` plus a filled segment, never colour alone. */
+function syncModeOptions(options: Readonly<Record<RiskMode, HTMLInputElement>>, mode: RiskMode) {
   for (const candidate of MODES) {
     const selected = candidate === mode;
-    const option = options[candidate];
-    option.setAttribute('aria-checked', String(selected));
-    option.tabIndex = selected ? 0 : -1;
-    option.classList.toggle('lotaje-mode-option--selected', selected);
+    const input = options[candidate];
+    if (input.checked !== selected) input.checked = selected;
+    input.parentElement?.classList.toggle('lotaje-mode-option--selected', selected);
   }
+}
+
+/** A table cell with an explicit `cell` role (O5) and, stacked, a visible caption for its field. */
+function buildCell(doc: Document, kind: string, caption: string | null): HTMLTableCellElement {
+  const cell = doc.createElement('td');
+  cell.className = `lotaje-cell lotaje-cell--${kind}`;
+  cell.setAttribute('role', 'cell');
+  if (caption !== null) cell.append(buildCellCaption(doc, caption));
+  return cell;
+}
+
+/**
+ * The label a stacked card shows over its field (CSS hides it in the wide table, where the
+ * column head carries it). Decorative for assistive technology: the field has its own name.
+ */
+function buildCellCaption(doc: Document, text: string): HTMLElement {
+  const caption = doc.createElement('span');
+  caption.className = 'lotaje-cell-caption';
+  caption.setAttribute('aria-hidden', 'true');
+  caption.textContent = text;
+  return caption;
+}
+
+/** A 16 px checkbox inside a >= 24 x 24 target; the word beside it shows only when stacked. */
+function buildCheckTarget(
+  doc: Document,
+  input: HTMLInputElement,
+  caption: string,
+): HTMLLabelElement {
+  const target = doc.createElement('label');
+  target.className = 'lotaje-check-target';
+  target.append(input, buildCellCaption(doc, caption));
+  return target;
 }
 
 function buildAccountRow(
@@ -464,11 +558,13 @@ function buildAccountRow(
   cb: AccountsCallbacks,
   icon: AccountsIconFactory,
   primary: PrimaryFields,
+  assetSymbol: string,
 ): AccountRowRefs {
   const isPrimary = row.id === PRIMARY_ACCOUNT_ID;
-  const item = doc.createElement('li');
+  const item = doc.createElement('tr');
   item.className = 'lotaje-account';
   item.classList.toggle('lotaje-account--risk', perAccountRisk);
+  item.setAttribute('role', 'row');
   item.setAttribute('data-account-id', row.id);
 
   const include = doc.createElement('input');
@@ -534,9 +630,26 @@ function buildAccountRow(
   remove.append(icon(doc, 'close', 'lotaje-icon'));
   remove.addEventListener('click', () => cb.onRemove(row.id));
 
-  item.append(include, nameField, broker.root, balanceField);
-  if (riskField) item.append(riskField);
-  item.append(riskUsd, remove);
+  // RFC-024 D.24.5: one `<td role=cell>` per column, in DOM = visual = tab order.
+  const includeCell = buildCell(doc, 'include', null);
+  includeCell.append(buildCheckTarget(doc, include, 'Incluir'));
+  const nameCell = buildCell(doc, 'name', 'Cuenta');
+  nameCell.append(nameField);
+  const brokerCell = buildCell(doc, 'broker', 'Broker');
+  brokerCell.append(broker.root);
+  const balanceCell = buildCell(doc, 'balance', 'Tamaño · USD');
+  balanceCell.append(balanceField);
+  item.append(includeCell, nameCell, brokerCell, balanceCell);
+  if (riskField) {
+    const riskCell = buildCell(doc, 'risk', 'Riesgo');
+    riskCell.append(riskField);
+    item.append(riskCell);
+  }
+  const usdCell = buildCell(doc, 'usd', 'Riesgo · $');
+  usdCell.append(riskUsd);
+  const removeCell = buildCell(doc, 'remove', null);
+  removeCell.append(remove);
+  item.append(usdCell, removeCell);
 
   const refs: AccountRowRefs = {
     id: row.id,
@@ -550,7 +663,7 @@ function buildAccountRow(
     riskUsd,
     remove,
   };
-  syncAccountRow(refs, row, isPrimary);
+  syncAccountRow(refs, row, isPrimary, assetSymbol);
   return refs;
 }
 
@@ -559,7 +672,12 @@ function buildAccountRow(
  * 1's size/risk VALUES are not touched here: they are synced by the view's own
  * `syncValue(refs.balanceInput…)` lines, the same ones that serve single mode.
  */
-function syncAccountRow(refs: AccountRowRefs, row: AccountRow, isPrimary: boolean): void {
+function syncAccountRow(
+  refs: AccountRowRefs,
+  row: AccountRow,
+  isPrimary: boolean,
+  assetSymbol: string,
+): void {
   const name = labelName(row.name);
   refs.row.setAttribute('data-enabled', String(row.enabled));
   refs.row.classList.toggle('lotaje-account--off', !row.enabled);
@@ -569,6 +687,7 @@ function syncAccountRow(refs: AccountRowRefs, row: AccountRow, isPrimary: boolea
   refs.balanceInput.setAttribute('aria-label', `Tamaño de ${name}`);
   if (!isPrimary) syncValue(refs.balanceInput, row.balanceText);
   refs.brokerSelect.setAttribute('aria-label', `Broker de ${name}`);
+  syncBrokerOptionLabels(refs.brokerSelect, assetSymbol, true);
   syncBrokerSelect(refs.brokerSelect, row.broker);
   if (refs.riskInput) {
     refs.riskInput.setAttribute('aria-label', `Riesgo de ${name}`);
@@ -578,7 +697,10 @@ function syncAccountRow(refs: AccountRowRefs, row: AccountRow, isPrimary: boolea
     refs.riskUnit.root.setAttribute('aria-label', `${RISK_UNIT_LABEL} de ${name}`);
     syncRiskUnitControl(refs.riskUnit, row.effectiveRiskUnit);
   }
-  refs.riskUsd.textContent = formatMoney(row.derived.requestedRiskUsd);
+  // RFC-024 D.24.5: an excluded account says so in words, in the cell that would hold its risk.
+  refs.riskUsd.textContent = row.enabled
+    ? formatMoney(row.derived.requestedRiskUsd)
+    : EXCLUDED_LABEL;
   refs.remove.setAttribute('aria-label', `Quitar ${name}`);
   refs.remove.title = `Quitar ${name}`;
 }
@@ -596,23 +718,122 @@ function buildSharedRiskSlot(doc: Document, primary: PrimaryFields): HTMLElement
   return slot;
 }
 
-/** Column captions, once (D.22.4 amendment). Decorative: inputs keep their own names. */
-function buildColumnHead(doc: Document, perAccountRisk: boolean): HTMLElement {
-  const head = doc.createElement('div');
-  head.className = 'lotaje-accounts-head';
-  head.classList.toggle('lotaje-accounts-head--risk', perAccountRisk);
-  head.setAttribute('aria-hidden', 'true');
+/**
+ * RFC-024 D.24.5 — the table's head, with real `th scope="col"` cells (and explicit roles,
+ * O5). The «Incluir» head holds the master checkbox; the last head, over the remove buttons,
+ * is a visually hidden «Quitar». Below 840 px CSS hides every head except the master.
+ */
+function buildTableHead(
+  doc: Document,
+  perAccountRisk: boolean,
+  cb: AccountsCallbacks,
+): { root: HTMLElement; master: HTMLInputElement } {
+  const head = doc.createElement('thead');
+  head.setAttribute('role', 'rowgroup');
+  const tr = doc.createElement('tr');
+  tr.setAttribute('role', 'row');
+  const th = (kind: string): HTMLTableCellElement => {
+    const cell = doc.createElement('th');
+    cell.scope = 'col';
+    cell.className = `lotaje-th lotaje-th--${kind}`;
+    cell.setAttribute('role', 'columnheader');
+    return cell;
+  };
+
+  const master = doc.createElement('input');
+  master.type = 'checkbox';
+  master.className = 'lotaje-account-check lotaje-accounts-master';
+  master.setAttribute('aria-label', MASTER_LABEL);
+  master.addEventListener('change', () => cb.onToggleAll(master.checked));
+  const includeHead = th('include');
+  const includeTarget = doc.createElement('label');
+  includeTarget.className = 'lotaje-check-target';
+  const includeText = doc.createElement('span');
+  includeText.className = 'lotaje-th-text';
+  includeText.textContent = 'Incluir';
+  const includeMore = doc.createElement('span');
+  includeMore.className = 'lotaje-th-more';
+  includeMore.textContent = ' todas';
+  includeTarget.append(master, includeText, includeMore);
+  includeHead.append(includeTarget);
+  tr.append(includeHead);
+
   // RFC-023: the unit lives in each risk field, so the caption no longer names «%».
-  const captions = ['Cuenta', 'Broker', 'Tamaño · USD'];
-  if (perAccountRisk) captions.push('Riesgo');
-  captions.push('Riesgo · $');
-  for (const text of captions) {
-    const cell = doc.createElement('span');
-    cell.className = 'lotaje-accounts-head-cell';
+  const captions: [string, string][] = [
+    ['name', 'Cuenta'],
+    ['broker', 'Broker'],
+    ['balance', 'Tamaño · USD'],
+  ];
+  if (perAccountRisk) captions.push(['risk', 'Riesgo']);
+  captions.push(['usd', 'Riesgo · $']);
+  for (const [kind, text] of captions) {
+    const cell = th(kind);
     cell.textContent = text;
-    head.append(cell);
+    tr.append(cell);
   }
-  return head;
+  const removeHead = th('remove');
+  const removeText = doc.createElement('span');
+  removeText.className = 'lotaje-th-hidden';
+  removeText.textContent = 'Quitar';
+  removeHead.append(removeText);
+  tr.append(removeHead);
+  head.append(tr);
+  return { root: head, master };
+}
+
+/** Checked when every account is included, `indeterminate` when only some are. */
+function syncMaster(master: HTMLInputElement, rows: readonly AccountRow[]): void {
+  const included = rows.filter((r) => r.enabled).length;
+  master.checked = rows.length > 0 && included === rows.length;
+  master.indeterminate = included > 0 && included < rows.length;
+}
+
+/**
+ * RFC-024 D.24.5 — «4 de 5 activas · Riesgo total $2245.50». The total is the one the answer's
+ * footer states (actual risk of the valid active accounts); without one, only the count.
+ */
+export function accountsCounterText(derived: MultiAccountDerived): string {
+  const count = `${derived.enabledCount} de ${derived.rows.length} activas`;
+  return derived.validEnabledCount > 0
+    ? `${count} · Riesgo total ${formatMoney(derived.totalActualRiskUsd)}`
+    : count;
+}
+
+/** Rewrites the live region only when its text changes, so a no-op edit announces nothing. */
+function syncCounter(counter: HTMLElement, derived: MultiAccountDerived): void {
+  const text = accountsCounterText(derived);
+  if (counter.textContent === text) return;
+  const doc = counter.ownerDocument;
+  const strong = (value: string): HTMLElement => {
+    const span = doc.createElement('span');
+    span.className = 'lotaje-counter-strong';
+    span.textContent = value;
+    return span;
+  };
+  const count = `${derived.enabledCount} de ${derived.rows.length} activas`;
+  counter.replaceChildren(strong(count));
+  if (derived.validEnabledCount > 0) {
+    counter.append(' · Riesgo total ', strong(formatMoney(derived.totalActualRiskUsd)));
+  }
+}
+
+/**
+ * RFC-024 O3: the mini's header counter, «N de M activas», or `null` when it adds nothing —
+ * every account is active (the list shows them all) or there is a single account.
+ */
+export function companionCountText(derived: MultiAccountDerived): string | null {
+  const total = derived.rows.length;
+  if (total < 2 || derived.enabledCount >= total) return null;
+  return `${derived.enabledCount} de ${total} activas`;
+}
+
+function buildCounter(doc: Document, derived: MultiAccountDerived): HTMLElement {
+  const counter = doc.createElement('p');
+  counter.className = 'lotaje-accounts-counter';
+  counter.setAttribute('role', 'status');
+  counter.setAttribute('aria-live', 'polite');
+  syncCounter(counter, derived);
+  return counter;
 }
 
 function buildAddButton(
@@ -666,6 +887,8 @@ export function renderAccountsSection(
     // RFC-023: alone, the select is named by its `<label for>`.
     primary.brokerSelect.removeAttribute('aria-label');
   }
+  // RFC-024: «Broker · SÍMBOLO» options exist only in the page's editor rows (set there).
+  if (!(multi && page)) syncBrokerOptionLabels(primary.brokerSelect, '', false);
   if (!perAccountRisk) {
     primary.riskInput.removeAttribute('aria-label');
     primary.riskInput.removeAttribute('data-field');
@@ -682,11 +905,15 @@ export function renderAccountsSection(
       addButton: null,
       bar: null,
       editor: null,
+      master: null,
+      counter: null,
       risk: renderCompanionRisk(doc, root, input, cb, primary),
     };
   }
 
-  let modeOptions: Record<RiskMode, HTMLButtonElement> | null = null;
+  let modeOptions: Record<RiskMode, HTMLInputElement> | null = null;
+  let master: HTMLInputElement | null = null;
+  let counter: HTMLElement | null = null;
   const rows: AccountRowRefs[] = [];
   let bar: AccountsBarRefs | null = null;
   let editor: HTMLElement | null = null;
@@ -712,20 +939,32 @@ export function renderAccountsSection(
   if (multi) {
     const mode = buildModeControl(doc, accounts.riskMode, cb);
     modeOptions = mode.options;
+    counter = buildCounter(doc, derived);
     const top = doc.createElement('div');
     top.className = 'lotaje-accounts-editor-top';
     top.append(mode.root);
     if (!perAccountRisk) top.append(buildSharedRiskSlot(doc, primary));
-    host.append(top, buildColumnHead(doc, perAccountRisk));
+    top.append(counter);
 
-    const list = doc.createElement('ul');
-    list.className = 'lotaje-accounts';
+    // RFC-024 D.24.5: a native table; every part carries its role explicitly (O5) so the
+    // semantics survive the `display` change that stacks the rows into cards below 840 px.
+    const table = doc.createElement('table');
+    table.className = 'lotaje-accounts';
+    table.setAttribute('role', 'table');
+    table.setAttribute('aria-label', 'Tabla de cuentas');
+    const head = buildTableHead(doc, perAccountRisk, cb);
+    master = head.master;
+    const body = doc.createElement('tbody');
+    body.setAttribute('role', 'rowgroup');
+    const assetSymbol = input.assetSymbol ?? '';
     for (const row of derived.rows) {
-      const refs = buildAccountRow(doc, row, perAccountRisk, cb, icon, primary);
+      const refs = buildAccountRow(doc, row, perAccountRisk, cb, icon, primary, assetSymbol);
       rows.push(refs);
-      list.append(refs.row);
+      body.append(refs.row);
     }
-    host.append(list);
+    syncMaster(master, derived.rows);
+    table.append(head.root, body);
+    host.append(top, table);
   }
 
   // Creating accounts is a rare context change that belongs to the page.
@@ -734,6 +973,11 @@ export function renderAccountsSection(
     const foot = doc.createElement('div');
     foot.className = 'lotaje-accounts-foot';
     foot.append(addButton);
+    // RFC-024 D.24.5: «5 de 8 cuentas», beside the button.
+    const count = doc.createElement('span');
+    count.className = 'lotaje-accounts-count';
+    count.textContent = `${1 + accounts.extras.length} de ${MAX_ACCOUNTS} cuentas`;
+    foot.append(count);
     if (addButton.disabled) {
       const limit = doc.createElement('span');
       limit.className = 'lotaje-add-limit';
@@ -745,7 +989,7 @@ export function renderAccountsSection(
     root.append(addButton);
   }
 
-  return { modeOptions, rows, addButton, bar, editor, risk: null };
+  return { modeOptions, rows, addButton, bar, editor, master, counter, risk: null };
 }
 
 // ---- Companion · risk settings ----------------------------------------------
@@ -900,8 +1144,12 @@ export function syncAccountsSection(refs: AccountsSectionRefs, input: AccountsSe
   if (refs.modeOptions) syncModeOptions(refs.modeOptions, accounts.riskMode);
   refs.rows.forEach((rowRefs, index) => {
     const row = derived.rows[index];
-    if (row) syncAccountRow(rowRefs, row, rowRefs.id === PRIMARY_ACCOUNT_ID);
+    if (row) {
+      syncAccountRow(rowRefs, row, rowRefs.id === PRIMARY_ACCOUNT_ID, input.assetSymbol ?? '');
+    }
   });
+  if (refs.master) syncMaster(refs.master, derived.rows);
+  if (refs.counter) syncCounter(refs.counter, derived);
   if (refs.bar) {
     refs.bar.status.textContent = accountsStatusText(accounts, derived, input.riskPctText);
   }
@@ -965,8 +1213,45 @@ function buildFeedback(doc: Document): HTMLElement {
 }
 
 /**
+ * The mini's subline (RFC-024 O8): «Broker · SÍMBOLO · $riesgo real», or «$riesgo real» alone
+ * without a broker. Every droppable piece is its own element WITH its separator inside it, so
+ * the compact tier (CSS) can hide the broker and the risk and keep the symbol, as the owner
+ * asked («mostrar el símbolo en lugar del riesgo en $»). With no symbol the risk is the only
+ * thing there is: `--solo` keeps it visible in every tier.
+ */
+function buildCompanionSub(doc: Document, row: AccountRow): HTMLElement {
+  const d = row.derived;
+  const part = (cls: string, text: string): HTMLElement => {
+    const span = doc.createElement('span');
+    span.className = cls;
+    span.textContent = text;
+    return span;
+  };
+  const sub = doc.createElement('span');
+  sub.className = 'lotaje-answer-sub';
+  const hasSymbol = row.broker !== null && d.brokerSymbol !== null;
+  if (row.broker !== null && d.brokerSymbol !== null) {
+    const brokerPart = doc.createElement('span');
+    brokerPart.className = 'lotaje-answer-brokerpart';
+    brokerPart.append(
+      part('lotaje-answer-broker', calculatorBrokerLabel(row.broker)),
+      part('lotaje-answer-sep', ' · '),
+    );
+    sub.append(brokerPart, part('lotaje-answer-symbol', d.brokerSymbol));
+  }
+  const riskPart = doc.createElement('span');
+  riskPart.className = hasSymbol
+    ? 'lotaje-answer-riskpart'
+    : 'lotaje-answer-riskpart lotaje-answer-riskpart--solo';
+  if (hasSymbol) riskPart.append(part('lotaje-answer-sep', ' · '));
+  riskPart.append(part('lotaje-answer-risk', formatMoney(d.actualRiskUsd)));
+  sub.append(riskPart);
+  return sub;
+}
+
+/**
  * The companion's row (D.22.8 amendment of 2026-12-05): the WHOLE row is the copy
- * button — name · actual risk · lots + «lotes» · copy glyph — so a click anywhere
+ * button — name · «Broker · SÍMBOLO · $riesgo» · lots + «lotes» · copy glyph — a click anywhere
  * on it copies that account's figure. The live region and the failure line are the
  * row's own children AFTER the button (a button's children are presentational, so a
  * status inside it would never be announced). An account without a figure renders
@@ -1002,9 +1287,6 @@ function buildCompanionAnswerRow(
   copyAction.setAttribute('aria-label', `Copiar ${payload} lotes de ${displayName(row, index)}`);
   copyAction.title = 'Copiar lotaje';
 
-  const risk = doc.createElement('span');
-  risk.className = 'lotaje-answer-risk';
-  risk.textContent = formatMoney(d.actualRiskUsd);
   const content = doc.createElement('span');
   content.className = 'lotaje-copy-content';
   const value = doc.createElement('span');
@@ -1014,12 +1296,17 @@ function buildCompanionAnswerRow(
   label.className = 'lotaje-lots-label';
   label.textContent = 'lotes';
   content.append(value, label);
+  // RFC-024 D.24.6 / O8: the name over «Broker · SÍMBOLO · $riesgo real» (one text block, so
+  // the compact tier can lay the name and the symbol on one line). The contract size is
+  // never shown (owner rule 1).
+  const text = doc.createElement('span');
+  text.className = 'lotaje-answer-text';
+  text.append(name, buildCompanionSub(doc, row));
   // While `--copied`, the word «Copiado» (the row's live region) and the check glyph
   // replace the lots and the copy glyph (CSS, keyed on `--copied`): colour is never
   // the only success cue.
   copyAction.append(
-    name,
-    risk,
+    text,
     content,
     deps.icon(doc, 'copy', 'lotaje-copy-glyph lotaje-copy-glyph--copy'),
     deps.icon(doc, 'check', 'lotaje-copy-glyph lotaje-copy-glyph--check'),
@@ -1045,18 +1332,50 @@ function buildAnswerRow(doc: Document, row: AccountRow, deps: MultiAnswerDeps): 
 
   const name = doc.createElement('span');
   name.className = 'lotaje-answer-name';
-  name.textContent = row.name;
+  const nameText = doc.createElement('span');
+  nameText.className = 'lotaje-answer-name-text';
+  nameText.textContent = row.name;
+  name.append(nameText);
   const d = row.derived;
-  // RFC-023 D.23.6: which sheet sized this row, as muted text under the name
-  // («Exness · US30m»). INSIDE the name cell, so the row's grid is unchanged.
+  // RFC-024 D.24.4: «Broker · SÍMBOLO» under the name (symbol in the body colour) and,
+  // when this account's risk is a fixed dollar amount, «· riesgo fijo $150». Without a
+  // broker only the fixed-risk part shows, and nothing at all for a % risk (O4). Each part
+  // is its own no-wrap span, so a narrow row wraps between parts, never inside one. The
+  // contract size is never shown (owner rule 1).
+  const parts: HTMLElement[] = [];
+  const part = (text: string, cls = ''): HTMLElement => {
+    const span = doc.createElement('span');
+    span.className = `lotaje-answer-part ${cls}`.trim();
+    span.textContent = text;
+    return span;
+  };
   if (row.broker !== null && d.brokerSymbol !== null) {
+    parts.push(
+      part(calculatorBrokerLabel(row.broker)),
+      part(d.brokerSymbol, 'lotaje-answer-symbol'),
+    );
+  }
+  if (d.riskUnit === 'usd') parts.push(part(`riesgo fijo ${formatMoney(d.requestedRiskUsd)}`));
+  if (parts.length > 0) {
     const broker = doc.createElement('span');
     broker.className = 'lotaje-answer-broker';
-    broker.textContent = `${calculatorBrokerLabel(row.broker)} · ${d.brokerSymbol}`;
+    parts.forEach((p, i) => {
+      if (i > 0) broker.append(' · ');
+      broker.append(p);
+    });
     name.append(broker);
   }
+  // Stacked layout (< 840 px): the second line is «SÍMBOLO · $riesgo real», the broker name
+  // and «riesgo fijo» dropped. Only one of the two sublines is displayed (CSS).
+  if (showsFigure(row)) {
+    const sub = doc.createElement('span');
+    sub.className = 'lotaje-answer-sub-narrow';
+    const money = formatMoney(d.actualRiskUsd);
+    sub.textContent =
+      row.broker !== null && d.brokerSymbol !== null ? `${d.brokerSymbol} · ${money}` : money;
+    name.append(sub);
+  }
   item.append(name);
-
   if (!showsFigure(row)) {
     // An honest state REPLACES the figure, per account (product design §5.3).
     item.append(buildMessage(doc, d.invalidReason ?? DASH));
@@ -1089,13 +1408,40 @@ function buildAnswerRow(doc: Document, row: AccountRow, deps: MultiAnswerDeps): 
   label.className = 'lotaje-lots-label';
   label.textContent = 'lotes';
   content.append(value, label);
-  copyAction.append(content);
-  // Page rows: the figure is the control, and the glyph is its decorative cue.
-  // «Copiado» stays visible as the feedback word, so there is no check variant.
-  copyAction.append(deps.icon(doc, 'copy', 'lotaje-copy-glyph'));
+  // RFC-024 D.24.4: the visible «Copiar» word (it becomes «Copiado» + check through CSS
+  // while `--copied`; the row's own live region is what announces it). The accessible
+  // name stays the aria-label above, which starts with the visible word.
+  const cue = doc.createElement('span');
+  cue.className = 'lotaje-copy-cue';
+  const cueLabel = doc.createElement('span');
+  cueLabel.className = 'lotaje-copy-cue-label';
+  cueLabel.textContent = 'Copiar';
+  cue.append(
+    deps.icon(doc, 'copy', 'lotaje-copy-glyph lotaje-copy-glyph--copy'),
+    deps.icon(doc, 'check', 'lotaje-copy-glyph lotaje-copy-glyph--check'),
+    cueLabel,
+  );
+  copyAction.append(cue);
   copyAction.addEventListener('click', () => deps.onCopy(copyAction, feedback, payload));
-  figure.append(copyAction, feedback);
+  figure.append(content, copyAction, feedback);
   item.append(figure);
+
+  // Clickable row: a primary click anywhere on the row delegates to the row's own button, so
+  // there is one code path and one accessible control (no role, no tabindex on the row, and no
+  // marker class: the page DOM is pinned, so the CSS keys on :has(.lotaje-copy-action)).
+  // A click on the button itself (it bubbles here) or on the failure line is left alone, and
+  // so is a click that ends a text selection inside the row.
+  item.addEventListener('click', (event) => {
+    if (event.button !== 0) return;
+    const target = event.target as Node | null;
+    if (target !== null && (copyAction.contains(target) || feedback.contains(target))) return;
+    const selection = doc.getSelection();
+    if (selection !== null && !selection.isCollapsed && selection.toString() !== '') {
+      const anchor = selection.anchorNode;
+      if (anchor !== null && item.contains(anchor)) return;
+    }
+    copyAction.click();
+  });
 
   // The min-lot/rounding warning ACCOMPANIES the figure, never replaces it.
   if (d.minLotWarning !== null) {
@@ -1140,6 +1486,25 @@ export function buildMultiAnswerBody(
     return;
   }
 
+  if (!deps.companion) {
+    // RFC-024 D.24.4: column heads. Decorative (aria-hidden): every row names its own
+    // figures, and the narrow layout stacks each row into a card where they would
+    // have nothing to sit over.
+    const head = doc.createElement('div');
+    head.className = 'lotaje-answer-head';
+    head.setAttribute('aria-hidden', 'true');
+    for (const [cls, text] of [
+      ['name', 'Cuenta · símbolo en su broker'],
+      ['risk', 'Riesgo real'],
+      ['lots', 'Lote'],
+    ] as const) {
+      const cell = doc.createElement('span');
+      cell.className = `lotaje-answer-head-${cls}`;
+      cell.textContent = text;
+      head.append(cell);
+    }
+    container.append(head);
+  }
   const list = doc.createElement('ul');
   list.className = 'lotaje-answer-rows';
   list.classList.toggle('lotaje-answer-rows--page', !deps.companion);
@@ -1161,14 +1526,21 @@ export function buildMultiAnswerBody(
 
   // The companion shows no total (D.22.8 amendment of 2026-12-05): the page does.
   if (!deps.companion && multi.validEnabledCount > 0) {
-    const n = multi.validEnabledCount;
-    const noun = n === 1 ? 'cuenta' : 'cuentas';
+    // The count is the ACTIVE accounts (the bar and the editor counter say the same); the
+    // total sums only the valid rows among them.
+    const n = multi.enabledCount;
+    const noun = n === 1 ? 'cuenta activa' : 'cuentas activas';
     // Once, at the foot, as label + value so the value lines up under the risk column.
     const total = doc.createElement('div');
     total.className = 'lotaje-answer-total lotaje-answer-total--page';
     const label = doc.createElement('span');
     label.className = 'lotaje-answer-total-label';
-    label.textContent = `Riesgo total · ${n} ${noun}`;
+    label.append('Riesgo total');
+    // Below 480 px the count is visually hidden (CSS), not removed: assistive tech still reads it.
+    const count = doc.createElement('span');
+    count.className = 'lotaje-answer-total-count';
+    count.textContent = ` · ${n} ${noun}`;
+    label.append(count);
     const value = doc.createElement('span');
     value.className = 'lotaje-answer-total-value';
     value.textContent = formatMoney(multi.totalActualRiskUsd);

@@ -1,0 +1,172 @@
+# RFC-024 dev log — calculator visual redesign
+
+Branch `feature/ui-mockups-calculadora`, cut 2026-12-19 from the local tip of
+`feature/rfc-023-broker-y-riesgo-usd` (`c7445ff`, 2 commits ahead of `origin`, PR #77 open → develop).
+Stacked: when #77 merges, this branch retargets to develop. No push / PR / merge without the owner.
+
+Baseline: last full gates on the RFC-023 code (`2c5aab7`): 217 files / 3002 tests, lint 0,
+build 681.21 kB initial. Commits since are docs only.
+
+## Owner instructions (2026-12-19)
+
+- Pasted Claude Duet's spec (verbatim in `brief.md` §1) with two binding rules: never show the
+  contract size; no message about excluded accounts under the answer.
+- «sigas con los tokens que usamos aquí o uses sus equivalentes» — Duet's hexes are guesses;
+  translated in `brief.md` §2, no new token.
+- Earlier the same day: Unidad A (one-track % | $ switch) chosen → D.24.1.
+
+## Orchestrator decisions (vetoable)
+
+O1–O8 in `brief.md` §3 (mini keeps T7 densities; no shortcut hints; mini counter only with an
+excluded account; no-broker subline; explicit table roles; native radios; `base-select` behind
+`@supports`; mini subline content).
+
+## Tasks
+
+| Task | Status | Commit | Notes |
+| :--- | :--- | :--- | :--- |
+| T1 Página en reposo | done, verified in the harness |  `3445efc` | 9 files +592/−112; lotaje-cuentas.css 14 951 → 17 007 B min; 14 new tests (`lotaje-view.rfc024-page.spec.ts`; corrected by audit L4 — the fix round added 6 more); full ng test 3015/3016 — the 1 failure is candles-writer «25k rows» under load (Dota 2 running, CPU 65 %), green alone |
+| T2 Editor de cuentas | done, orchestrator harness check below | `ec957d0` | 11 files +1460/−462; 36 new tests (`lotaje-view.rfc024-editor.spec.ts`); suite 3058 without the harness; lotaje-cuentas.css 14 041 B min; build exit 0 |
+| T3 Página a 320 px | done | `a8eb2a0`, `ca865e2` | AA fixes scoped to page zones (min 4.9:1 both themes); card header include/×, full-width name; heading «Editar cuentas» while open; «Distancia del stop» (page only); wide column widths retuned for 24-char names; ng test 3065/3066 (candles-writer load timeout, green alone); lotaje-cuentas.css 14 772 B, lotaje-pagina.css 7 780 B |
+| T4 Mini calculadora | done | `6a98727` | header counter (O3), subline per O8, compact keeps the symbol, copied wash + 2 px bar, settings AA; 15 new tests, no rewritten assertions; ng test 3080/3081 (candles-writer load timeout, green alone); lotaje-companion.css 16 158 B |
+
+## Rewritten pre-existing assertions (D.24.8)
+
+(one line per test: file — test — old → new)
+
+### T1 (`3445efc`)
+
+- lotaje-view.spec.ts — helpers methodOption/checkedMethod — button + [aria-checked=true] → label + .lotaje-method-input:checked (new methodRadio helper)
+- lotaje-view.spec.ts — «the mode control is a two-option radio group…» — role=radio/aria-checked → native type=radio/.checked
+- lotaje-view.spec.ts — «the mode group is one tab stop and an arrow key both moves and switches» → «…a native radio group: one name, change switches, re-picking is a no-op (O6)» — weaker in jsdom (no native arrow navigation); arrow keys NOT verified in a real browser (corrected by audit L5) — owner to check in Brave
+- lotaje-view.spec.ts — «contains no unit control…» — selector excludes .lotaje-method-input
+- lotaje-view.redesign-b.spec.ts — «Escape outside the editor still clears the stop…» — selector .lotaje-zone--question input → .lotaje-question-fields input (first input is now a radio)
+- lotaje-view.redesign-b.spec.ts — «states the total once…», «uses the singular…» — «· 2 cuentas» → «· 2 cuentas activas», «· 1 cuenta» → «· 1 cuenta activa»
+- lotaje-view.accounts.spec.ts — totalLine in 4 tests — same wording change
+- lotaje-view.companion-c.spec.ts — «the page DOM is unchanged» ×3 — PAGE_* baselines re-pinned: method radios, copy cue span, footer wording, answer head div (test names kept)
+- lotaje-view.copy-targeting.spec.ts — «the page host renders no check glyph in its rows» → «…carries the check glyph in each row cue, with the visible «Copiar» word»
+
+### T1 browser review (orchestrator, headless Edge harness — localhost needs the owner's login)
+
+Real mount() DOM + real stylesheets, dark and light, containers 320–872. Found: wide 4-track grid
+from 560 starves the name track (~40 px at 560, truncation at 640; heads/footer wrap); at 320 names
+break mid-word and sublines wrap word by word; copied state grows the row at 320 (130 → 165 px);
+muted text on the answer card surface below 4.5:1 (both themes); question zone still the old icon
+tiles, not the spec's 32 px segmented; title clipped by the launcher at 320/400. Light theme and
+the copied tint/«Copiado» pill otherwise render correctly. Sent back to the T1 implementer with
+the harness (`zz-rfc024-dump.spec.ts`, temporary, never committed). D.24.7 amended: wide grid only
+from 840 px; the single view changes only in the shared question zone and the D.24.1 switch.
+
+### T1 fix round (`0832fa3`) — verified by the orchestrator in the harness
+
+- Wide 4-track grid only from 840 px; below, the 320-mockup row (name + lots / «SÍMBOLO · $riesgo real», 44 px icon copy). Re-checked 320/560/640/872 dark + light, copied and not: no overflow, no mid-word breaks, row height identical copied vs idle.
+- Page rules moved to a new stylesheet `lotaje-pagina.css` (7 413 B min) in the page's styleUrls; `lotaje-cuentas.css` 17 007 → 12 732 B. Build exit 0, no budget error.
+- AA with our tokens: answer text, «lotes», «Copiado», the launcher text and the question labels moved from `--text-muted`/`--accent` to `--text` (muted 4.2:1 dark / 3.4:1 light on the card; accent 3.7:1 at that size). Accent stays on checks, borders and the segmented fill.
+- Behaviour note: the lots figure is no longer inside the copy button (spec: separate «Copiar» button); clicking the figure no longer copies. Payload, aria-label, Alt+N and Enter unchanged.
+- Left for T3: the question label still reads «Distancia» (spec: «Distancia del stop»).
+- Pre-existing contrast gaps outside T1 (not fixed, follow-up candidates): «Activo» label 4.21 dark / 3.29 light; the «30» asset mark ~3.5; single-view muted labels (Broker, Tamaño de cuenta, Riesgo por operación, broker symbol, % option).
+- Rewritten assertions: lotaje-view.accounts.spec.ts «keeps the row, the input and its focus…» and lotaje-view.redesign-b.spec.ts «rows carry name, ACTUAL risk…» — `.lotaje-answer-name` → `.lotaje-answer-name-text`; lotaje-view.companion-c.spec.ts «the page DOM is unchanged» (per-account, shared) — baselines re-pinned for the new row DOM.
+
+### Base update (2026-12-20)
+
+PR #77 (RFC-023) was merged into develop by the owner (`23de040`, 2026-12-20 03:23Z); develop also gained the
+pipeline warm-up fix (#78) and its back-merge (#79). Owner asked to bring those in: `origin/develop` @ `73b1975`
+merged into this branch as `dc50dba` (no conflicts; only pipeline/ and data-pipeline.md changed). The branch
+is no longer stacked: its PR goes to develop. The two RFC-023 commits that were never pushed (`c7eb8d4` design
+mockups, `c7445ff` Unidad A ledger note) reach develop through this branch.
+
+### T2 (`ec957d0`) — rewritten assertions (implementer's list)
+
+- lotaje-view.accounts.spec.ts — accountRows helper — `.lotaje-accounts > li` → `.lotaje-accounts .lotaje-account`
+- lotaje-view.accounts.spec.ts — modeOption helper — button + aria-checked → native radio `.lotaje-mode-input`
+- lotaje-view.accounts.spec.ts — «click «Agregar cuenta» → multi DOM…» — «Mismo riesgo»/«Riesgo por cuenta» → «Mismo para todas»/«Por cuenta»; aria-checked → .checked
+- lotaje-view.accounts.spec.ts — «is a radiogroup with roving tabindex and arrows…» → «is a native radio group: one name, change switches, focus stays…(O6)» (weaker in jsdom; arrow keys need a real browser)
+- lotaje-view.copy-targeting.spec.ts, lotaje-view.redesign-b.spec.ts (3 sites), lotaje-view.companion-accounts.spec.ts — row selector `> li` → `.lotaje-account` (selector only)
+- lotaje-view.rfc023.spec.ts — «every editor row has its own broker select…» — row selector only
+- lotaje-view.rfc023.spec.ts — «the column head adds «Broker» once…» — head cells → table `th` minus Incluir/Quitar (expected lists unchanged)
+- lotaje-view.redesign-b.spec.ts — «holds one column-header row…» — aria-hidden div head → real `thead`/`th`; «Riesgo», no-«%», «Riesgo · $» kept
+- lotaje-view.companion-c.spec.ts — «the page DOM is unchanged» (per-account, shared) — PAGE_* re-pinned (table, radios, master, counter, broker symbols)
+
+T2 notes: the % | $ switch restyle is global (also the single view's switch, per D.24.1); the editor bar keeps the status line beside «Listo» (the mockup shows the heading «Editar cuentas» instead — cheap to change if the owner wants it).
+
+### T3 — rewritten assertions and notes
+
+- lotaje-view.spec.ts — «the mode control is a two-option radio group…» — label `Distancia` → `Distancia del stop`
+- lotaje-view.companion-c.spec.ts — «the page DOM is unchanged» ×3 — label «Distancia del stop»; `h2.lotaje-accounts-heading` line in the two multi baselines
+- × in the stacked card sits top-right but is last in tab order (DOM keeps the wide table's column order). This is RFC-023's O9 (owner-vetoable) carried over; the alternative (× at the end of the «Riesgo · $» row) is ~3 CSS lines if the owner prefers strict visual order.
+- The answer row at 320 ellipsizes long names (T1 single-line design); the full name is in the copy button's accessible name and in the editor.
+
+### T4 notes
+
+- Compact tier ALWAYS hides broker and $ (keeps the symbol); CSS cannot test fit. Cards tier moved the $ from the top-right into the subline (O8 over Mini-dos).
+- All `--text-muted` in lotaje-companion.css → `--text` (AA); light floor-warning text `--warning` (2.74:1) → `--text` (border/tint kept). Not measured: the copy-failure line under a row still uses `--warning` (possible light-theme AA gap).
+- Stepper input stretched to the 32 px box (was 19 px tall, under the 24 px target).
+- Harness spec moved out of the repo to the scratchpad before the final audit (never committed).
+
+## Final audit (branch-auditor, 2026-12-20) — PASS, 5 Lows
+
+Run at `78dcbbe` (first attempt cut by an API rate limit, resumed after the reset). Gates personally: tsc app 0,
+tsc spec 0, ng test 221 files / 3081 tests — 3080 pass, the 1 failure is candles-writer «25k rows @ 10k» (5 000 ms,
+CPU load) and it passes alone 9/9; lint 0; format:check 0; build 0 (681.21 kB initial, unchanged). Suite arithmetic:
+3002 + 14 (T1) + 6 (T1 fix) + 36 (T2) + 8 (T3) + 15 (T4) = 3081. Independent harness (own measure script,
+elementsFromPoint compositing, 19 real states incl. real copy success/failure): page text ≥ 4.9:1 both themes, no
+overflow, grid switches exactly at 840. Invariants clean (no persistence/model/package changes, no hard-coded colours,
+no vitest in app code, owner rules 1 and 2 hold in every dumped state).
+
+- L1 mini copy-failure line `--warning` text 3.17:1 light → fix wave.
+- L2 page footer counted `validEnabledCount` as «cuentas activas» (bar/counter say 2, footer said 1) → fix wave
+  uses `enabledCount` (orchestrator call, matches the spec's wording and the editor counter; vetoable).
+- L3 RFC text vs build (D.22.7 row, D.24.6 compact tier, D.24.5 excluded values, D.24.7 single-view reach) → RFC
+  amended by the orchestrator.
+- L4 ledger counts → corrected above.
+- L5 test title «re-picking is a no-op» without a re-pick → fix wave; ledger's «arrow keys verified» claim → corrected.
+- Also: the footer count below 480 px was `display:none` (hidden from screen readers too) → fix wave makes it
+  visually hidden only.
+
+Owner attention (by design): the page's figure no longer copies on click; the mini's compact tier hides the broker
+and $ when a symbol exists; the % | $ switch restyle reaches the single view; × last in tab order in stacked cards.
+Unverifiable here: the real PiP window and clipboard, real arrow keys, screen readers, the open base-select picker,
+the indeterminate master rendering, the login-gated app.
+
+## Fix wave after the audit (`5da7ed8`) and final gates (orchestrator, 2026-12-20)
+
+Fix wave: mini copy-failure text `--text` on a `--warning-subtle` tint with a `--warning` border (light 3.17 → 15.46:1);
+footer N = `enabledCount` (new scenario test: 2 active, one blank size → bar/counter/footer all say 2, total $1000.00;
+singular test now uses a genuinely single active account); footer count visually hidden below 480 px instead of
+`display:none`; the «re-picking is a no-op» test now re-picks. Rewritten: lotaje-view.accounts.spec.ts:652
+«1 cuenta activa $1000» → «2 cuentas activas $1000»; lotaje-view.redesign-b.spec.ts «uses the singular for one valid
+account» → two tests (scenario + genuine singular).
+
+Final gates at `5da7ed8`, run by the orchestrator from `emulador/`, raw: tsc app 0; tsc spec 0; lint 0 («All files pass
+linting»); format:check 0; build 0 (initial 681.21 kB, only the known 500 kB budget warning); ng test exit 1 — 221 files,
+3082 tests, 3081 pass, the 1 failure is candles-writer «25k rows @ 10k» (5 021 ms; tsc/lint ran in parallel, adding
+load); that file alone: exit 0, 9/9. CSS min: companion 16 292, pagina 7 958, cuentas 14 772, page component 19 903.
+
+Status: complete on the branch, nothing pushed. Owner to test in Brave (real PiP window, clipboard, arrow keys on the
+native radios, the open base-select picker) and decide push + PR → develop.
+
+## Owner review in Brave (2026-12-20) — fix `011736f`
+
+Owner: «no me gusta la línea amarilla que aparece en la mini calculadora, ni el mensaje de copiado cuando se hace click.
+quiero que lo mejores y lo dejes como estaba antes. arregla la columna de tamaño · usd para que aparezcan en la misma línea».
+Cause: the audit-L1 fix (`5da7ed8`) put a `--warning` tint + border on the base `.lotaje-copy-feedback` rule, so every
+row's EMPTY feedback drew a yellow line and «Copiado» sat in a yellow box. Fix: base rule back to its pre-5da7ed8 form
+with only `color: var(--text)` kept (failure line 17.9:1 light / 14.2:1 dark); «Copiado» plain again. Lesson: the audit
+fix was verified for the failure state only — a shared feedback element must be checked idle, copied AND failed.
+Editor heads: `white-space: nowrap` + `vertical-align: middle` (aligns «Incluir» with the rest); size 82 → 96 px,
+broker 182 → 168 px (fixed total unchanged, name column unchanged). Orchestrator re-rendered 840 dark: heads on one
+line and aligned, selects and 24-char name whole. Implementer gates: tsc 0/0, ng test 3082/3082 exit 0, lint 0,
+format 0, build 0.
+
+## Owner fix (2026-12-20) — whole page row copies (`5df54b5`)
+
+Owner: «cualquier parte de las filas para copiar el lotaje en la página de calculadora sirve para copiar, no solo el
+botón. similar a lo que hace la minicalculadora. luego está todo bien». A primary click anywhere on a page answer row
+with a figure delegates to that row's «Copiar» button (one path: payload, «Copiado», tint, timer, failure line); ignored
+on the button itself (no double copy), on the feedback span, for non-primary clicks and while a text selection sits in
+the row. No tabindex/role on the row; the button stays the only focusable control. Hover (`--surface-3`, inside
+`@media (hover: hover)`) and `cursor: pointer` keyed on `:has(.lotaje-copy-action)` so the page DOM baselines stay
+identical (the implementer first added a marker class, saw it break the two companion-c page snapshots, and dropped it
+under the STOP rule). 11 new tests (`lotaje-view.page-row-click.spec.ts`), no rewritten assertions; lotaje-pagina.css
+8 200 B. RFC D.24.4 and the §4 D.22.7 row updated. Implementer gates: tsc 0/0, ng test 222 files / 3093 exit 0, lint 0,
+format 0, build 0.
