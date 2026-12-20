@@ -1,7 +1,9 @@
 import { Component, computed, effect, inject, signal } from '@angular/core';
 import { DatasetRecord } from '../../services/market-data-db';
 import { ButtonDirective } from '../../components/ui/button.directive';
-import { BadgeDirective } from '../../components/ui/badge.directive';
+import { IconButtonDirective } from '../../components/ui/icon-button.directive';
+import { TooltipDirective } from '../../components/ui/tooltip.directive';
+import { TrashIconComponent } from '../../components/icons/trash-icon.component';
 import { EmptyStateComponent } from '../../components/ui/empty-state.component';
 import { DialogService } from '../../components/ui/dialog.service';
 import { ManifestService, Manifest } from '../../services/market-data/manifest.service';
@@ -37,7 +39,13 @@ function toUpperTf(tf: 'm1' | 'h1' | 'd1'): string {
 @Component({
   selector: 'app-r2-markets',
   standalone: true,
-  imports: [ButtonDirective, BadgeDirective, EmptyStateComponent],
+  imports: [
+    ButtonDirective,
+    IconButtonDirective,
+    TooltipDirective,
+    TrashIconComponent,
+    EmptyStateComponent,
+  ],
   templateUrl: './r2-markets.component.html',
   styleUrl: './r2-markets.component.css',
 })
@@ -138,6 +146,31 @@ export class R2MarketsComponent {
     return p.tf === 'm1' ? p.partition : 'Todo';
   }
 
+  /** Dataset id of a partition (`US30|M1|2026`), as `deletingId` holds it. */
+  rowId(symbol: string, p: AssetCatalogEntry['partitions'][number]): string {
+    return `${symbol}|${toUpperTf(p.tf)}|${p.partition}`;
+  }
+
+  /**
+   * What a row's buttons act on, for their accessible names: «M1 2026 de US30».
+   * Every card repeats the same visible labels («Descargar», the delete icon),
+   * so without it a screen reader hears five identical buttons per card.
+   */
+  rowName(symbol: string, p: AssetCatalogEntry['partitions'][number]): string {
+    return `${toUpperTf(p.tf)} ${this.partitionLabel(p)} de ${symbol}`;
+  }
+
+  /**
+   * Label of the card's bulk action. When nothing is missing and only newer
+   * data is pending, «Descargar lo que falta» contradicts the «5 de 5» summary
+   * beside it, so it says «Actualizar todo» instead.
+   */
+  pendingLabel(entry: AssetCatalogEntry): string {
+    const missing = entry.partitions.some((p) => !p.downloaded);
+    if (this.busySymbol() === entry.symbol) return missing ? 'Descargando…' : 'Actualizando…';
+    return missing ? 'Descargar lo que falta' : 'Actualizar todo';
+  }
+
   /** Download every missing/stale partition for a symbol. */
   async downloadAll(entry: AssetCatalogEntry): Promise<void> {
     await this.runJobs(entry.symbol, buildMissingJobs(entry));
@@ -166,7 +199,7 @@ export class R2MarketsComponent {
 
   /** Delete a downloaded partition (its row + candles) behind a confirm. */
   async deletePartition(symbol: string, p: AssetCatalogEntry['partitions'][number]): Promise<void> {
-    const id = `${symbol}|${toUpperTf(p.tf)}|${p.partition}`;
+    const id = this.rowId(symbol, p);
     const record = this.datasets().find((d) => d.id === id);
     if (!record || this.deletingId()) return;
 
