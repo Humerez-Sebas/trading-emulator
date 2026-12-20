@@ -1509,7 +1509,9 @@ export function buildMultiAnswerBody(
 
   // The companion shows no total (D.22.8 amendment of 2026-12-05): the page does.
   if (!deps.companion && multi.validEnabledCount > 0) {
-    const n = multi.validEnabledCount;
+    // The count is the ACTIVE accounts (the bar and the editor counter say the same); the
+    // total sums only the valid rows among them.
+    const n = multi.enabledCount;
     const noun = n === 1 ? 'cuenta activa' : 'cuentas activas';
     // Once, at the foot, as label + value so the value lines up under the risk column.
     const total = doc.createElement('div');
@@ -1517,7 +1519,7 @@ export function buildMultiAnswerBody(
     const label = doc.createElement('span');
     label.className = 'lotaje-answer-total-label';
     label.append('Riesgo total');
-    // The count shows once the row has room (CSS); it stays in the DOM and the text.
+    // Below 480 px the count is visually hidden (CSS), not removed: assistive tech still reads it.
     const count = doc.createElement('span');
     count.className = 'lotaje-answer-total-count';
     count.textContent = ` · ${n} ${noun}`;

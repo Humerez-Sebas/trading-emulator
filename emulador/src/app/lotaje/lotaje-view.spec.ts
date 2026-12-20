@@ -1104,6 +1104,17 @@ describe('lotaje-view: mount/unmount', () => {
     points.dispatchEvent(new Event('change', { bubbles: true }));
     expect(checkedMethod(doc)).toBe('distance');
     expect(doc.querySelector<HTMLInputElement>('input[name="distance"]')?.value).toBe('50');
+
+    // Re-picking the already-checked radio (a click on it, and a stray `change`) changes
+    // nothing: same method, same field value, same derived figure, no conversion.
+    const figure = doc.querySelector('.lotaje-lots-value')?.textContent;
+    expect(figure).toBeTruthy();
+    points.click();
+    points.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(checkedMethod(doc)).toBe('distance');
+    expect(doc.querySelector<HTMLInputElement>('input[name="distance"]')?.value).toBe('50');
+    expect(doc.querySelector('.lotaje-lots-value')?.textContent).toBe(figure);
+    expect(doc.querySelector('input[name="entry"]')).toBeNull();
   });
 
   it('cold two-argument mount focuses Cuenta and selects its complete default text', () => {

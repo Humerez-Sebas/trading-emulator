@@ -649,7 +649,7 @@ describe('lotaje-view: multi-account (RFC-022 T3)', () => {
       expect(rows).toHaveLength(2);
       expect(rows[1].querySelector('.lotaje-copy-action')).toBeNull();
       expect(rows[1].querySelector('.lotaje-invalid-state')?.textContent).toBeTruthy();
-      expect(totalLine(doc)).toBe(`Riesgo total · 1 cuenta activa ${formatMoney(1000)}`);
+      expect(totalLine(doc)).toBe(`Riesgo total · 2 cuentas activas ${formatMoney(1000)}`);
     });
 
     it('when every enabled account has the same reason, the message appears once', () => {

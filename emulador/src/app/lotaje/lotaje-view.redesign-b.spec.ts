@@ -354,8 +354,23 @@ describe('lotaje-view: page redesign B (RFC-022 T5)', () => {
       );
     });
 
-    it('uses the singular for one valid account', () => {
+    it('counts ACTIVE accounts, not valid ones: two active, one blank size → «2 cuentas activas»', () => {
       const doc = mountPage(multi({ extras: [extra({ balanceText: '' })] }));
+      // The bar, the editor counter and the footer all agree on N = 2 …
+      expect(status(doc).textContent).toBe('2 cuentas · riesgo por cuenta');
+      toggle(doc).click();
+      const counter = q<HTMLElement>(doc, '.lotaje-accounts-counter').textContent ?? '';
+      expect(counter.startsWith('2 de 2 activas')).toBe(true);
+      expect(q<HTMLElement>(doc, '.lotaje-answer-total-label').textContent).toBe(
+        'Riesgo total · 2 cuentas activas',
+      );
+      // … while the total sums only the one valid row (the main account, 1 % of $100000).
+      expect(q<HTMLElement>(doc, '.lotaje-answer-total-value').textContent).toBe(formatMoney(1000));
+      expect(counter).toBe(`2 de 2 activas · Riesgo total ${formatMoney(1000)}`);
+    });
+
+    it('uses the singular for one active account', () => {
+      const doc = mountPage(multi({ extras: [extra({ enabled: false })] }));
       expect(q<HTMLElement>(doc, '.lotaje-answer-total-label').textContent).toBe(
         'Riesgo total · 1 cuenta activa',
       );

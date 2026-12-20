@@ -385,8 +385,14 @@ html[data-lotaje-companion] #lotaje-mount .lotaje-copy-action--copied .lotaje-co
 /* A FAILURE has no `--copied` class: its message stays a plain line under the row. */
 html[data-lotaje-companion] #lotaje-mount .lotaje-copy-feedback {
   display: block;
-  padding: 0 var(--space-2);
-  color: var(--warning);
+  margin: 0 var(--space-2) var(--space-1);
+  padding: 2px var(--space-2);
+  /* The border and the tint say «warning»; the words use `--text` (the warning hue is 3.2:1
+     on the light surface, under AA). */
+  background: var(--warning-subtle);
+  border: 1px solid var(--warning);
+  border-radius: var(--radius-sm);
+  color: var(--text);
   text-align: right;
 }
 html[data-lotaje-companion] #lotaje-mount .lotaje-copy-action--copied + .lotaje-copy-feedback {

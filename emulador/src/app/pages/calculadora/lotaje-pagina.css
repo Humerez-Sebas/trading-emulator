@@ -161,7 +161,13 @@
   white-space: nowrap;
 }
 .lotaje-answer-total-count {
-  display: none;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 .lotaje-answer-total-value {
   grid-column: 2;
@@ -176,7 +182,13 @@
 }
 @container lotaje (min-width: 480px) {
   .lotaje-answer-total-count {
-    display: inline;
+    position: static;
+    width: auto;
+    height: auto;
+    margin: 0;
+    overflow: visible;
+    clip-path: none;
+    white-space: normal;
   }
 }
 
