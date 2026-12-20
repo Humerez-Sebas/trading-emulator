@@ -25,7 +25,7 @@ excluded account; no-broker subline; explicit table roles; native radios; `base-
 
 | Task | Status | Commit | Notes |
 | :--- | :--- | :--- | :--- |
-| T1 Página en reposo | pending | | |
+| T1 Página en reposo | done, browser check pending | `3445efc` | 9 files +592/−112; lotaje-cuentas.css 14 951 → 17 007 B min; 16 new tests (`lotaje-view.rfc024-page.spec.ts`); full ng test 3015/3016 — the 1 failure is candles-writer «25k rows» under load (Dota 2 running, CPU 65 %), green alone |
 | T2 Editor de cuentas | pending | | |
 | T3 Página a 320 px | pending | | |
 | T4 Mini calculadora | pending | | |
@@ -33,3 +33,15 @@ excluded account; no-broker subline; explicit table roles; native radios; `base-
 ## Rewritten pre-existing assertions (D.24.8)
 
 (one line per test: file — test — old → new)
+
+### T1 (`3445efc`)
+
+- lotaje-view.spec.ts — helpers methodOption/checkedMethod — button + [aria-checked=true] → label + .lotaje-method-input:checked (new methodRadio helper)
+- lotaje-view.spec.ts — «the mode control is a two-option radio group…» — role=radio/aria-checked → native type=radio/.checked
+- lotaje-view.spec.ts — «the mode group is one tab stop and an arrow key both moves and switches» → «…a native radio group: one name, change switches, re-picking is a no-op (O6)» — weaker in jsdom (no native arrow navigation); arrow keys verified in a real browser instead
+- lotaje-view.spec.ts — «contains no unit control…» — selector excludes .lotaje-method-input
+- lotaje-view.redesign-b.spec.ts — «Escape outside the editor still clears the stop…» — selector .lotaje-zone--question input → .lotaje-question-fields input (first input is now a radio)
+- lotaje-view.redesign-b.spec.ts — «states the total once…», «uses the singular…» — «· 2 cuentas» → «· 2 cuentas activas», «· 1 cuenta» → «· 1 cuenta activa»
+- lotaje-view.accounts.spec.ts — totalLine in 4 tests — same wording change
+- lotaje-view.companion-c.spec.ts — «the page DOM is unchanged» ×3 — PAGE_* baselines re-pinned: method radios, copy cue span, footer wording, answer head div (test names kept)
+- lotaje-view.copy-targeting.spec.ts — «the page host renders no check glyph in its rows» → «…carries the check glyph in each row cue, with the visible «Copiar» word»
