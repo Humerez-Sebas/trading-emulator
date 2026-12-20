@@ -72,6 +72,96 @@ class TestCalentarHistorial:
         assert ultima is None
 
 
+class TestCacheRancia:
+    """Con historial local viejo, la primera respuesta NO prueba que este al dia.
+
+    Observado en vivo el 2026-12-19 (terminal de WSFunded): NAS100 y SP500 tenian
+    cache de junio; `copy_rates_from_pos` devolvia esa vela vieja al instante, el
+    calentado la daba por buena y el rango nov->dic salia vacio ("Sin datos M1
+    nuevos"). El segundo pase, ya sincronizado, funciono.
+    """
+
+    def _cargar_rancio(self, mt5_falso, symbol="NAS100"):
+        servidor = minutos(_epoch("2026-12-18 22:00"), 110)  # hasta 23:49
+        rancia = minutos(_epoch("2026-06-18 03:00"), 60)  # cache de junio
+        mt5_falso.cargar(symbol, servidor=servidor, cache=rancia, visible=False)
+        return servidor, rancia
+
+    def test_espera_hasta_que_la_vela_alcanza_el_tick(self, mt5_falso):
+        servidor, _ = self._cargar_rancio(mt5_falso)
+        mt5_falso.from_pos_rancios = 3
+
+        ultima = mt5_common.calentar_historial(
+            "NAS100", mt5_falso.TIMEFRAME_M1, intentos=10, espera=0
+        )
+
+        assert ultima == servidor[-1]
+        pedidas = [c for c in mt5_falso.llamadas if c[0] == "copy_rates_from_pos"]
+        assert len(pedidas) == 4
+
+    def test_la_cosecha_no_sale_vacia_con_cache_rancia(self, mt5_falso, monkeypatch):
+        servidor, _ = self._cargar_rancio(mt5_falso)
+        mt5_falso.from_pos_rancios = 3
+        esperas: list[float] = []
+        monkeypatch.setattr(mt5_common._time, "sleep", esperas.append)
+
+        rates, error = mt5_common.copiar_rango_troceado(
+            "NAS100",
+            mt5_falso.TIMEFRAME_M1,
+            "M1",
+            _dt("2026-12-18 00:00"),
+            _dt("2026-12-19 04:00"),
+        )
+
+        assert error is None
+        assert rates is not None
+        assert len(rates) == len(servidor)
+        assert len(esperas) == 3  # una espera por cada respuesta rancia
+
+    def test_si_nunca_se_pone_al_dia_devuelve_lo_ultimo_y_avisa(self, mt5_falso, caplog):
+        _, rancia = self._cargar_rancio(mt5_falso)
+        mt5_falso.from_pos_rancios = 100
+
+        with caplog.at_level("WARNING"):
+            ultima = mt5_common.calentar_historial(
+                "NAS100", mt5_falso.TIMEFRAME_M1, intentos=3, espera=0
+            )
+
+        assert ultima == rancia[-1]
+        assert "NAS100" in caplog.text
+
+    def test_sin_tick_no_da_por_buena_la_primera_respuesta(self, mt5_falso):
+        """Sin tick no hay referencia: se sigue esperando hasta agotar los intentos."""
+        self._cargar_rancio(mt5_falso)
+        mt5_falso.sin_tick.add("NAS100")
+
+        mt5_common.calentar_historial("NAS100", mt5_falso.TIMEFRAME_M1, intentos=4, espera=0)
+
+        pedidas = [c for c in mt5_falso.llamadas if c[0] == "copy_rates_from_pos"]
+        assert len(pedidas) == 4
+
+    def test_en_h1_la_vela_en_curso_cuenta_como_al_dia(self, mt5_falso):
+        """La H1 en curso abre hasta 59 min antes del tick: eso NO es estar rancio."""
+        horas = [_epoch("2026-12-18 20:00") + 3600 * i for i in range(4)]  # ... 23:00
+        mt5_falso.cargar("US30", servidor=horas)
+        mt5_falso.ticks["US30"] = _epoch("2026-12-18 23:49")
+
+        ultima = mt5_common.calentar_historial(
+            "US30", mt5_falso.TIMEFRAME_H1, tf_name="H1", intentos=10, espera=0
+        )
+
+        assert ultima == horas[-1]
+        pedidas = [c for c in mt5_falso.llamadas if c[0] == "copy_rates_from_pos"]
+        assert len(pedidas) == 1
+
+    def test_la_espera_por_defecto_cubre_un_minuto(self):
+        """Antes eran 5 intentos x 1 s; NAS100/SP500 necesitaron mas."""
+        import inspect
+
+        params = inspect.signature(mt5_common.calentar_historial).parameters
+        assert params["intentos"].default * params["espera"].default >= 60
+
+
 class TestSimboloFrio:
     """El defecto: un simbolo no visible solo devolvia su cache local."""
 
