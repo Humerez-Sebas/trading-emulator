@@ -25,8 +25,8 @@ excluded account; no-broker subline; explicit table roles; native radios; `base-
 
 | Task | Status | Commit | Notes |
 | :--- | :--- | :--- | :--- |
-| T1 Página en reposo | done, browser check pending | `3445efc` | 9 files +592/−112; lotaje-cuentas.css 14 951 → 17 007 B min; 16 new tests (`lotaje-view.rfc024-page.spec.ts`); full ng test 3015/3016 — the 1 failure is candles-writer «25k rows» under load (Dota 2 running, CPU 65 %), green alone |
-| T2 Editor de cuentas | pending | | |
+| T1 Página en reposo | done, verified in the harness |  `3445efc` | 9 files +592/−112; lotaje-cuentas.css 14 951 → 17 007 B min; 16 new tests (`lotaje-view.rfc024-page.spec.ts`); full ng test 3015/3016 — the 1 failure is candles-writer «25k rows» under load (Dota 2 running, CPU 65 %), green alone |
+| T2 Editor de cuentas | in progress | | |
 | T3 Página a 320 px | pending | | |
 | T4 Mini calculadora | pending | | |
 
@@ -56,3 +56,13 @@ tiles, not the spec's 32 px segmented; title clipped by the launcher at 320/400.
 the copied tint/«Copiado» pill otherwise render correctly. Sent back to the T1 implementer with
 the harness (`zz-rfc024-dump.spec.ts`, temporary, never committed). D.24.7 amended: wide grid only
 from 840 px; the single view changes only in the shared question zone and the D.24.1 switch.
+
+### T1 fix round (`0832fa3`) — verified by the orchestrator in the harness
+
+- Wide 4-track grid only from 840 px; below, the 320-mockup row (name + lots / «SÍMBOLO · $riesgo real», 44 px icon copy). Re-checked 320/560/640/872 dark + light, copied and not: no overflow, no mid-word breaks, row height identical copied vs idle.
+- Page rules moved to a new stylesheet `lotaje-pagina.css` (7 413 B min) in the page's styleUrls; `lotaje-cuentas.css` 17 007 → 12 732 B. Build exit 0, no budget error.
+- AA with our tokens: answer text, «lotes», «Copiado», the launcher text and the question labels moved from `--text-muted`/`--accent` to `--text` (muted 4.2:1 dark / 3.4:1 light on the card; accent 3.7:1 at that size). Accent stays on checks, borders and the segmented fill.
+- Behaviour note: the lots figure is no longer inside the copy button (spec: separate «Copiar» button); clicking the figure no longer copies. Payload, aria-label, Alt+N and Enter unchanged.
+- Left for T3: the question label still reads «Distancia» (spec: «Distancia del stop»).
+- Pre-existing contrast gaps outside T1 (not fixed, follow-up candidates): «Activo» label 4.21 dark / 3.29 light; the «30» asset mark ~3.5; single-view muted labels (Broker, Tamaño de cuenta, Riesgo por operación, broker symbol, % option).
+- Rewritten assertions: lotaje-view.accounts.spec.ts «keeps the row, the input and its focus…» and lotaje-view.redesign-b.spec.ts «rows carry name, ACTUAL risk…» — `.lotaje-answer-name` → `.lotaje-answer-name-text`; lotaje-view.companion-c.spec.ts «the page DOM is unchanged» (per-account, shared) — baselines re-pinned for the new row DOM.
