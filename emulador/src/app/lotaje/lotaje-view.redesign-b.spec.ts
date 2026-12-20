@@ -224,7 +224,7 @@ describe('lotaje-view: page redesign B (RFC-022 T5)', () => {
       addButton(doc).click();
       expect(editor(doc).hidden).toBe(false);
       expect(toggle(doc).textContent).toBe('Listo');
-      const rows = all<HTMLElement>(doc, '.lotaje-accounts > li');
+      const rows = all<HTMLElement>(doc, '.lotaje-accounts .lotaje-account');
       const size = q<HTMLInputElement>(rows[rows.length - 1], 'input[data-field="balance"]');
       expect(doc.activeElement).toBe(size);
     });
@@ -237,7 +237,7 @@ describe('lotaje-view: page redesign B (RFC-022 T5)', () => {
       toggle(doc).click();
       addButton(doc).click();
       expect(editor(doc).hidden).toBe(false);
-      expect(all(doc, '.lotaje-accounts > li')).toHaveLength(3);
+      expect(all(doc, '.lotaje-accounts .lotaje-account')).toHaveLength(3);
     });
 
     it('resets to closed when the view returns to single mode', () => {
@@ -251,20 +251,19 @@ describe('lotaje-view: page redesign B (RFC-022 T5)', () => {
     });
 
     it('holds one column-header row, without the % column in shared mode', () => {
+      // RFC-024 D.24.5: the head is a real `thead` of `th scope="col"` (no longer decorative).
       const perAccount = mountPage(multi());
-      const head = q<HTMLElement>(perAccount, '.lotaje-accounts-head');
-      expect(head.getAttribute('aria-hidden')).toBe('true');
-      expect(all(perAccount, '.lotaje-accounts-head')).toHaveLength(1);
-      expect(
-        Array.from(head.querySelectorAll('.lotaje-accounts-head-cell')).map((c) => c.textContent),
-      ).toContain('Riesgo');
+      const head = q<HTMLElement>(perAccount, '.lotaje-accounts thead');
+      expect(head.getAttribute('aria-hidden')).toBeNull();
+      expect(all(perAccount, '.lotaje-accounts thead')).toHaveLength(1);
+      expect(Array.from(head.querySelectorAll('th')).map((c) => c.textContent)).toContain('Riesgo');
       expect(head.textContent).not.toContain('%');
       expect(head.textContent).toContain('Riesgo · $');
       unmount();
 
       const shared = mountPage(multi({ riskMode: 'shared' }));
-      const sharedHead = q<HTMLElement>(shared, '.lotaje-accounts-head');
-      expect(all(shared, '.lotaje-accounts-head')).toHaveLength(1);
+      const sharedHead = q<HTMLElement>(shared, '.lotaje-accounts thead');
+      expect(all(shared, '.lotaje-accounts thead')).toHaveLength(1);
       expect(sharedHead.textContent).not.toContain('Riesgo · %');
       expect(sharedHead.textContent).toContain('Riesgo · $');
     });
@@ -305,7 +304,7 @@ describe('lotaje-view: page redesign B (RFC-022 T5)', () => {
 
     it('extra accounts build their unit suffixes (CSS shows them only below 560 px)', () => {
       const doc = mountPage(multi());
-      const row = all<HTMLElement>(doc, '.lotaje-accounts > li')[1];
+      const row = all<HTMLElement>(doc, '.lotaje-accounts .lotaje-account')[1];
       expect(all<HTMLElement>(row, '.lotaje-field-suffix').map((n) => n.textContent)).toEqual([
         'USD',
       ]);
@@ -415,7 +414,7 @@ describe('lotaje-view: page redesign B (RFC-022 T5)', () => {
       mount(doc, targetWindow(writeText), XAU, multi({ riskMode: 'shared' }));
       toggle(doc).click();
       const size = q<HTMLInputElement>(
-        all<HTMLElement>(doc, '.lotaje-accounts > li')[1],
+        all<HTMLElement>(doc, '.lotaje-accounts .lotaje-account')[1],
         'input[data-field="balance"]',
       );
       size.focus();

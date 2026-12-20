@@ -134,7 +134,7 @@ describe('lotaje-view: multi-account (RFC-022 T3)', () => {
     return Array.from(doc.querySelectorAll<T>(selector));
   }
 
-  const accountRows = (doc: Document) => all<HTMLElement>(doc, '.lotaje-accounts > li');
+  const accountRows = (doc: Document) => all<HTMLElement>(doc, '.lotaje-accounts .lotaje-account');
   const answerRows = (doc: Document) => all<HTMLElement>(doc, '.lotaje-answer-row');
   const figures = (doc: Document) =>
     all<HTMLElement>(doc, '.lotaje-answer-row .lotaje-lots-value').map((n) => n.textContent);
@@ -146,8 +146,9 @@ describe('lotaje-view: multi-account (RFC-022 T3)', () => {
     return `${label} ${value}`;
   };
   const addButton = (doc: Document) => q<HTMLButtonElement>(doc, '.lotaje-add-account');
+  // RFC-024 O6: the mode options are native radios inside their label.
   const modeOption = (doc: Document, mode: 'shared' | 'per-account') =>
-    q<HTMLButtonElement>(doc, `.lotaje-mode-option[data-risk-mode="${mode}"]`);
+    q<HTMLInputElement>(doc, `.lotaje-mode-option[data-risk-mode="${mode}"] .lotaje-mode-input`);
   const rowInput = (row: HTMLElement, name: string) =>
     q<HTMLInputElement>(row, `input[data-field="${name}"]`);
 
@@ -221,9 +222,9 @@ describe('lotaje-view: multi-account (RFC-022 T3)', () => {
       const mode = q(doc, '.lotaje-mode-toggle');
       expect(mode.getAttribute('role')).toBe('radiogroup');
       expect(mode.getAttribute('aria-label')).toBe('Modo de riesgo');
-      expect(modeOption(doc, 'shared').textContent).toBe('Mismo riesgo');
-      expect(modeOption(doc, 'per-account').textContent).toBe('Riesgo por cuenta');
-      expect(modeOption(doc, 'shared').getAttribute('aria-checked')).toBe('true');
+      expect(modeOption(doc, 'shared').parentElement?.textContent).toBe('Mismo para todas');
+      expect(modeOption(doc, 'per-account').parentElement?.textContent).toBe('Por cuenta');
+      expect(modeOption(doc, 'shared').checked).toBe(true);
       expect(getMountedAccounts().extras).toEqual([
         { id: 'a1', name: 'Cuenta 2', balanceText: '', riskPctText: '1', enabled: true },
       ]);
@@ -354,22 +355,24 @@ describe('lotaje-view: multi-account (RFC-022 T3)', () => {
       expect(rowInput(accountRows(doc)[1], 'risk').value).toBe('0.5');
     });
 
-    it('is a radiogroup with roving tabindex and arrows that select the other mode', () => {
+    it('is a native radio group: one name, change switches, focus stays on the chosen radio (O6)', () => {
       const doc = freshDoc();
       mount(doc, targetWindow(), XAU, multi());
 
-      expect(modeOption(doc, 'shared').tabIndex).toBe(0);
-      expect(modeOption(doc, 'per-account').tabIndex).toBe(-1);
+      const shared = modeOption(doc, 'shared');
+      const perAccount = modeOption(doc, 'per-account');
+      expect(shared.type).toBe('radio');
+      expect(shared.name).toBe(perAccount.name);
+      expect(shared.checked).toBe(true);
+      expect(perAccount.checked).toBe(false);
 
-      const event = key(modeOption(doc, 'shared'), 'ArrowRight');
-      expect(event.defaultPrevented).toBe(true);
+      perAccount.click();
       expect(getMountedAccounts().riskMode).toBe('per-account');
-      expect(modeOption(doc, 'per-account').getAttribute('aria-checked')).toBe('true');
-      expect(modeOption(doc, 'per-account').tabIndex).toBe(0);
-      expect(modeOption(doc, 'shared').tabIndex).toBe(-1);
+      expect(modeOption(doc, 'per-account').checked).toBe(true);
+      expect(modeOption(doc, 'shared').checked).toBe(false);
       expect(doc.activeElement).toBe(modeOption(doc, 'per-account'));
 
-      key(modeOption(doc, 'per-account'), 'ArrowLeft');
+      modeOption(doc, 'shared').click();
       expect(getMountedAccounts().riskMode).toBe('shared');
       expect(doc.activeElement).toBe(modeOption(doc, 'shared'));
     });

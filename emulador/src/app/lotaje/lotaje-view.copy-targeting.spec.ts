@@ -116,7 +116,7 @@ describe('lotaje-view: copy targeting (RFC-022 audit F1)', () => {
     return el;
   }
   const accountRows = (doc: Document) =>
-    Array.from(doc.querySelectorAll<HTMLElement>('.lotaje-accounts > li'));
+    Array.from(doc.querySelectorAll<HTMLElement>('.lotaje-accounts .lotaje-account'));
   const answerRows = (doc: Document) =>
     Array.from(doc.querySelectorAll<HTMLElement>('.lotaje-answer-row'));
   const sizeInput = (doc: Document, index: number) =>

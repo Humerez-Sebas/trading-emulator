@@ -16,7 +16,7 @@
  *
  * Framework-free like every sibling under `lotaje/` (RFC-020 §7.1 item 6).
  */
-import { isBrokerId } from '@humerez-sebas/sizing-kernel';
+import { isBrokerId, toBrokerSymbol } from '@humerez-sebas/sizing-kernel';
 
 export type CalculatorBrokerId =
   | 'five-percent-online'
@@ -56,4 +56,18 @@ export function isCalculatorBrokerId(value: unknown): value is CalculatorBrokerI
 /** What the selector and the answer rows show for a broker. */
 export function calculatorBrokerLabel(id: CalculatorBrokerId): string {
   return CALCULATOR_BROKERS.find((b) => b.id === id)?.label ?? id;
+}
+
+/**
+ * RFC-024 D.24.5 — the editor's option text: «FTMO · US30.cash». The symbol is the kernel's
+ * name for the CURRENT asset on that broker (`toBrokerSymbol`), never a contract size. Without
+ * an asset, or when the broker has no symbol for it, the broker shows alone.
+ */
+export function calculatorBrokerOptionLabel(
+  id: CalculatorBrokerId,
+  canonicalSymbol: string,
+): string {
+  const label = calculatorBrokerLabel(id);
+  const symbol = canonicalSymbol === '' ? null : toBrokerSymbol(id, canonicalSymbol);
+  return symbol === null ? label : `${label} · ${symbol}`;
 }

@@ -51,6 +51,8 @@ function dumpDom(el: Element, depth = 0, out: string[] = []): string[] {
 
 // Captured at ad4fc9f, before T6 (see the describe below). Re-captured for RFC-023 T3 with the
 // same `dumpDom` and inputs (owner-authorized, RFC-023 §5): every changed line is a D.23.6 control.
+// PAGE_PER_ACCOUNT / PAGE_SHARED were re-captured again for RFC-024 T2 (D.24.5, owner spec): the
+// editor is a table, its mode control native radios, with a master checkbox and a live counter.
 const PAGE_SINGLE = String.raw`div [class=lotaje-root]
   header [class=lotaje-header]
     div [class=lotaje-header-identity]
@@ -216,64 +218,111 @@ const PAGE_PER_ACCOUNT = String.raw`div [class=lotaje-root]
     div [class=lotaje-accounts-section]
       div [aria-label=Cuentas class=lotaje-accounts-editor hidden= id=lotaje-accounts-editor role=group]
         div [class=lotaje-accounts-editor-top]
-          div [aria-label=Modo de riesgo class=lotaje-mode-toggle role=radiogroup]
-            button [aria-checked=false class=lotaje-mode-option data-risk-mode=shared role=radio tabindex=-1 type=button] "Mismo riesgo"
-            button [aria-checked=true class=lotaje-mode-option lotaje-mode-option--selected data-risk-mode=per-account role=radio tabindex=0 type=button] "Riesgo por cuenta"
-        div [aria-hidden=true class=lotaje-accounts-head lotaje-accounts-head--risk]
-          span [class=lotaje-accounts-head-cell] "Cuenta"
-          span [class=lotaje-accounts-head-cell] "Broker"
-          span [class=lotaje-accounts-head-cell] "Tamaño · USD"
-          span [class=lotaje-accounts-head-cell] "Riesgo"
-          span [class=lotaje-accounts-head-cell] "Riesgo · $"
-        ul [class=lotaje-accounts]
-          li [class=lotaje-account lotaje-account--risk data-account-id=primary data-enabled=true]
-            input [aria-label=Incluir Cuenta 1 class=lotaje-account-check type=checkbox]
-            div [class=lotaje-field lotaje-field-account-name]
-              input [aria-label=Nombre de la cuenta autocomplete=off class=ui-input data-field=name maxlength=24 name=account-name-primary type=text]
-            div [class=lotaje-broker-field]
-              select [aria-describedby=lotaje-broker-symbol aria-label=Broker de Cuenta 1 class=lotaje-broker-select id=lotaje-broker name=broker]
-                option [value=] "Sin broker"
-                option [value=five-percent-online] "The5ers"
-                option [value=ftmo] "FTMO"
-                option [value=fundednext] "FundedNext"
-                option [value=audacity] "Audacity"
-                option [value=exness] "Exness"
-            div [class=lotaje-field lotaje-field-balance]
-              input [aria-label=Tamaño de Cuenta 1 class=ui-input data-field=balance id=lotaje-balance inputmode=decimal name=balance type=text]
-              span [class=lotaje-field-suffix] "USD"
-            div [class=lotaje-field lotaje-field-risk]
-              input [aria-label=Riesgo de Cuenta 1 class=ui-input data-field=risk id=lotaje-risk inputmode=decimal name=riskPct type=text]
-              div [aria-label=Unidad del riesgo de Cuenta 1 class=lotaje-unit-toggle role=radiogroup]
-                button [aria-checked=true aria-label=Porcentaje class=lotaje-unit-option lotaje-unit-option--selected data-risk-unit=pct role=radio tabindex=0 type=button] "%"
-                button [aria-checked=false aria-label=Dólares class=lotaje-unit-option data-risk-unit=usd role=radio tabindex=-1 type=button] "$"
-            span [class=lotaje-account-risk-usd] "$1000.00"
-            button [aria-label=Quitar Cuenta 1 class=lotaje-account-remove title=Quitar Cuenta 1 type=button]
-              svg [class=lotaje-icon]
-          li [class=lotaje-account lotaje-account--risk data-account-id=a1 data-enabled=true]
-            input [aria-label=Incluir Cuenta 2 class=lotaje-account-check type=checkbox]
-            div [class=lotaje-field lotaje-field-account-name]
-              input [aria-label=Nombre de la cuenta autocomplete=off class=ui-input data-field=name maxlength=24 name=account-name-a1 type=text]
-            div [class=lotaje-broker-field]
-              select [aria-label=Broker de Cuenta 2 class=lotaje-broker-select name=account-broker-a1]
-                option [value=] "Sin broker"
-                option [value=five-percent-online] "The5ers"
-                option [value=ftmo] "FTMO"
-                option [value=fundednext] "FundedNext"
-                option [value=audacity] "Audacity"
-                option [value=exness] "Exness"
-            div [class=lotaje-field lotaje-field-balance]
-              input [aria-label=Tamaño de Cuenta 2 class=ui-input data-field=balance data-numeric=true inputmode=decimal name=account-balance-a1 type=text]
-              span [class=lotaje-field-suffix] "USD"
-            div [class=lotaje-field lotaje-field-risk]
-              input [aria-label=Riesgo de Cuenta 2 class=ui-input data-field=risk data-numeric=true inputmode=decimal name=account-risk-a1 type=text]
-              div [aria-label=Unidad del riesgo de Cuenta 2 class=lotaje-unit-toggle role=radiogroup]
-                button [aria-checked=true aria-label=Porcentaje class=lotaje-unit-option lotaje-unit-option--selected data-risk-unit=pct role=radio tabindex=0 type=button] "%"
-                button [aria-checked=false aria-label=Dólares class=lotaje-unit-option data-risk-unit=usd role=radio tabindex=-1 type=button] "$"
-            span [class=lotaje-account-risk-usd] "$250.00"
-            button [aria-label=Quitar Cuenta 2 class=lotaje-account-remove title=Quitar Cuenta 2 type=button]
-              svg [class=lotaje-icon]
+          div [class=lotaje-mode]
+            span [aria-hidden=true class=lotaje-mode-label] "Riesgo"
+            div [aria-label=Modo de riesgo class=lotaje-mode-toggle role=radiogroup]
+              label [class=lotaje-mode-option data-risk-mode=shared]
+                input [class=lotaje-mode-input name=lotaje-risk-mode type=radio value=shared]
+                span [] "Mismo para todas"
+              label [class=lotaje-mode-option lotaje-mode-option--selected data-risk-mode=per-account]
+                input [class=lotaje-mode-input name=lotaje-risk-mode type=radio value=per-account]
+                span [] "Por cuenta"
+          p [aria-live=polite class=lotaje-accounts-counter role=status] "· Riesgo total"
+            span [class=lotaje-counter-strong] "2 de 2 activas"
+            span [class=lotaje-counter-strong] "$1250.00"
+        table [aria-label=Tabla de cuentas class=lotaje-accounts role=table]
+          thead [role=rowgroup]
+            tr [role=row]
+              th [class=lotaje-th lotaje-th--include role=columnheader scope=col]
+                label [class=lotaje-check-target]
+                  input [aria-label=Incluir todas las cuentas class=lotaje-account-check lotaje-accounts-master type=checkbox]
+                  span [class=lotaje-th-text] "Incluir"
+                  span [class=lotaje-th-more] "todas"
+              th [class=lotaje-th lotaje-th--name role=columnheader scope=col] "Cuenta"
+              th [class=lotaje-th lotaje-th--broker role=columnheader scope=col] "Broker"
+              th [class=lotaje-th lotaje-th--balance role=columnheader scope=col] "Tamaño · USD"
+              th [class=lotaje-th lotaje-th--risk role=columnheader scope=col] "Riesgo"
+              th [class=lotaje-th lotaje-th--usd role=columnheader scope=col] "Riesgo · $"
+              th [class=lotaje-th lotaje-th--remove role=columnheader scope=col]
+                span [class=lotaje-th-hidden] "Quitar"
+          tbody [role=rowgroup]
+            tr [class=lotaje-account lotaje-account--risk data-account-id=primary data-enabled=true role=row]
+              td [class=lotaje-cell lotaje-cell--include role=cell]
+                label [class=lotaje-check-target]
+                  input [aria-label=Incluir Cuenta 1 class=lotaje-account-check type=checkbox]
+                  span [aria-hidden=true class=lotaje-cell-caption] "Incluir"
+              td [class=lotaje-cell lotaje-cell--name role=cell]
+                span [aria-hidden=true class=lotaje-cell-caption] "Cuenta"
+                div [class=lotaje-field lotaje-field-account-name]
+                  input [aria-label=Nombre de la cuenta autocomplete=off class=ui-input data-field=name maxlength=24 name=account-name-primary type=text]
+              td [class=lotaje-cell lotaje-cell--broker role=cell]
+                span [aria-hidden=true class=lotaje-cell-caption] "Broker"
+                div [class=lotaje-broker-field]
+                  select [aria-describedby=lotaje-broker-symbol aria-label=Broker de Cuenta 1 class=lotaje-broker-select id=lotaje-broker name=broker]
+                    option [value=] "Sin broker"
+                    option [value=five-percent-online] "The5ers · XAUUSD"
+                    option [value=ftmo] "FTMO · XAUUSD"
+                    option [value=fundednext] "FundedNext · XAUUSD"
+                    option [value=audacity] "Audacity · XAUUSD"
+                    option [value=exness] "Exness · XAUUSDm"
+              td [class=lotaje-cell lotaje-cell--balance role=cell]
+                span [aria-hidden=true class=lotaje-cell-caption] "Tamaño · USD"
+                div [class=lotaje-field lotaje-field-balance]
+                  input [aria-label=Tamaño de Cuenta 1 class=ui-input data-field=balance id=lotaje-balance inputmode=decimal name=balance type=text]
+                  span [class=lotaje-field-suffix] "USD"
+              td [class=lotaje-cell lotaje-cell--risk role=cell]
+                span [aria-hidden=true class=lotaje-cell-caption] "Riesgo"
+                div [class=lotaje-field lotaje-field-risk]
+                  input [aria-label=Riesgo de Cuenta 1 class=ui-input data-field=risk id=lotaje-risk inputmode=decimal name=riskPct type=text]
+                  div [aria-label=Unidad del riesgo de Cuenta 1 class=lotaje-unit-toggle role=radiogroup]
+                    button [aria-checked=true aria-label=Porcentaje class=lotaje-unit-option lotaje-unit-option--selected data-risk-unit=pct role=radio tabindex=0 type=button] "%"
+                    button [aria-checked=false aria-label=Dólares class=lotaje-unit-option data-risk-unit=usd role=radio tabindex=-1 type=button] "$"
+              td [class=lotaje-cell lotaje-cell--usd role=cell]
+                span [aria-hidden=true class=lotaje-cell-caption] "Riesgo · $"
+                span [class=lotaje-account-risk-usd] "$1000.00"
+              td [class=lotaje-cell lotaje-cell--remove role=cell]
+                button [aria-label=Quitar Cuenta 1 class=lotaje-account-remove title=Quitar Cuenta 1 type=button]
+                  svg [class=lotaje-icon]
+            tr [class=lotaje-account lotaje-account--risk data-account-id=a1 data-enabled=true role=row]
+              td [class=lotaje-cell lotaje-cell--include role=cell]
+                label [class=lotaje-check-target]
+                  input [aria-label=Incluir Cuenta 2 class=lotaje-account-check type=checkbox]
+                  span [aria-hidden=true class=lotaje-cell-caption] "Incluir"
+              td [class=lotaje-cell lotaje-cell--name role=cell]
+                span [aria-hidden=true class=lotaje-cell-caption] "Cuenta"
+                div [class=lotaje-field lotaje-field-account-name]
+                  input [aria-label=Nombre de la cuenta autocomplete=off class=ui-input data-field=name maxlength=24 name=account-name-a1 type=text]
+              td [class=lotaje-cell lotaje-cell--broker role=cell]
+                span [aria-hidden=true class=lotaje-cell-caption] "Broker"
+                div [class=lotaje-broker-field]
+                  select [aria-label=Broker de Cuenta 2 class=lotaje-broker-select name=account-broker-a1]
+                    option [value=] "Sin broker"
+                    option [value=five-percent-online] "The5ers · XAUUSD"
+                    option [value=ftmo] "FTMO · XAUUSD"
+                    option [value=fundednext] "FundedNext · XAUUSD"
+                    option [value=audacity] "Audacity · XAUUSD"
+                    option [value=exness] "Exness · XAUUSDm"
+              td [class=lotaje-cell lotaje-cell--balance role=cell]
+                span [aria-hidden=true class=lotaje-cell-caption] "Tamaño · USD"
+                div [class=lotaje-field lotaje-field-balance]
+                  input [aria-label=Tamaño de Cuenta 2 class=ui-input data-field=balance data-numeric=true inputmode=decimal name=account-balance-a1 type=text]
+                  span [class=lotaje-field-suffix] "USD"
+              td [class=lotaje-cell lotaje-cell--risk role=cell]
+                span [aria-hidden=true class=lotaje-cell-caption] "Riesgo"
+                div [class=lotaje-field lotaje-field-risk]
+                  input [aria-label=Riesgo de Cuenta 2 class=ui-input data-field=risk data-numeric=true inputmode=decimal name=account-risk-a1 type=text]
+                  div [aria-label=Unidad del riesgo de Cuenta 2 class=lotaje-unit-toggle role=radiogroup]
+                    button [aria-checked=true aria-label=Porcentaje class=lotaje-unit-option lotaje-unit-option--selected data-risk-unit=pct role=radio tabindex=0 type=button] "%"
+                    button [aria-checked=false aria-label=Dólares class=lotaje-unit-option data-risk-unit=usd role=radio tabindex=-1 type=button] "$"
+              td [class=lotaje-cell lotaje-cell--usd role=cell]
+                span [aria-hidden=true class=lotaje-cell-caption] "Riesgo · $"
+                span [class=lotaje-account-risk-usd] "$250.00"
+              td [class=lotaje-cell lotaje-cell--remove role=cell]
+                button [aria-label=Quitar Cuenta 2 class=lotaje-account-remove title=Quitar Cuenta 2 type=button]
+                  svg [class=lotaje-icon]
         div [class=lotaje-accounts-foot]
           button [class=lotaje-add-account type=button] "Agregar cuenta"
+          span [class=lotaje-accounts-count] "2 de 8 cuentas"
   section [aria-label=La pregunta class=lotaje-zone lotaje-zone--question]
     div [class=lotaje-method]
       span [class=lotaje-label id=lotaje-method-label] "Modo"
@@ -401,9 +450,15 @@ const PAGE_SHARED = String.raw`div [class=lotaje-root]
     div [class=lotaje-accounts-section]
       div [aria-label=Cuentas class=lotaje-accounts-editor hidden= id=lotaje-accounts-editor role=group]
         div [class=lotaje-accounts-editor-top]
-          div [aria-label=Modo de riesgo class=lotaje-mode-toggle role=radiogroup]
-            button [aria-checked=true class=lotaje-mode-option lotaje-mode-option--selected data-risk-mode=shared role=radio tabindex=0 type=button] "Mismo riesgo"
-            button [aria-checked=false class=lotaje-mode-option data-risk-mode=per-account role=radio tabindex=-1 type=button] "Riesgo por cuenta"
+          div [class=lotaje-mode]
+            span [aria-hidden=true class=lotaje-mode-label] "Riesgo"
+            div [aria-label=Modo de riesgo class=lotaje-mode-toggle role=radiogroup]
+              label [class=lotaje-mode-option lotaje-mode-option--selected data-risk-mode=shared]
+                input [class=lotaje-mode-input name=lotaje-risk-mode type=radio value=shared]
+                span [] "Mismo para todas"
+              label [class=lotaje-mode-option data-risk-mode=per-account]
+                input [class=lotaje-mode-input name=lotaje-risk-mode type=radio value=per-account]
+                span [] "Por cuenta"
           div [class=lotaje-shared-risk]
             label [class=lotaje-shared-risk-label for=lotaje-risk] "Riesgo común"
             div [class=lotaje-field lotaje-field-risk]
@@ -411,50 +466,87 @@ const PAGE_SHARED = String.raw`div [class=lotaje-root]
               div [aria-label=Unidad del riesgo class=lotaje-unit-toggle role=radiogroup]
                 button [aria-checked=true aria-label=Porcentaje class=lotaje-unit-option lotaje-unit-option--selected data-risk-unit=pct role=radio tabindex=0 type=button] "%"
                 button [aria-checked=false aria-label=Dólares class=lotaje-unit-option data-risk-unit=usd role=radio tabindex=-1 type=button] "$"
-        div [aria-hidden=true class=lotaje-accounts-head]
-          span [class=lotaje-accounts-head-cell] "Cuenta"
-          span [class=lotaje-accounts-head-cell] "Broker"
-          span [class=lotaje-accounts-head-cell] "Tamaño · USD"
-          span [class=lotaje-accounts-head-cell] "Riesgo · $"
-        ul [class=lotaje-accounts]
-          li [class=lotaje-account data-account-id=primary data-enabled=true]
-            input [aria-label=Incluir Cuenta 1 class=lotaje-account-check type=checkbox]
-            div [class=lotaje-field lotaje-field-account-name]
-              input [aria-label=Nombre de la cuenta autocomplete=off class=ui-input data-field=name maxlength=24 name=account-name-primary type=text]
-            div [class=lotaje-broker-field]
-              select [aria-describedby=lotaje-broker-symbol aria-label=Broker de Cuenta 1 class=lotaje-broker-select id=lotaje-broker name=broker]
-                option [value=] "Sin broker"
-                option [value=five-percent-online] "The5ers"
-                option [value=ftmo] "FTMO"
-                option [value=fundednext] "FundedNext"
-                option [value=audacity] "Audacity"
-                option [value=exness] "Exness"
-            div [class=lotaje-field lotaje-field-balance]
-              input [aria-label=Tamaño de Cuenta 1 class=ui-input data-field=balance id=lotaje-balance inputmode=decimal name=balance type=text]
-              span [class=lotaje-field-suffix] "USD"
-            span [class=lotaje-account-risk-usd] "$1000.00"
-            button [aria-label=Quitar Cuenta 1 class=lotaje-account-remove title=Quitar Cuenta 1 type=button]
-              svg [class=lotaje-icon]
-          li [class=lotaje-account data-account-id=a1 data-enabled=true]
-            input [aria-label=Incluir Cuenta 2 class=lotaje-account-check type=checkbox]
-            div [class=lotaje-field lotaje-field-account-name]
-              input [aria-label=Nombre de la cuenta autocomplete=off class=ui-input data-field=name maxlength=24 name=account-name-a1 type=text]
-            div [class=lotaje-broker-field]
-              select [aria-label=Broker de Cuenta 2 class=lotaje-broker-select name=account-broker-a1]
-                option [value=] "Sin broker"
-                option [value=five-percent-online] "The5ers"
-                option [value=ftmo] "FTMO"
-                option [value=fundednext] "FundedNext"
-                option [value=audacity] "Audacity"
-                option [value=exness] "Exness"
-            div [class=lotaje-field lotaje-field-balance]
-              input [aria-label=Tamaño de Cuenta 2 class=ui-input data-field=balance data-numeric=true inputmode=decimal name=account-balance-a1 type=text]
-              span [class=lotaje-field-suffix] "USD"
-            span [class=lotaje-account-risk-usd] "$500.00"
-            button [aria-label=Quitar Cuenta 2 class=lotaje-account-remove title=Quitar Cuenta 2 type=button]
-              svg [class=lotaje-icon]
+          p [aria-live=polite class=lotaje-accounts-counter role=status] "· Riesgo total"
+            span [class=lotaje-counter-strong] "2 de 2 activas"
+            span [class=lotaje-counter-strong] "$1500.00"
+        table [aria-label=Tabla de cuentas class=lotaje-accounts role=table]
+          thead [role=rowgroup]
+            tr [role=row]
+              th [class=lotaje-th lotaje-th--include role=columnheader scope=col]
+                label [class=lotaje-check-target]
+                  input [aria-label=Incluir todas las cuentas class=lotaje-account-check lotaje-accounts-master type=checkbox]
+                  span [class=lotaje-th-text] "Incluir"
+                  span [class=lotaje-th-more] "todas"
+              th [class=lotaje-th lotaje-th--name role=columnheader scope=col] "Cuenta"
+              th [class=lotaje-th lotaje-th--broker role=columnheader scope=col] "Broker"
+              th [class=lotaje-th lotaje-th--balance role=columnheader scope=col] "Tamaño · USD"
+              th [class=lotaje-th lotaje-th--usd role=columnheader scope=col] "Riesgo · $"
+              th [class=lotaje-th lotaje-th--remove role=columnheader scope=col]
+                span [class=lotaje-th-hidden] "Quitar"
+          tbody [role=rowgroup]
+            tr [class=lotaje-account data-account-id=primary data-enabled=true role=row]
+              td [class=lotaje-cell lotaje-cell--include role=cell]
+                label [class=lotaje-check-target]
+                  input [aria-label=Incluir Cuenta 1 class=lotaje-account-check type=checkbox]
+                  span [aria-hidden=true class=lotaje-cell-caption] "Incluir"
+              td [class=lotaje-cell lotaje-cell--name role=cell]
+                span [aria-hidden=true class=lotaje-cell-caption] "Cuenta"
+                div [class=lotaje-field lotaje-field-account-name]
+                  input [aria-label=Nombre de la cuenta autocomplete=off class=ui-input data-field=name maxlength=24 name=account-name-primary type=text]
+              td [class=lotaje-cell lotaje-cell--broker role=cell]
+                span [aria-hidden=true class=lotaje-cell-caption] "Broker"
+                div [class=lotaje-broker-field]
+                  select [aria-describedby=lotaje-broker-symbol aria-label=Broker de Cuenta 1 class=lotaje-broker-select id=lotaje-broker name=broker]
+                    option [value=] "Sin broker"
+                    option [value=five-percent-online] "The5ers · XAUUSD"
+                    option [value=ftmo] "FTMO · XAUUSD"
+                    option [value=fundednext] "FundedNext · XAUUSD"
+                    option [value=audacity] "Audacity · XAUUSD"
+                    option [value=exness] "Exness · XAUUSDm"
+              td [class=lotaje-cell lotaje-cell--balance role=cell]
+                span [aria-hidden=true class=lotaje-cell-caption] "Tamaño · USD"
+                div [class=lotaje-field lotaje-field-balance]
+                  input [aria-label=Tamaño de Cuenta 1 class=ui-input data-field=balance id=lotaje-balance inputmode=decimal name=balance type=text]
+                  span [class=lotaje-field-suffix] "USD"
+              td [class=lotaje-cell lotaje-cell--usd role=cell]
+                span [aria-hidden=true class=lotaje-cell-caption] "Riesgo · $"
+                span [class=lotaje-account-risk-usd] "$1000.00"
+              td [class=lotaje-cell lotaje-cell--remove role=cell]
+                button [aria-label=Quitar Cuenta 1 class=lotaje-account-remove title=Quitar Cuenta 1 type=button]
+                  svg [class=lotaje-icon]
+            tr [class=lotaje-account data-account-id=a1 data-enabled=true role=row]
+              td [class=lotaje-cell lotaje-cell--include role=cell]
+                label [class=lotaje-check-target]
+                  input [aria-label=Incluir Cuenta 2 class=lotaje-account-check type=checkbox]
+                  span [aria-hidden=true class=lotaje-cell-caption] "Incluir"
+              td [class=lotaje-cell lotaje-cell--name role=cell]
+                span [aria-hidden=true class=lotaje-cell-caption] "Cuenta"
+                div [class=lotaje-field lotaje-field-account-name]
+                  input [aria-label=Nombre de la cuenta autocomplete=off class=ui-input data-field=name maxlength=24 name=account-name-a1 type=text]
+              td [class=lotaje-cell lotaje-cell--broker role=cell]
+                span [aria-hidden=true class=lotaje-cell-caption] "Broker"
+                div [class=lotaje-broker-field]
+                  select [aria-label=Broker de Cuenta 2 class=lotaje-broker-select name=account-broker-a1]
+                    option [value=] "Sin broker"
+                    option [value=five-percent-online] "The5ers · XAUUSD"
+                    option [value=ftmo] "FTMO · XAUUSD"
+                    option [value=fundednext] "FundedNext · XAUUSD"
+                    option [value=audacity] "Audacity · XAUUSD"
+                    option [value=exness] "Exness · XAUUSDm"
+              td [class=lotaje-cell lotaje-cell--balance role=cell]
+                span [aria-hidden=true class=lotaje-cell-caption] "Tamaño · USD"
+                div [class=lotaje-field lotaje-field-balance]
+                  input [aria-label=Tamaño de Cuenta 2 class=ui-input data-field=balance data-numeric=true inputmode=decimal name=account-balance-a1 type=text]
+                  span [class=lotaje-field-suffix] "USD"
+              td [class=lotaje-cell lotaje-cell--usd role=cell]
+                span [aria-hidden=true class=lotaje-cell-caption] "Riesgo · $"
+                span [class=lotaje-account-risk-usd] "$500.00"
+              td [class=lotaje-cell lotaje-cell--remove role=cell]
+                button [aria-label=Quitar Cuenta 2 class=lotaje-account-remove title=Quitar Cuenta 2 type=button]
+                  svg [class=lotaje-icon]
         div [class=lotaje-accounts-foot]
           button [class=lotaje-add-account type=button] "Agregar cuenta"
+          span [class=lotaje-accounts-count] "2 de 8 cuentas"
   section [aria-label=La pregunta class=lotaje-zone lotaje-zone--question]
     div [class=lotaje-method]
       span [class=lotaje-label id=lotaje-method-label] "Modo"

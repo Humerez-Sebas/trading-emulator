@@ -737,27 +737,25 @@ function onRiskModeSelect(mode: RiskMode): void {
   refs?.accounts.modeOptions?.[mode].focus();
 }
 
-/** Same radio-group semantics as the method toggle: arrows select the other mode. */
-function onRiskModeKeyDown(event: KeyboardEvent): void {
-  if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-  if (
-    event.key !== 'ArrowLeft' &&
-    event.key !== 'ArrowRight' &&
-    event.key !== 'ArrowUp' &&
-    event.key !== 'ArrowDown'
-  ) {
-    return;
-  }
-  event.preventDefault();
-  onRiskModeSelect(currentAccounts.riskMode === 'shared' ? 'per-account' : 'shared');
-}
-
 function onAccountToggle(id: string, enabled: boolean): void {
   transitionAccounts(
     id === PRIMARY_ACCOUNT_ID
       ? setPrimaryEnabled(currentAccounts, enabled)
       : updateExtraAccount(currentAccounts, id, { enabled }),
   );
+}
+
+/**
+ * RFC-024: the master checkbox. Every account goes through the same model operation as its
+ * own checkbox, folded into ONE transition (one render, one save), so the persisted shape is
+ * exactly what toggling each account by hand would leave.
+ */
+function onAccountsToggleAll(enabled: boolean): void {
+  let next = setPrimaryEnabled(currentAccounts, enabled);
+  for (const extra of currentAccounts.extras) {
+    next = updateExtraAccount(next, extra.id, { enabled });
+  }
+  if (next !== currentAccounts) transitionAccounts(next);
 }
 
 function onAccountName(id: string, name: string): void {
@@ -792,8 +790,8 @@ const ACCOUNTS_CALLBACKS: AccountsCallbacks = {
   onAdd: onAddAccountClick,
   onEditorToggle: () => setAccountsEditorOpen(!accountsEditorOpen),
   onModeSelect: onRiskModeSelect,
-  onModeKeyDown: onRiskModeKeyDown,
   onToggle: onAccountToggle,
+  onToggleAll: onAccountsToggleAll,
   onName: onAccountName,
   onBalance: (id, balanceText) =>
     transitionAccounts(updateExtraAccount(currentAccounts, id, { balanceText })),
@@ -857,7 +855,12 @@ function buildAccountsStructure(
   const section = renderAccountsSection(
     doc,
     root,
-    { accounts: currentAccounts, derived: multi, riskPctText: currentState.riskPctText },
+    {
+      accounts: currentAccounts,
+      derived: multi,
+      riskPctText: currentState.riskPctText,
+      assetSymbol: canonicalSymbolOf(currentState),
+    },
     ACCOUNTS_CALLBACKS,
     buildIcon,
     {
@@ -2030,6 +2033,7 @@ function render(): void {
       accounts: currentAccounts,
       derived: multi,
       riskPctText: currentState.riskPctText,
+      assetSymbol: canonicalSymbol,
     });
   }
   if (!companionHost) refs.result.classList.toggle('lotaje-result--multi', several);
