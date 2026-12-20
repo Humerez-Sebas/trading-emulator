@@ -499,8 +499,8 @@ describe('lotaje-view: multi-account (RFC-022 T3)', () => {
       const name = rowInput(row, 'name');
       type(name, 'Fondeo B');
       expect(getMountedAccounts().extras[0].name).toBe('Fondeo B');
-      expect(q(doc, '.lotaje-answer-row .lotaje-answer-name').textContent).toBe('Cuenta 1');
-      expect(all(doc, '.lotaje-answer-name').map((n) => n.textContent)).toEqual([
+      expect(q(doc, '.lotaje-answer-row .lotaje-answer-name-text').textContent).toBe('Cuenta 1');
+      expect(all(doc, '.lotaje-answer-name-text').map((n) => n.textContent)).toEqual([
         'Cuenta 1',
         'Fondeo B',
       ]);

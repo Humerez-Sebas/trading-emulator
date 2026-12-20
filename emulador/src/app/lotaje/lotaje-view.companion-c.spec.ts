@@ -309,33 +309,38 @@ const PAGE_PER_ACCOUNT = String.raw`div [class=lotaje-root]
           span [class=lotaje-answer-head-lots] "Lote"
         ul [class=lotaje-answer-rows lotaje-answer-rows--page]
           li [class=lotaje-answer-row data-account-id=primary]
-            span [class=lotaje-answer-name] "Cuenta 1"
+            span [class=lotaje-answer-name]
+              span [class=lotaje-answer-name-text] "Cuenta 1"
+              span [class=lotaje-answer-sub-narrow] "$1000.00"
             span [class=lotaje-answer-risk] "$1000.00"
             div [class=lotaje-answer-figure]
+              span [class=lotaje-copy-content]
+                span [class=lotaje-lots-value] "2.00"
+                span [class=lotaje-lots-label] "lotes"
               button [aria-label=Copiar 2.00 lotes de Cuenta 1 class=lotaje-copy-action title=Copiar lotaje type=button]
-                span [class=lotaje-copy-content]
-                  span [class=lotaje-lots-value] "2.00"
-                  span [class=lotaje-lots-label] "lotes"
                 span [class=lotaje-copy-cue]
                   svg [class=lotaje-copy-glyph lotaje-copy-glyph--copy]
                   svg [class=lotaje-copy-glyph lotaje-copy-glyph--check]
                   span [class=lotaje-copy-cue-label] "Copiar"
               span [aria-atomic=true aria-live=polite class=lotaje-copy-feedback role=status]
           li [class=lotaje-answer-row data-account-id=a1]
-            span [class=lotaje-answer-name] "Cuenta 2"
+            span [class=lotaje-answer-name]
+              span [class=lotaje-answer-name-text] "Cuenta 2"
+              span [class=lotaje-answer-sub-narrow] "$250.00"
             span [class=lotaje-answer-risk] "$250.00"
             div [class=lotaje-answer-figure]
+              span [class=lotaje-copy-content]
+                span [class=lotaje-lots-value] "0.50"
+                span [class=lotaje-lots-label] "lotes"
               button [aria-label=Copiar 0.50 lotes de Cuenta 2 class=lotaje-copy-action title=Copiar lotaje type=button]
-                span [class=lotaje-copy-content]
-                  span [class=lotaje-lots-value] "0.50"
-                  span [class=lotaje-lots-label] "lotes"
                 span [class=lotaje-copy-cue]
                   svg [class=lotaje-copy-glyph lotaje-copy-glyph--copy]
                   svg [class=lotaje-copy-glyph lotaje-copy-glyph--check]
                   span [class=lotaje-copy-cue-label] "Copiar"
               span [aria-atomic=true aria-live=polite class=lotaje-copy-feedback role=status]
         div [class=lotaje-answer-total lotaje-answer-total--page]
-          span [class=lotaje-answer-total-label] "Riesgo total · 2 cuentas activas"
+          span [class=lotaje-answer-total-label] "Riesgo total"
+            span [class=lotaje-answer-total-count] "· 2 cuentas activas"
           span [class=lotaje-answer-total-value] "$1250.00"
       p [class=lotaje-result-note] "Valor aproximado. Verifica siempre antes de operar."`;
 const PAGE_SHARED = String.raw`div [class=lotaje-root]
@@ -485,33 +490,38 @@ const PAGE_SHARED = String.raw`div [class=lotaje-root]
           span [class=lotaje-answer-head-lots] "Lote"
         ul [class=lotaje-answer-rows lotaje-answer-rows--page]
           li [class=lotaje-answer-row data-account-id=primary]
-            span [class=lotaje-answer-name] "Cuenta 1"
+            span [class=lotaje-answer-name]
+              span [class=lotaje-answer-name-text] "Cuenta 1"
+              span [class=lotaje-answer-sub-narrow] "$1000.00"
             span [class=lotaje-answer-risk] "$1000.00"
             div [class=lotaje-answer-figure]
+              span [class=lotaje-copy-content]
+                span [class=lotaje-lots-value] "2.00"
+                span [class=lotaje-lots-label] "lotes"
               button [aria-label=Copiar 2.00 lotes de Cuenta 1 class=lotaje-copy-action title=Copiar lotaje type=button]
-                span [class=lotaje-copy-content]
-                  span [class=lotaje-lots-value] "2.00"
-                  span [class=lotaje-lots-label] "lotes"
                 span [class=lotaje-copy-cue]
                   svg [class=lotaje-copy-glyph lotaje-copy-glyph--copy]
                   svg [class=lotaje-copy-glyph lotaje-copy-glyph--check]
                   span [class=lotaje-copy-cue-label] "Copiar"
               span [aria-atomic=true aria-live=polite class=lotaje-copy-feedback role=status]
           li [class=lotaje-answer-row data-account-id=a1]
-            span [class=lotaje-answer-name] "Cuenta 2"
+            span [class=lotaje-answer-name]
+              span [class=lotaje-answer-name-text] "Cuenta 2"
+              span [class=lotaje-answer-sub-narrow] "$500.00"
             span [class=lotaje-answer-risk] "$500.00"
             div [class=lotaje-answer-figure]
+              span [class=lotaje-copy-content]
+                span [class=lotaje-lots-value] "1.00"
+                span [class=lotaje-lots-label] "lotes"
               button [aria-label=Copiar 1.00 lotes de Cuenta 2 class=lotaje-copy-action title=Copiar lotaje type=button]
-                span [class=lotaje-copy-content]
-                  span [class=lotaje-lots-value] "1.00"
-                  span [class=lotaje-lots-label] "lotes"
                 span [class=lotaje-copy-cue]
                   svg [class=lotaje-copy-glyph lotaje-copy-glyph--copy]
                   svg [class=lotaje-copy-glyph lotaje-copy-glyph--check]
                   span [class=lotaje-copy-cue-label] "Copiar"
               span [aria-atomic=true aria-live=polite class=lotaje-copy-feedback role=status]
         div [class=lotaje-answer-total lotaje-answer-total--page]
-          span [class=lotaje-answer-total-label] "Riesgo total · 2 cuentas activas"
+          span [class=lotaje-answer-total-label] "Riesgo total"
+            span [class=lotaje-answer-total-count] "· 2 cuentas activas"
           span [class=lotaje-answer-total-value] "$1500.00"
       p [class=lotaje-result-note] "Valor aproximado. Verifica siempre antes de operar."`;
 

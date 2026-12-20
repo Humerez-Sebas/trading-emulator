@@ -1045,28 +1045,50 @@ function buildAnswerRow(doc: Document, row: AccountRow, deps: MultiAnswerDeps): 
 
   const name = doc.createElement('span');
   name.className = 'lotaje-answer-name';
-  name.textContent = row.name;
+  const nameText = doc.createElement('span');
+  nameText.className = 'lotaje-answer-name-text';
+  nameText.textContent = row.name;
+  name.append(nameText);
   const d = row.derived;
   // RFC-024 D.24.4: «Broker · SÍMBOLO» under the name (symbol in the body colour) and,
   // when this account's risk is a fixed dollar amount, «· riesgo fijo $150». Without a
-  // broker only the fixed-risk part shows, and nothing at all for a % risk (O4). The
+  // broker only the fixed-risk part shows, and nothing at all for a % risk (O4). Each part
+  // is its own no-wrap span, so a narrow row wraps between parts, never inside one. The
   // contract size is never shown (owner rule 1).
-  const fixedRisk = d.riskUnit === 'usd' ? `riesgo fijo ${formatMoney(d.requestedRiskUsd)}` : null;
-  const hasBroker = row.broker !== null && d.brokerSymbol !== null;
-  if (hasBroker || fixedRisk !== null) {
+  const parts: HTMLElement[] = [];
+  const part = (text: string, cls = ''): HTMLElement => {
+    const span = doc.createElement('span');
+    span.className = `lotaje-answer-part ${cls}`.trim();
+    span.textContent = text;
+    return span;
+  };
+  if (row.broker !== null && d.brokerSymbol !== null) {
+    parts.push(
+      part(calculatorBrokerLabel(row.broker)),
+      part(d.brokerSymbol, 'lotaje-answer-symbol'),
+    );
+  }
+  if (d.riskUnit === 'usd') parts.push(part(`riesgo fijo ${formatMoney(d.requestedRiskUsd)}`));
+  if (parts.length > 0) {
     const broker = doc.createElement('span');
     broker.className = 'lotaje-answer-broker';
-    if (row.broker !== null && d.brokerSymbol !== null) {
-      const symbol = doc.createElement('span');
-      symbol.className = 'lotaje-answer-symbol';
-      symbol.textContent = d.brokerSymbol;
-      broker.append(`${calculatorBrokerLabel(row.broker)} · `, symbol);
-    }
-    if (fixedRisk !== null) broker.append(hasBroker ? ` · ${fixedRisk}` : fixedRisk);
+    parts.forEach((p, i) => {
+      if (i > 0) broker.append(' · ');
+      broker.append(p);
+    });
     name.append(broker);
   }
+  // Stacked layout (< 840 px): the second line is «SÍMBOLO · $riesgo real», the broker name
+  // and «riesgo fijo» dropped. Only one of the two sublines is displayed (CSS).
+  if (showsFigure(row)) {
+    const sub = doc.createElement('span');
+    sub.className = 'lotaje-answer-sub-narrow';
+    const money = formatMoney(d.actualRiskUsd);
+    sub.textContent =
+      row.broker !== null && d.brokerSymbol !== null ? `${d.brokerSymbol} · ${money}` : money;
+    name.append(sub);
+  }
   item.append(name);
-
   if (!showsFigure(row)) {
     // An honest state REPLACES the figure, per account (product design §5.3).
     item.append(buildMessage(doc, d.invalidReason ?? DASH));
@@ -1099,7 +1121,6 @@ function buildAnswerRow(doc: Document, row: AccountRow, deps: MultiAnswerDeps): 
   label.className = 'lotaje-lots-label';
   label.textContent = 'lotes';
   content.append(value, label);
-  copyAction.append(content);
   // RFC-024 D.24.4: the visible «Copiar» word (it becomes «Copiado» + check through CSS
   // while `--copied`; the row's own live region is what announces it). The accessible
   // name stays the aria-label above, which starts with the visible word.
@@ -1115,7 +1136,7 @@ function buildAnswerRow(doc: Document, row: AccountRow, deps: MultiAnswerDeps): 
   );
   copyAction.append(cue);
   copyAction.addEventListener('click', () => deps.onCopy(copyAction, feedback, payload));
-  figure.append(copyAction, feedback);
+  figure.append(content, copyAction, feedback);
   item.append(figure);
 
   // The min-lot/rounding warning ACCOMPANIES the figure, never replaces it.
@@ -1208,7 +1229,12 @@ export function buildMultiAnswerBody(
     total.className = 'lotaje-answer-total lotaje-answer-total--page';
     const label = doc.createElement('span');
     label.className = 'lotaje-answer-total-label';
-    label.textContent = `Riesgo total · ${n} ${noun}`;
+    label.append('Riesgo total');
+    // The count shows once the row has room (CSS); it stays in the DOM and the text.
+    const count = doc.createElement('span');
+    count.className = 'lotaje-answer-total-count';
+    count.textContent = ` · ${n} ${noun}`;
+    label.append(count);
     const value = doc.createElement('span');
     value.className = 'lotaje-answer-total-value';
     value.textContent = formatMoney(multi.totalActualRiskUsd);

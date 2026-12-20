@@ -52,7 +52,12 @@ import { isCompanionActive, reattachHost } from '../../lotaje/companion-window';
   // live in their own files — the main sheet sits at
   // its 20 kB `anyComponentStyle` budget. `styleUrl` and `styleUrls` cannot be mixed, so all
   // files are listed here, in cascade order.
-  styleUrls: ['./calculadora-page.component.css', './lotaje-cuentas.css', './lotaje-companion.css'],
+  styleUrls: [
+    './calculadora-page.component.css',
+    './lotaje-cuentas.css',
+    './lotaje-pagina.css',
+    './lotaje-companion.css',
+  ],
 })
 export class CalculadoraPageComponent implements AfterViewInit, OnDestroy {
   private readonly doc = inject(DOCUMENT);

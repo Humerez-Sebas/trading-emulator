@@ -329,7 +329,7 @@ describe('lotaje-view: page redesign B (RFC-022 T5)', () => {
       const doc = mountPage(multi());
       const rows = all<HTMLElement>(doc, '.lotaje-answer-row');
       expect(rows).toHaveLength(2);
-      expect(rows[0].querySelector('.lotaje-answer-name')?.textContent).toBe('Cuenta 1');
+      expect(rows[0].querySelector('.lotaje-answer-name-text')?.textContent).toBe('Cuenta 1');
       expect(rows[0].querySelector('.lotaje-answer-risk')?.textContent).toBe(formatMoney(1000));
       expect(rows[0].querySelector('.lotaje-lots-value')?.textContent).toBe(formatLots(2));
       expect(rows[0].querySelector('.lotaje-lots-label')?.textContent).toBe('lotes');

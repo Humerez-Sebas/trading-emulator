@@ -251,6 +251,68 @@ describe('lotaje-view: page at rest (RFC-024 T1)', () => {
     });
   });
 
+  describe('stacked and wide layouts share one DOM (CSS picks which line shows)', () => {
+    it('each row carries the stacked second line «SÍMBOLO · $riesgo real», or just the amount without a broker', () => {
+      const doc = mountPage(US30, multi({ primaryBroker: EXNESS }));
+      const withBroker = textOf(rowOf(doc, 'primary').querySelector('.lotaje-answer-sub-narrow'));
+      const risk = textOf(rowOf(doc, 'primary').querySelector('.lotaje-answer-risk'));
+      expect(withBroker).toBe(`US30m · ${risk}`);
+      expect(textOf(rowOf(doc, 'a1').querySelector('.lotaje-answer-sub-narrow'))).toBe(
+        textOf(rowOf(doc, 'a1').querySelector('.lotaje-answer-risk')),
+      );
+    });
+
+    it('the name is its own element, so the wide subline can never split it', () => {
+      const doc = mountPage(US30, multi({ primaryBroker: EXNESS }));
+      const name = q<HTMLElement>(rowOf(doc, 'primary'), '.lotaje-answer-name');
+      expect(textOf(q(name, '.lotaje-answer-name-text'))).toBe('Cuenta 1');
+      // Every part of the wide subline is a no-wrap unit separated by « · ».
+      const parts = Array.from(name.querySelectorAll('.lotaje-answer-broker .lotaje-answer-part'));
+      expect(parts.map(textOf)).toEqual(['Exness', 'US30m']);
+    });
+
+    it('the copy button keeps its accessible name; the lots are outside it', () => {
+      const doc = mountPage(US30, multi());
+      const row = rowOf(doc, 'primary');
+      const button = q<HTMLButtonElement>(row, '.lotaje-copy-action');
+      const lots = textOf(q(row, '.lotaje-lots-value'));
+      expect(button.getAttribute('aria-label')).toBe(`Copiar ${lots} lotes de Cuenta 1`);
+      expect(button.querySelector('.lotaje-lots-value')).toBeNull();
+      expect(row.querySelector('.lotaje-answer-figure > .lotaje-copy-content')).not.toBeNull();
+    });
+
+    it('copying changes no markup that takes space: same button content, same row children', async () => {
+      const doc = mountPage(US30, multi());
+      const row = rowOf(doc, 'primary');
+      const button = q<HTMLButtonElement>(row, '.lotaje-copy-action');
+      const shape = () => ({
+        button: button.innerHTML,
+        children: Array.from(row.querySelectorAll('*')).length,
+        aria: button.getAttribute('aria-label'),
+      });
+      const before = shape();
+      button.click();
+      await settle();
+      expect(button.classList.contains('lotaje-copy-action--copied')).toBe(true);
+      expect(shape()).toEqual(before);
+    });
+
+    it('the footer count sits in its own span, inside the label text', () => {
+      const doc = mountPage(US30, multi());
+      const label = q<HTMLElement>(doc, '.lotaje-answer-total-label');
+      expect(label.firstChild?.textContent).toBe('Riesgo total');
+      expect(textOf(q(label, '.lotaje-answer-total-count'))).toBe('· 2 cuentas activas');
+    });
+  });
+
+  describe('header launcher', () => {
+    it('keeps its accessible name as visible text the stylesheet can hide', () => {
+      const doc = mountPage(US30, multi());
+      const trigger = q<HTMLButtonElement>(doc, '.lotaje-companion-trigger');
+      expect(textOf(trigger)).toBe('Abrir mini calculadora');
+    });
+  });
+
   describe('Distancia | Precios radios', () => {
     const radios = (doc: Document) =>
       Array.from(doc.querySelectorAll<HTMLInputElement>('.lotaje-method-input'));
