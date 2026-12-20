@@ -144,7 +144,14 @@ def _ventana_troceo(tf_name: str, desde: datetime, hasta: datetime) -> timedelta
     return timedelta(seconds=min(ventana_seg, rango_seg))
 
 
-def calentar_historial(symbol: str, tf, intentos: int = 5, espera: float = 1.0) -> int | None:
+def calentar_historial(
+    symbol: str,
+    tf,
+    intentos: int = 120,
+    espera: float = 0.5,
+    *,
+    tf_name: str = "M1",
+) -> int | None:
     """Fuerza a la terminal a sincronizar el historial del simbolo con el servidor.
 
     `copy_rates_range` NO dispara descarga: para un simbolo que no esta visible
@@ -154,17 +161,41 @@ def calentar_historial(symbol: str, tf, intentos: int = 5, espera: float = 1.0) 
     `copy_rates_from_pos` si la dispara, y `symbol_select` hace visible el
     simbolo, asi que se llaman ambos antes de cualquier rango.
 
+    Que `copy_rates_from_pos` responda NO prueba que la sincronizacion termino:
+    con una cache local vieja devuelve AL INSTANTE la ultima vela de esa cache
+    mientras la descarga sigue en vuelo (2026-12-19: NAS100/SP500 con cache de
+    junio -> rango nov->dic vacio; EURUSD con cache de febrero tardo 1,7 s). Por
+    eso se sigue consultando hasta que la vela mas reciente alcanza el minuto del
+    ultimo tick (con margen de una vela de ``tf_name``, nunca menos de 5 min), o
+    hasta agotar ``intentos`` x ``espera`` (60 s por defecto; en el caso normal
+    sale en la primera consulta). Sin tick no hay referencia y tambien se espera.
+
     Devuelve el epoch de la vela mas reciente que la terminal tiene tras
     sincronizar (util para verificar la cobertura), o None si nunca respondio.
+    Si se agota la espera sin ponerse al dia devuelve la ultima vista y avisa:
+    la verificacion de cobertura de :func:`iter_rango_troceado` decide despues.
     """
+    tolerancia = max(AVISO_COBERTURA_SEG, TF_SEGUNDOS.get(tf_name, 0))
     mt5.symbol_select(symbol, True)
+    ultima = None
     for intento in range(intentos):
         rates = mt5.copy_rates_from_pos(symbol, tf, 0, 1)
         if rates is not None and len(rates):
-            return int(rates["time"][-1])
+            ultima = int(rates["time"][-1])
+            minuto_tick = ultimo_minuto_cerrado(symbol)
+            if minuto_tick is not None and ultima >= minuto_tick - tolerancia:
+                return ultima
         if intento < intentos - 1 and espera:
             _time.sleep(espera)
-    return None
+    if ultima is not None:
+        logger.warning(
+            "%s: tras %d consultas la vela mas reciente (%s) sigue sin alcanzar el ultimo "
+            "tick; el historial local puede estar desactualizado.",
+            symbol,
+            intentos,
+            datetime.fromtimestamp(ultima, UTC).strftime("%Y-%m-%d %H:%M"),
+        )
+    return ultima
 
 
 def ultimo_minuto_cerrado(symbol: str) -> int | None:
@@ -205,7 +236,7 @@ def iter_rango_troceado(
     :class:`HistorialTruncado` en vez de devolver el tramo corto en silencio.
     ``verificar_cobertura=False`` desactiva solo esa comprobacion final.
     """
-    ultima_terminal = calentar_historial(symbol, tf)
+    ultima_terminal = calentar_historial(symbol, tf, tf_name=tf_name)
 
     ventana = _ventana_troceo(tf_name, desde, hasta)
     cursor = desde
