@@ -127,3 +127,20 @@ Owner attention (by design): the page's figure no longer copies on click; the mi
 and $ when a symbol exists; the % | $ switch restyle reaches the single view; × last in tab order in stacked cards.
 Unverifiable here: the real PiP window and clipboard, real arrow keys, screen readers, the open base-select picker,
 the indeterminate master rendering, the login-gated app.
+
+## Fix wave after the audit (`5da7ed8`) and final gates (orchestrator, 2026-12-20)
+
+Fix wave: mini copy-failure text `--text` on a `--warning-subtle` tint with a `--warning` border (light 3.17 → 15.46:1);
+footer N = `enabledCount` (new scenario test: 2 active, one blank size → bar/counter/footer all say 2, total $1000.00;
+singular test now uses a genuinely single active account); footer count visually hidden below 480 px instead of
+`display:none`; the «re-picking is a no-op» test now re-picks. Rewritten: lotaje-view.accounts.spec.ts:652
+«1 cuenta activa $1000» → «2 cuentas activas $1000»; lotaje-view.redesign-b.spec.ts «uses the singular for one valid
+account» → two tests (scenario + genuine singular).
+
+Final gates at `5da7ed8`, run by the orchestrator from `emulador/`, raw: tsc app 0; tsc spec 0; lint 0 («All files pass
+linting»); format:check 0; build 0 (initial 681.21 kB, only the known 500 kB budget warning); ng test exit 1 — 221 files,
+3082 tests, 3081 pass, the 1 failure is candles-writer «25k rows @ 10k» (5 021 ms; tsc/lint ran in parallel, adding
+load); that file alone: exit 0, 9/9. CSS min: companion 16 292, pagina 7 958, cuentas 14 772, page component 19 903.
+
+Status: complete on the branch, nothing pushed. Owner to test in Brave (real PiP window, clipboard, arrow keys on the
+native radios, the open base-select picker) and decide push + PR → develop.
