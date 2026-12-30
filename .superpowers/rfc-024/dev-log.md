@@ -238,3 +238,15 @@ and «Editar» in one row under 560 px. «Sí, con todo» also covers the 12 tes
 New tests in `quick-edit-model.spec.ts` and `lotaje-view.quick-edit.spec.ts`. Five mutations (header not rebuilt, others
 keep their own text, editor opens on the account's own risk, header showing a draft split, no viewport) each fail them.
 Gates (2026-12-30): tsc 0/0, lint 0, format 0, build 0 (initial 681.21 kB, unchanged), ng test 225 files / 3176 exit 0.
+
+## Zoom on iPhone, whole app (2026-12-30, same branch)
+
+Owner, before merging PR 84: «Corrige antes el zoom». The 16 px rule moved from `lotaje-movil.css` (calculator only) to
+`styles.css`: 30 of the 35 text fields in 14 other components were 10-13 px. `:not(#_)` gives the rule an id's weight, so component styles lose without `!important`. `touch-action: manipulation` on every control.
+
+- Larger text did not fit in three places, fixed on touch: the risk slider's field (92 px), an order's three prices
+  (two per line in the 286 px dock), the colour picker's hex field (`min-width: 0`).
+- Measured in Chromium with `(hover: none)` forced: 35/35 fields at 16 px, none cut at the dock's and popover's real
+  widths; calculator and mini at 320, 393 and 440 px without overflow. Not verified on a real iPhone.
+- No unit test: jsdom does not evaluate the media query, and no spec here reads stylesheets. Checked in the built CSS.
+- Gates: tsc 0/0, lint 0, format 0, build 0 (initial 681.45 kB, +0.24), ng test 225 files / 3176 exit 0.

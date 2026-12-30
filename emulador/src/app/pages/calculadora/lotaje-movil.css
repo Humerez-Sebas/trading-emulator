@@ -1,7 +1,7 @@
 /*
- * RFC-024 (D.24.10) — the calculator on a phone: the asset and the accounts in one row, text
- * fields iOS does not zoom into, and the mini calculator filling the screen. Listed LAST in
- * `styleUrls`. The page at 560 px or more and the 320 × 340 window on a computer are untouched.
+ * RFC-024 (D.24.10) — the calculator on a phone: the asset and the accounts in one row, and the
+ * mini calculator filling the screen. Listed LAST in `styleUrls`. The page at 560 px or more and
+ * the 320 × 340 window on a computer are untouched.
  */
 
 /* ============================================================
@@ -72,11 +72,8 @@
   }
 }
 
-/* iOS zooms the page into any field under 16 px, and stays zoomed. */
+/* Fields are 16 px on touch everywhere in the app (`styles.css`): iOS zooms into smaller ones. */
 @media (hover: none) {
-  #lotaje-mount :is(input, select) {
-    font-size: 16px;
-  }
   /* 320-380 px screens: the 44 px steppers left the risk as little as 22 px, «0.» of «0.75». */
   @container lotaje (width < 350px) {
     .lotaje-quick .lotaje-quick-step {

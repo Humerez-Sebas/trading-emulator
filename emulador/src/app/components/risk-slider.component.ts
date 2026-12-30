@@ -172,6 +172,12 @@ import { DecimalPipe } from '@angular/common';
       width: 72px;
       transition: border-color 0.15s ease;
     }
+    /* 16 px text on touch (see styles.css): room for «10.00» */
+    @media (hover: none) {
+      .numeric-input-container {
+        width: 92px;
+      }
+    }
     .numeric-input-container:focus-within {
       border-color: rgba(41, 98, 255, 0.5);
     }

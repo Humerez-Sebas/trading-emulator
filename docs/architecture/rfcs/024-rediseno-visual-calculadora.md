@@ -142,7 +142,10 @@ del código:
 
 1. **Tocar un campo agrandaba la página.** Safari en iPhone amplía la página al enfocar un campo con letra
    menor de 16 px, y no la devuelve a su tamaño. Los campos de la calculadora usaban 13 px. En pantallas
-   táctiles todos usan ahora 16 px. No se prohíbe ampliar con los dedos.
+   táctiles todos usan ahora 16 px. El owner pidió corregirlo del todo (2026-12-30), así que la regla vive en
+   `styles.css` y cubre **todas** las pantallas, también el inicio de sesión. Además, dos toques seguidos
+   sobre un control (− y +) son dos pulsaciones, no un doble toque para ampliar. Ampliar con los dedos sigue
+   permitido.
 2. **La mini se veía diminuta.** El iPhone no tiene ventanas flotantes: la mini se abre como una pestaña
    entera, y esa pestaña no declaraba su ancho, así que Safari la dibujaba a 980 px y la encogía. Ahora lo
    declara.
