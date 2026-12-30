@@ -124,3 +124,156 @@
   flex: 1;
   min-height: 0;
 }
+
+/* Parts of the compact bar only. Above its breakpoint `.sections` leaves no box, so the links
+   stay direct flex items of `.nav`. */
+.sections {
+  display: contents;
+}
+.sections-btn,
+.section-icon,
+.menu-email,
+.menu-icon {
+  display: none;
+}
+
+/* ---- Compact bar: on one line the full bar needs 826px with a 26-character email ---- */
+@media (width < 900px) {
+  .nav {
+    position: relative;
+    height: 52px;
+    padding: 0 var(--space-2);
+  }
+  .brand {
+    display: none;
+  }
+
+  .sections-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: 44px;
+    padding: 0 var(--space-3) 0 var(--space-2);
+    background: none;
+    border: none;
+    border-radius: var(--radius-sm);
+    color: var(--text);
+    font: inherit;
+    font-size: var(--text-base);
+    font-weight: var(--weight-semibold);
+    cursor: pointer;
+  }
+  .sections-btn:hover,
+  .sections-btn[aria-expanded='true'],
+  .user-btn[aria-expanded='true'] {
+    background: var(--surface-2);
+  }
+  .sections-btn:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  .sections-btn-mark {
+    color: var(--accent);
+  }
+  .sections-btn-chevron {
+    color: var(--text-muted);
+  }
+
+  .sections {
+    display: none;
+    position: absolute;
+    top: calc(100% + 4px);
+    left: var(--space-2);
+    right: var(--space-2);
+    z-index: 80;
+    gap: 2px;
+    padding: var(--space-1);
+    background: var(--surface-3);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-md);
+    box-shadow: var(--elevation-2);
+  }
+  .sections.open {
+    display: flex;
+  }
+  /* Spare width is shared out equally; when there is none, only «Nueva sesión» can wrap. */
+  .sections a {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 64px;
+    padding: 0 2px;
+    color: var(--text);
+    font-size: var(--text-2xs);
+    font-weight: var(--weight-medium);
+    line-height: var(--leading-tight);
+    text-align: center;
+  }
+  .sections a.active {
+    background: var(--accent-subtle);
+    font-weight: var(--weight-semibold);
+  }
+  .section-icon {
+    display: block;
+    flex: none;
+    color: var(--text-muted);
+  }
+  .sections a.active .section-icon {
+    color: var(--text);
+  }
+
+  .user-btn {
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+  }
+  .user-email,
+  .user-chevron {
+    display: none;
+  }
+  .avatar {
+    width: 28px;
+    height: 28px;
+    font-size: var(--text-xs);
+  }
+  .menu {
+    top: calc(100% + 8px);
+    width: 264px;
+    border-color: var(--border-strong);
+    border-radius: var(--radius-md);
+  }
+  .menu-email {
+    display: block;
+    margin-bottom: var(--space-1);
+    padding: var(--space-3) var(--space-3) var(--space-2);
+    overflow: hidden;
+    border-bottom: 1px solid var(--border-strong);
+    font-size: var(--text-xs);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .menu button {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-height: 48px;
+    padding: 0 var(--space-3);
+    font-size: var(--text-base);
+  }
+
+  .menu-icon {
+    display: block;
+    flex: none;
+    color: var(--text-muted);
+  }
+
+  .login-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}
