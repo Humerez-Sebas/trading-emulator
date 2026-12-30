@@ -169,7 +169,7 @@ describe('lotaje-view: page answer row copies on a click anywhere (RFC-024 owner
     expect(writeText).toHaveBeenCalledTimes(1);
   });
 
-  it('the row adds no tab stop or role: the «Copiar» button is its only focusable element', () => {
+  it('the row adds no tab stop or role: its focusable elements are its two edit icons and «Copiar»', () => {
     const doc = mountView(multi(), ok());
     for (const id of ['primary', 'a1']) {
       const row = rowOf(doc, id);
@@ -178,8 +178,11 @@ describe('lotaje-view: page answer row copies on a click anywhere (RFC-024 owner
       const focusable = row.querySelectorAll(
         'button, a[href], input, select, textarea, [tabindex], [role=button]',
       );
-      expect(focusable).toHaveLength(1);
-      expect(focusable[0]).toBe(q(row, '.lotaje-copy-action'));
+      expect(Array.from(focusable)).toEqual([
+        q(row, '.lotaje-edit-account'),
+        q(row, '.lotaje-edit-risk'),
+        q(row, '.lotaje-copy-action'),
+      ]);
     }
   });
 

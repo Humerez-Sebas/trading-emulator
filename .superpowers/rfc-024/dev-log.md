@@ -170,3 +170,83 @@ identical (the implementer first added a marker class, saw it break the two comp
 under the STOP rule). 11 new tests (`lotaje-view.page-row-click.spec.ts`), no rewritten assertions; lotaje-pagina.css
 8 200 B. RFC D.24.4 and the §4 D.22.7 row updated. Implementer gates: tsc 0/0, ng test 222 files / 3093 exit 0, lint 0,
 format 0, build 0.
+
+## D.24.9 — quick edit from the answer (2026-12-29, branch `feature/calculadora-editar-cuenta-riesgo`)
+
+Owner: an icon to edit one account (name, size, risk), another for the risk alone, and only the risk in the mini,
+quickly. Mockups on a canvas (current vs proposals); the owner picked «row unfolds» for the account, «window next to
+the icon» for the risk, «bottom panel» for the mini, a smaller pencil, and asked for iPhone 16 / 17 Pro Max frames.
+Then: «Impleméntala. Página, mini y celular como en las secciones 10 a 13, con sus pruebas».
+
+Shape: `quick-edit-model.ts` (pure draft: start / step / apply; untouched sides keep their reference),
+`quick-edit-view.ts` (builders + in-place sync), lifecycle in `lotaje-view.ts`, triggers and `patchAnswerBody` in
+`accounts-view.ts`, `lotaje-edicion.css` (fifth stylesheet, its own 20 kB budget). `render()` derives from
+`shownState()` = state with the draft applied; only `closeQuickEdit({save: true})` writes, through `transitionBoth`.
+
+Why the answer is now patched instead of wiped: the editor lives inside a row, so wiping drops the focus and caret of
+the field being typed into; and the press that closes an editor renders BEFORE its click lands, so a wiped «Copiar» on
+another row would swallow the click. Unchanged rows keep their element (`isEqualNode`); the edited row keeps its editor
+in place and swaps what surrounds it.
+
+Deviations from the mockups: risk window 304 px instead of 276 (in the mockup «Listo» overflowed its padding by 11 px);
+under 840 px a window that opens upwards clears the whole row, so the lot being changed stays visible.
+
+New tests: `quick-edit-model.spec.ts`, `lotaje-view.quick-edit.spec.ts`. Four mutations (rows always replaced, editor
+not kept, draft persisted while typing, row copying through the icons) each fail them.
+
+**STOP rule — 12 pre-existing tests pin what D.24.9 replaces. Escalated; the owner authorized rewriting them on
+2026-12-30 («Sí, con todo»). Before → after:**
+
+| Spec | Test | It pinned → it pins now |
+|---|---|---|
+| `lotaje-view.page-row-click` | the row adds no tab stop or role… | «Copiar» is the page row's only focusable → the two icons and «Copiar», in that order |
+| `lotaje-view.rfc024-mini` | is inside the row's only button… | one button per mini row → the copy button and the risk icon |
+| `lotaje-view.companion-c` | page DOM: per-account / shared (2) | baselines → recaptured: icons added; the status line and «Editar cuentas» split into spans, same text |
+| `lotaje-view.companion-c` | shared mode: «Riesgo común»… / no size inputs… in any mode / editing the shared % (3) | the mini's «Riesgo común» settings → the bottom panel; the write lands on «Listo», not on each keystroke |
+| `lotaje-view.accounts` | companion host (2) | same; the settings panel is now asserted in per-account mode |
+| `lotaje-view.companion-rfc023` | the common line follows account 1's unit… | same |
+| `lotaje-view.copy-targeting` | Enter in the shared-mode summary risk… | same → asserted on the page, where Enter still copies; in the mini Enter saves |
+| `companion-window.accounts` | carries a typed extra balance… | same (its last step types the common risk) |
+
+## D.24.10 — the calculator on a phone (2026-12-29, same branch)
+
+Owner, after trying it on an iPhone: tapping a field zooms the page, and the mini «se ve muy pequeño todo».
+
+- Zoom: iOS zooms into any focused field under 16 px; `.ui-input` is 13 px. `lotaje-movil.css` (sixth stylesheet) sets
+  every calculator field to 16 px under `(hover: none)`. The rest of the app still uses 13 px fields: not touched here.
+- Tiny mini: no Document Picture-in-Picture on iOS, so `window.open('')` gives a full tab over `about:blank`, with no
+  viewport meta. Reproduced with Chromium's phone emulation at 393 px: laid out 980 px wide without the meta, 393 with it.
+  `companion-window.ts` now declares it (inert in a desktop window or PiP).
+- Mini composition on a portrait phone (< 600 px wide, ≥ 480 px tall): larger tokens, rows share the height per density.
+
+New test: `companion-window.phone.spec.ts`. Sizes were measured in the browser at 320-440 px, not pinned by a test
+(jsdom has no layout). NOT verified on a real iPhone or in the iOS Simulator (Xcode is not installed on this machine).
+Also: the icons' touch area measured 42 px (38 for the common one), not the 44 px D.24.9 claims; 44 × 44 measured now.
+Gates: tsc 0/0, lint 0, format 0, build 0 (initial 681.21 kB), ng test exit 1: 3155 passed, 12 failed (the D.24.9 table).
+
+## D.24.9 / D.24.10 amendment — approved prototype (2026-12-30, same branch)
+
+Owner reviewed a phone prototype and approved: a risk icon in every row also with a common risk, and the asset, status
+and «Editar» in one row under 560 px. «Sí, con todo» also covers the 12 tests above and the PR to `develop`.
+
+- Splitting (`splitsCommonRisk`, `quick-edit-model.ts`): only when the risk really differs from the common one; every
+  other account is given the common value, overwriting a dormant per-account text (else its lot would jump on save).
+- Defect found while porting, absent from the prototype review: the mini's header was built once per mount, so after a
+  split its «1 %» button stayed and did nothing. `syncCompanionHeader` rebuilds it by the SAVED mode.
+- 320-380 px: the 44 px steppers left the page's risk field 22 px wide; they are 36 px there.
+
+New tests in `quick-edit-model.spec.ts` and `lotaje-view.quick-edit.spec.ts`. Five mutations (header not rebuilt, others
+keep their own text, editor opens on the account's own risk, header showing a draft split, no viewport) each fail them.
+Gates (2026-12-30): tsc 0/0, lint 0, format 0, build 0 (initial 681.21 kB, unchanged), ng test 225 files / 3176 exit 0.
+
+## Zoom on iPhone, whole app (2026-12-30, same branch)
+
+Owner, before merging PR 84: «Corrige antes el zoom». The 16 px rule moved from `lotaje-movil.css` (calculator only) to
+`styles.css`: 30 of the 35 text fields in 14 other components were 10-13 px. `:not(#_)` gives the rule an id's weight, so component styles lose without `!important`. `touch-action: manipulation` on every control.
+
+- Larger text did not fit in three places, fixed on touch: the risk slider's field (92 px), an order's three prices
+  (two per line in the 286 px dock), the colour picker's hex field (`min-width: 0`).
+- Measured in Chromium with `(hover: none)` forced: 35/35 fields at 16 px, none cut at the dock's and popover's real
+  widths; calculator and mini at 320, 393 and 440 px without overflow. Not verified on a real iPhone.
+- No unit test: jsdom does not evaluate the media query, and no spec here reads stylesheets. Checked in the built CSS.
+- Gates: tsc 0/0, lint 0, format 0, build 0 (initial 681.45 kB, +0.24), ng test 225 files / 3176 exit 0.

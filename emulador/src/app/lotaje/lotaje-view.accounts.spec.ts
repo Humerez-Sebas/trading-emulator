@@ -866,25 +866,24 @@ describe('lotaje-view: multi-account (RFC-022 T3)', () => {
     // only — no account editor, no add control; the sizes are the page's.
     it('mounts the risk-only settings inside the risk-settings panel (no account editor)', () => {
       const doc = freshDoc(true);
-      mount(doc, targetWindow(), XAU, multi());
+      mount(doc, targetWindow(), XAU, multi({ riskMode: 'per-account' }));
 
       const panel = q(doc, '#lotaje-risk-settings');
       expect(panel.contains(q(doc, '.lotaje-risk-list'))).toBe(true);
       expect(doc.querySelector('.lotaje-accounts')).toBeNull();
       expect(doc.querySelector('.lotaje-add-account')).toBeNull();
-      expect(figures(doc)).toEqual([formatLots(2), formatLots(1)]);
+      expect(figures(doc)).toEqual([formatLots(2), formatLots(0.5)]);
     });
 
-    it('typing the shared risk in the panel keeps it open and re-derives every figure', () => {
+    it('typing the shared risk in the bottom panel keeps it open and re-derives every figure', () => {
       const doc = freshDoc(true);
       mount(doc, targetWindow(), XAU, multi());
       q<HTMLButtonElement>(doc, '.lotaje-settings-trigger').click();
-      const panel = q<HTMLElement>(doc, '#lotaje-risk-settings');
-      expect(panel.hidden).toBe(false);
+      const panel = q<HTMLElement>(doc, '.lotaje-quick');
 
-      type(q<HTMLInputElement>(panel, '#lotaje-risk'), '0.5');
+      type(q<HTMLInputElement>(panel, 'input'), '0.5');
 
-      expect(panel.hidden).toBe(false);
+      expect(panel.isConnected).toBe(true);
       expect(figures(doc)).toEqual([formatLots(1), formatLots(0.5)]);
     });
   });

@@ -1,0 +1,601 @@
+/*
+ * RFC-024 (D.24.9) — quick edit of one account from the answer: the pencil and the risk
+ * icon, the risk window, the form that unfolds in the row, and the mini's bottom panel.
+ * A SEPARATE stylesheet because the other four sit at or near their `anyComponentStyle`
+ * budget. Listed LAST in `styleUrls`: where it re-seats a cell of the answer row it relies on
+ * coming after `lotaje-pagina.css`. Tokens only; small text is `--text` (the muted grey stays
+ * under 4.5:1 on these surfaces), the muted grey only draws icons.
+ */
+
+/* ============================================================
+   ICONS
+   ============================================================ */
+.lotaje-edit-trigger {
+  appearance: none;
+  position: relative;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+  cursor: pointer;
+  transition:
+    background var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+.lotaje-edit-trigger > .lotaje-icon {
+  width: 16px;
+  height: 16px;
+}
+.lotaje-edit-trigger:hover {
+  background: var(--surface-3);
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+.lotaje-edit-trigger:focus-visible {
+  outline: none;
+  box-shadow: var(--ring);
+}
+.lotaje-edit-risk[aria-expanded='true'] {
+  background: var(--accent-subtle);
+  border-color: var(--accent);
+  color: var(--text);
+}
+/* The pencil sits in the line of the name: smaller, and lit by colour alone. */
+.lotaje-edit-account {
+  width: 24px;
+  height: 24px;
+}
+.lotaje-edit-account > .lotaje-icon {
+  width: 13px;
+  height: 13px;
+}
+.lotaje-edit-account[aria-expanded='true'] {
+  background: transparent;
+  border-color: transparent;
+  color: var(--text);
+}
+.lotaje-edit-risk-tool {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+}
+.lotaje-edit-risk-tool[hidden] {
+  display: none;
+}
+
+/* The row being edited, for as long as its editor is open. */
+.lotaje-answer-rows--page .lotaje-answer-row--editing {
+  background: var(--surface-3);
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+}
+
+/* ============================================================
+   CONTROLS SHARED BY THE THREE EDITORS
+   ============================================================ */
+.lotaje-quick {
+  color: var(--text);
+  text-align: left;
+  cursor: default;
+}
+.lotaje-quick:focus {
+  outline: none;
+}
+.lotaje-quick-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.lotaje-quick-title {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+}
+.lotaje-quick-name {
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--text-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lotaje-quick-risk {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.lotaje-quick .lotaje-field {
+  height: 32px;
+}
+.lotaje-quick .lotaje-field-suffix {
+  color: var(--text);
+}
+.lotaje-quick-risk > .lotaje-field {
+  flex: 1 1 auto;
+  gap: var(--space-1);
+  padding: 0 var(--space-1) 0 var(--space-2);
+}
+.lotaje-quick-step {
+  appearance: none;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 32px;
+  padding: 0;
+  background: var(--surface-3);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  cursor: pointer;
+  transition: background var(--duration-fast) var(--ease-out);
+}
+.lotaje-quick-step > .lotaje-icon {
+  width: 14px;
+  height: 14px;
+}
+.lotaje-quick-step:hover {
+  background: var(--border-strong);
+}
+.lotaje-quick-summary {
+  min-width: 0;
+  margin: 0;
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+  text-wrap: balance;
+}
+.lotaje-quick-figure {
+  font-family: var(--font-mono);
+  font-weight: var(--weight-semibold);
+}
+.lotaje-quick-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.lotaje-quick-actions {
+  display: flex;
+  flex: none;
+  gap: var(--space-2);
+}
+.lotaje-quick-button {
+  appearance: none;
+  flex: none;
+  min-height: 32px;
+  padding: 0 var(--space-3);
+  background: transparent;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+  cursor: pointer;
+}
+.lotaje-quick-button:hover {
+  border-color: var(--text-muted);
+}
+.lotaje-quick-button--primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+  font-weight: var(--weight-semibold);
+}
+.lotaje-quick-button--primary:hover {
+  border-color: var(--accent);
+}
+.lotaje-quick-button:disabled {
+  background: transparent;
+  border-color: var(--border-strong);
+  color: var(--text-muted);
+  cursor: not-allowed;
+}
+.lotaje-quick-step:focus-visible,
+.lotaje-quick-button:focus-visible {
+  outline: none;
+  box-shadow: var(--ring);
+}
+/* On the accent fill the accent ring disappears: a gap of the surface sets it apart. */
+.lotaje-quick-button--primary:focus-visible {
+  box-shadow:
+    0 0 0 2px var(--surface-3),
+    0 0 0 4px var(--accent);
+}
+
+/* ============================================================
+   PAGE · the risk window
+   ============================================================ */
+.lotaje-quick--pop {
+  position: absolute;
+  z-index: 5;
+  top: calc(100% + var(--space-2));
+  right: calc(-1 * var(--space-3));
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  width: 304px;
+  padding: var(--space-3);
+  background: var(--surface-3);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  box-shadow: var(--elevation-3);
+}
+/* `--lotaje-quick-caret` = the centre of the icon, measured by `placeQuickEditor`. */
+.lotaje-quick--pop::before {
+  content: '';
+  position: absolute;
+  top: -7px;
+  left: calc(var(--lotaje-quick-caret, 278px) - 7px);
+  box-sizing: border-box;
+  width: 12px;
+  height: 12px;
+  background: var(--surface-3);
+  border: 1px solid var(--border-strong);
+  border-right: 0;
+  border-bottom: 0;
+  transform: rotate(45deg);
+}
+.lotaje-quick--up {
+  top: auto;
+  bottom: calc(100% + var(--space-2));
+}
+.lotaje-quick--up::before {
+  top: auto;
+  bottom: -7px;
+  transform: rotate(225deg);
+}
+/* The common risk's window opens to the right of its icon; `placeQuickEditor` shifts it back
+   by whatever would leave the calculator. */
+.lotaje-summary-cell--accounts .lotaje-quick--pop {
+  right: auto;
+  left: calc(-1 * var(--space-1) - var(--lotaje-quick-shift, 0px));
+}
+/* The answer card clips its decoration; the window has to be able to leave it. */
+.lotaje-result:has(.lotaje-quick--pop) {
+  overflow: visible;
+}
+.lotaje-result:has(.lotaje-quick--pop)::after {
+  content: none;
+}
+.lotaje-result > .lotaje-result-body:has(.lotaje-quick--pop) {
+  z-index: 2;
+}
+
+/* The status line gives its icon the space right after the text. */
+.lotaje-summary-cell--accounts:has(> .lotaje-edit-risk-tool) > .lotaje-accounts-status {
+  flex: 0 1 auto;
+}
+.lotaje-summary-cell--accounts > .lotaje-edit-risk-tool {
+  margin-right: auto;
+}
+
+/* ============================================================
+   PAGE · the form that unfolds in the row
+   ============================================================ */
+.lotaje-quick--form {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+  margin-top: var(--space-2);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border-strong);
+}
+.lotaje-quick-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+}
+.lotaje-quick-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.lotaje-quick-label {
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+}
+.lotaje-quick--form .lotaje-broker-select {
+  height: 32px;
+  padding: 0 var(--space-2);
+}
+/* «Al cambiarlo pasas a riesgo por cuenta…», while every account shares one risk. */
+.lotaje-quick-notice {
+  margin: 0;
+  color: var(--text);
+  font-size: var(--text-xs);
+  line-height: 1.4;
+  text-wrap: balance;
+}
+
+/* ============================================================
+   PAGE · where the icons go
+   ============================================================ */
+@container lotaje (width < 840px) {
+  /* A line of their own under the name, at a size a finger can hit. */
+  .lotaje-answer-rows--page .lotaje-answer-row {
+    position: relative;
+  }
+  .lotaje-answer-rows--page .lotaje-edit-trigger {
+    width: 32px;
+    height: 32px;
+  }
+  .lotaje-answer-rows--page .lotaje-edit-account > .lotaje-icon {
+    width: 14px;
+    height: 14px;
+  }
+  .lotaje-answer-rows--page .lotaje-edit-account,
+  .lotaje-answer-rows--page .lotaje-edit-risk-tool {
+    --lotaje-edit-gap: var(--space-2);
+    grid-row: 3;
+    grid-column: 1;
+    justify-self: start;
+    margin: var(--space-1) 0 0 calc(-1 * var(--space-2));
+  }
+  /* The window hangs from the ROW here (its line of icons), which is the width it needs. */
+  .lotaje-answer-rows--page .lotaje-edit-risk-tool {
+    position: static;
+    margin-left: calc(32px - var(--space-2) + var(--lotaje-edit-gap));
+  }
+  .lotaje-answer-rows--page .lotaje-quick--pop {
+    grid-row: 3;
+    grid-column: 1 / -1;
+    right: auto;
+    left: clamp(-1 * var(--space-2), 36px, 100% + var(--space-2) - 304px);
+    max-width: calc(100% + 2 * var(--space-2));
+  }
+  /* Upwards it clears the WHOLE row: its lot is what the trader is watching. */
+  .lotaje-answer-rows--page .lotaje-quick--up {
+    grid-row: auto;
+    bottom: calc(100% + var(--space-2));
+  }
+  /* The failure line of a copy used the row the icons take now. */
+  .lotaje-answer-rows--page
+    .lotaje-copy-action:not(.lotaje-copy-action--copied)
+    + .lotaje-copy-feedback:not(:empty) {
+    grid-row: 4;
+  }
+  .lotaje-quick--form .lotaje-quick-foot {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+  .lotaje-quick--form .lotaje-quick-summary {
+    flex: 1 1 100%;
+  }
+}
+@container lotaje (min-width: 560px) {
+  .lotaje-quick-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container lotaje (min-width: 840px) {
+  .lotaje-answer-head,
+  .lotaje-answer-rows--page .lotaje-answer-row,
+  .lotaje-answer-total--page {
+    grid-template-columns: minmax(0, 1fr) 9rem 9.5rem 7rem;
+  }
+  .lotaje-answer-rows--page .lotaje-answer-name {
+    display: grid;
+    grid-template-columns: minmax(0, max-content) 24px minmax(0, 1fr);
+    align-items: center;
+    column-gap: var(--space-1);
+  }
+  .lotaje-edit-account {
+    grid-column: 2;
+    grid-row: 1;
+    margin-block: -4px;
+  }
+  .lotaje-answer-rows--page .lotaje-answer-broker {
+    grid-column: 1 / -1;
+  }
+  .lotaje-answer-rows--page .lotaje-edit-risk-tool {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: end;
+    margin-block: -5px;
+  }
+  /* Every figure of the risk column makes room for the icon, so they still line up. */
+  .lotaje-result:has(.lotaje-answer-rows--page .lotaje-edit-risk-tool)
+    :is(.lotaje-answer-head-risk, .lotaje-answer-risk, .lotaje-answer-total-value) {
+    padding-right: 32px;
+  }
+  .lotaje-quick-grid {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1.15fr) minmax(0, 0.9fr) 188px;
+  }
+}
+
+/* ============================================================
+   TOUCH — 44 px targets, 16 px text (iOS zooms the page into anything smaller)
+   ============================================================ */
+@media (hover: none) {
+  /* The trigger's border is outside the box `inset` measures: these reach a real 44 px. */
+  .lotaje-edit-trigger::after {
+    content: '';
+    position: absolute;
+    inset: -7px;
+  }
+  .lotaje-summary-cell--accounts .lotaje-edit-risk::after {
+    inset: -9px;
+  }
+  .lotaje-quick :is(.lotaje-field, .lotaje-broker-select, .lotaje-quick-step) {
+    height: 44px;
+  }
+  .lotaje-quick :is(.lotaje-field .ui-input, .lotaje-broker-select) {
+    font-size: var(--text-md);
+  }
+  .lotaje-quick .lotaje-quick-step {
+    width: 44px;
+  }
+  .lotaje-quick .lotaje-quick-risk {
+    gap: var(--space-2);
+  }
+  .lotaje-quick .lotaje-unit-option {
+    min-width: 36px;
+    min-height: 36px;
+    font-size: var(--text-sm);
+  }
+  .lotaje-quick .lotaje-quick-button {
+    min-height: 44px;
+    padding: 0 var(--space-4);
+    font-size: var(--text-sm);
+  }
+  @container lotaje (width < 840px) {
+    .lotaje-answer-rows--page .lotaje-edit-account,
+    .lotaje-answer-rows--page .lotaje-edit-risk-tool {
+      --lotaje-edit-gap: var(--space-3);
+    }
+    .lotaje-answer-rows--page .lotaje-quick--pop {
+      left: calc(-1 * var(--space-2));
+      width: calc(100% + 2 * var(--space-2));
+    }
+  }
+}
+
+/* ============================================================
+   MINI · the icon at the left of each row, and the bottom panel
+   `#lotaje-mount` in every selector: it outranks the companion's own rules, like
+   `lotaje-companion.css` does with the page's.
+   ============================================================ */
+html[data-lotaje-companion] #lotaje-mount .lotaje-edit-risk {
+  position: absolute;
+  z-index: 1;
+  top: 2px;
+  left: 0;
+  width: 26px;
+  height: 25px;
+}
+html[data-lotaje-companion]
+  #lotaje-mount
+  .lotaje-answer-row:has(> .lotaje-edit-risk)
+  > .lotaje-copy-action {
+  padding-left: 34px;
+}
+html[data-lotaje-companion]
+  #lotaje-mount
+  [data-density='comfortable']
+  > .lotaje-answer-row:has(> .lotaje-edit-risk)
+  > .lotaje-copy-action {
+  padding-left: 36px;
+}
+html[data-lotaje-companion]
+  #lotaje-mount
+  [data-density='comfortable']
+  > .lotaje-answer-row:has(> .lotaje-edit-risk)
+  > .lotaje-edit-risk {
+  top: 12px;
+  width: 32px;
+  height: 32px;
+}
+/* The icon takes the room of the broker's name; its symbol, what is typed in MT5, stays. */
+html[data-lotaje-companion]
+  #lotaje-mount
+  [data-density='comfortable']
+  > .lotaje-answer-row:has(> .lotaje-edit-risk)
+  .lotaje-answer-brokerpart {
+  display: none;
+}
+html[data-lotaje-companion]
+  #lotaje-mount
+  [data-density='cards']
+  > .lotaje-answer-row:has(> .lotaje-edit-risk)
+  > .lotaje-copy-action {
+  padding-left: var(--space-3);
+}
+html[data-lotaje-companion]
+  #lotaje-mount
+  [data-density='cards']
+  > .lotaje-answer-row:has(> .lotaje-edit-risk)
+  > .lotaje-copy-action
+  > .lotaje-answer-text {
+  padding-left: 36px;
+}
+html[data-lotaje-companion]
+  #lotaje-mount
+  [data-density='cards']
+  > .lotaje-answer-row:has(> .lotaje-edit-risk)
+  > .lotaje-edit-risk {
+  top: 12px;
+  left: 9px;
+  width: 34px;
+  height: 34px;
+}
+html[data-lotaje-companion] #lotaje-mount .lotaje-answer-row--editing {
+  background: var(--surface-3);
+  border-radius: var(--radius-sm);
+}
+html[data-lotaje-companion]
+  #lotaje-mount
+  [data-density='cards']
+  > .lotaje-answer-row--editing
+  > .lotaje-copy-action {
+  background: var(--surface-3);
+}
+
+/* One risk for every account: the header button says it, and opens the bottom panel. */
+html[data-lotaje-companion] #lotaje-mount .lotaje-settings-trigger--value {
+  gap: 6px;
+  width: auto;
+  padding: 0 var(--space-2);
+  border-color: var(--border-strong);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The window holds still while the panel is open: exactly its own height, so the panel sits
+   on its bottom edge however long the list is. `liftEditedRow` keeps the edited row in view. */
+html[data-lotaje-companion] #lotaje-mount:has(.lotaje-quick--sheet) {
+  position: relative;
+  height: 100vh;
+  overflow: hidden;
+}
+html[data-lotaje-companion] #lotaje-mount .lotaje-answer-rows--lifted {
+  overflow: hidden;
+}
+html[data-lotaje-companion] #lotaje-mount .lotaje-answer-rows--lifted > .lotaje-answer-row {
+  transform: translateY(calc(-1 * var(--lotaje-lift)));
+}
+html[data-lotaje-companion] #lotaje-mount .lotaje-quick--sheet {
+  position: absolute;
+  z-index: 6;
+  inset: auto 0 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  background: var(--surface-3);
+  border-top: 1px solid var(--border-strong);
+  box-shadow: var(--elevation-3);
+}
+html[data-lotaje-companion]
+  #lotaje-mount
+  .lotaje-quick--sheet
+  > :is(.lotaje-quick-head, .lotaje-quick-risk) {
+  grid-column: 1 / -1;
+}
+html[data-lotaje-companion] #lotaje-mount .lotaje-quick--sheet > .lotaje-quick-notice {
+  grid-column: 1 / -1;
+  font-size: var(--text-2xs);
+  white-space: nowrap;
+}
+html[data-lotaje-companion] #lotaje-mount .lotaje-quick--sheet .lotaje-field {
+  height: 36px;
+}
+html[data-lotaje-companion] #lotaje-mount .lotaje-quick--sheet .lotaje-quick-step {
+  width: 44px;
+  height: 36px;
+}

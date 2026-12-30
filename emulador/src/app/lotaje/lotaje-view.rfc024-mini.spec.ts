@@ -177,14 +177,14 @@ describe('lotaje-view: mini calculadora (RFC-024 T4)', () => {
       expect(text(rowsOf(doc)[0].querySelector('.lotaje-answer-symbol'))).toBe('US30m');
     });
 
-    it('is inside the row’s only button, under the name, in every tier', () => {
+    it('is inside the row’s copy button, under the name, in every tier', () => {
       for (const n of [2, 4, 8]) {
         const doc = mountMini(nAccounts(n));
         for (const row of rowsOf(doc)) {
           const button = row.querySelector('button.lotaje-copy-action')!;
           expect(button.querySelector('.lotaje-answer-text > .lotaje-answer-name')).not.toBeNull();
           expect(button.querySelector('.lotaje-answer-text > .lotaje-answer-sub')).not.toBeNull();
-          expect(all(row, 'button')).toHaveLength(1);
+          expect(all(row, 'button')).toEqual([button, row.querySelector('.lotaje-edit-risk')]);
         }
         unmount();
       }

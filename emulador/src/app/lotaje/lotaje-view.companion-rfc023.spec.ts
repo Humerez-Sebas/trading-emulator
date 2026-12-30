@@ -141,7 +141,7 @@ describe('lotaje-view: companion risk settings per unit (RFC-023 T4)', () => {
   });
 
   describe('shared mode in $', () => {
-    it('the common line follows account 1’s unit and edits the $ text', () => {
+    it('the common risk follows account 1’s unit and «Listo» saves the $ text', () => {
       const accounts: AccountsState = {
         ...INITIAL_ACCOUNTS,
         riskMode: 'shared',
@@ -150,10 +150,12 @@ describe('lotaje-view: companion risk settings per unit (RFC-023 T4)', () => {
         primaryRiskUsdText: '400',
       };
       const doc = companion(XAU, accounts);
-      const field = q<HTMLElement>(settings(doc), '.lotaje-risk-common');
+      q<HTMLButtonElement>(doc, '.lotaje-settings-trigger').click();
+      const field = q<HTMLElement>(doc, '.lotaje-quick');
       expect(inputOf(field).value).toBe('400');
       expect(suffixOf(field)).toBe('$');
       type(inputOf(field), '500');
+      q<HTMLButtonElement>(field, '.lotaje-quick-button').click();
       expect(getMountedAccounts().primaryRiskUsdText).toBe('500');
       expect(getMountedState().riskPctText).toBe('1');
     });

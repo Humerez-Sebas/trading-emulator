@@ -211,6 +211,26 @@ textarea:disabled {
   cursor: not-allowed;
 }
 
+/* ---- iPhone: nothing but a pinch zooms the page ----
+   Safari zooms into any focused field under 16 px and stays there. One rule for every screen:
+   `:not(#_)` matches everything and lends it an id's weight, so it beats the components' own
+   sizes (10-14 px) without `!important`; the mini calculator's larger figure still wins. */
+@media (hover: none) {
+  :is(input, select, textarea):not(#_):not(
+      [type='checkbox'],
+      [type='radio'],
+      [type='range'],
+      [type='color'],
+      [type='file']
+    ) {
+    font-size: 16px;
+  }
+}
+/* Two quick taps on a control (− and +) are two presses, not a double-tap zoom. */
+:is(a, button, input, label, select, summary, textarea, [role='button']) {
+  touch-action: manipulation;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
