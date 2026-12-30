@@ -216,8 +216,8 @@ cabecera). Se resolvió cambiando el diseño, no el spec (PHILOSOPHY §5.7).
 acompañante es para copiar, y todo lo que cambia poco ya vive en la página. Por eso queda así,
 **con una cuenta y con varias** (un solo diseño):
 
-- **Cabecera:** el activo como texto (no se elige aquí) y el botón de ajustes de riesgo. Sin
-  textos de atajos.
+- **Cabecera:** el activo como texto (no se elige aquí; en el celular sí, RFC-024 D.24.11) y el botón
+  de ajustes de riesgo. Sin textos de atajos.
 - **Pregunta:** un solo campo, la distancia del stop en puntos, con − / +. El modo Precios sale de
   la acompañante; si la página estaba en Precios, al abrir la acompañante el método pasa a
   Distancia (convirtiendo, como ya hace el cambio de modo).
