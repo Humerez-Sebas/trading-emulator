@@ -132,7 +132,8 @@ describe('companion-window: accounts travel with the view (RFC-022 T4)', () => {
 
     // A risk typed in the companion, then the move back: it travels with the size.
     companion.doc.querySelector<HTMLButtonElement>('.lotaje-settings-trigger')!.click();
-    type(companion.doc.querySelector<HTMLInputElement>('#lotaje-risk')!, '2');
+    type(companion.doc.querySelector<HTMLInputElement>('.lotaje-quick input')!, '2');
+    companion.doc.querySelector<HTMLButtonElement>('.lotaje-quick-button')!.click();
     companion.win.close();
 
     expect(host.doc.querySelector('.lotaje-root')).not.toBeNull();

@@ -1,0 +1,265 @@
+/*
+ * RFC-024 (D.24.10) — the calculator on a phone: the asset and the accounts in one row, and the
+ * mini calculator filling the screen. Listed LAST in `styleUrls`. The page at 560 px or more and
+ * the 320 × 340 window on a computer are untouched.
+ */
+
+/* ============================================================
+   PAGE · narrow: asset, accounts and «Editar» share ONE 44 px row
+   ============================================================ */
+@media (max-width: 599px) {
+  .lotaje-page {
+    padding: var(--space-4) var(--space-4) var(--space-10);
+  }
+}
+@container lotaje (width < 560px) {
+  .lotaje-zone--context .lotaje-summary--multi {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: 0;
+    background: none;
+    border: 0;
+  }
+  .lotaje-summary--multi > .lotaje-summary-cell--asset {
+    flex: none;
+  }
+  /* Hidden from sight only: «Activo» still names the selector and «cuentas» the button. */
+  .lotaje-summary--multi > .lotaje-summary-cell--asset > .lotaje-label,
+  .lotaje-zone--context .lotaje-wide-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .lotaje-summary--multi .lotaje-asset-trigger {
+    width: auto;
+    min-height: 44px;
+    padding: 0 var(--space-3) 0 var(--space-2);
+  }
+  .lotaje-summary--multi .lotaje-asset-menu {
+    right: auto;
+    width: 260px;
+  }
+  .lotaje-summary--multi > .lotaje-summary-cell--accounts {
+    flex: 1 1 0;
+    flex-flow: row nowrap;
+    gap: var(--space-1);
+  }
+  .lotaje-summary-cell--accounts > .lotaje-accounts-status:not([hidden]) {
+    display: flex;
+    flex: 0 1 auto;
+    flex-direction: column;
+    font-size: var(--text-xs);
+    line-height: 1.35;
+  }
+  .lotaje-accounts-status > .lotaje-status-count {
+    font-weight: var(--weight-semibold);
+  }
+  .lotaje-accounts-status > .lotaje-status-separator {
+    display: none;
+  }
+  .lotaje-summary-cell--accounts > .lotaje-edit-risk-tool {
+    align-self: flex-end;
+    margin: 0 auto 0 0;
+  }
+  .lotaje-summary-cell--accounts > .lotaje-accounts-toggle {
+    min-height: 44px;
+    margin-left: auto;
+    padding: 0 var(--space-3);
+  }
+}
+
+/* Fields are 16 px on touch everywhere in the app (`styles.css`): iOS zooms into smaller ones. */
+@media (hover: none) {
+  /* 320-380 px screens: the 44 px steppers left the risk as little as 22 px, «0.» of «0.75». */
+  @container lotaje (width < 350px) {
+    .lotaje-quick .lotaje-quick-step {
+      width: 36px;
+    }
+    .lotaje-quick .lotaje-unit-option {
+      min-width: 28px;
+    }
+  }
+}
+
+/* ============================================================
+   MINI ON A PHONE · a phone opens it as a full tab, not as a floating window, so the same
+   composition is drawn larger: the tokens grow and the rows share the height of the screen.
+   Portrait only: on its side a phone is about 340 px tall, what the base composition fits.
+   ============================================================ */
+@media (hover: none) and (max-width: 599px) and (min-height: 480px) {
+  html[data-lotaje-companion] body #lotaje-mount {
+    --text-2xs: 13px;
+    --text-xs: 14px;
+    --text-sm: 16px;
+    --text-base: 17px;
+    --text-md: 20px;
+    --text-lg: 28px;
+    --space-2: 10px;
+    --space-3: 14px;
+    /* what the rows have left: the screen minus header, distance, gaps and padding */
+    --mini-libre: calc(100dvh - 148px);
+  }
+  html[data-lotaje-companion] #lotaje-mount .lotaje-header {
+    min-height: 44px;
+  }
+  html[data-lotaje-companion] #lotaje-mount .lotaje-header button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  html[data-lotaje-companion] #lotaje-mount .lotaje-field-group {
+    height: 52px;
+  }
+  html[data-lotaje-companion] #lotaje-mount .lotaje-field-group .lotaje-stop-step {
+    min-width: 52px;
+    font-size: var(--text-md);
+  }
+  html[data-lotaje-companion] #lotaje-mount .lotaje-field-group .lotaje-field-stop .ui-input {
+    font-size: var(--text-md);
+  }
+
+  /* ---- rows: one height per density, and everything seated in the row follows it ---- */
+  html[data-lotaje-companion] #lotaje-mount .lotaje-answer-rows {
+    --mini-fila: clamp(52px, calc(var(--mini-libre) / 8), 72px);
+  }
+  html[data-lotaje-companion] #lotaje-mount .lotaje-answer-rows[data-density='comfortable'] {
+    --mini-fila: clamp(76px, calc(var(--mini-libre) / 4), 140px);
+  }
+  html[data-lotaje-companion] #lotaje-mount .lotaje-answer-rows[data-density='cards'] {
+    --mini-fila: clamp(132px, calc(var(--mini-libre) / 2 - var(--space-2)), 250px);
+  }
+  html[data-lotaje-companion] #lotaje-mount .lotaje-answer-rows[data-density] .lotaje-copy-action {
+    height: var(--mini-fila);
+  }
+  html[data-lotaje-companion]
+    #lotaje-mount
+    .lotaje-answer-rows[data-density]
+    .lotaje-answer-row:not(:has(.lotaje-copy-action)) {
+    height: auto;
+    min-height: var(--mini-fila);
+  }
+  html[data-lotaje-companion]
+    #lotaje-mount
+    .lotaje-answer-rows:not([data-density='cards'])
+    .lotaje-copy-action--copied
+    + .lotaje-copy-feedback {
+    height: var(--mini-fila);
+  }
+  html[data-lotaje-companion]
+    #lotaje-mount
+    .lotaje-answer-rows[data-density='cards']
+    .lotaje-copy-action--copied
+    + .lotaje-copy-feedback {
+    top: calc(var(--mini-fila) - var(--space-3) - 1px - var(--text-lg) * 1.5);
+  }
+
+  /* ---- the risk icon: 44 px, centred in its row ---- */
+  html[data-lotaje-companion]
+    #lotaje-mount
+    .lotaje-answer-rows[data-density]:not([data-density='cards'])
+    > .lotaje-answer-row
+    > .lotaje-edit-risk {
+    top: calc(var(--mini-fila) / 2 - 22px);
+    width: 44px;
+    height: 44px;
+  }
+  html[data-lotaje-companion]
+    #lotaje-mount
+    .lotaje-answer-rows[data-density]:not([data-density='cards'])
+    > .lotaje-answer-row:has(> .lotaje-edit-risk)
+    > .lotaje-copy-action {
+    padding-left: 50px;
+  }
+  html[data-lotaje-companion]
+    #lotaje-mount
+    .lotaje-answer-rows[data-density='cards']
+    > .lotaje-answer-row
+    > .lotaje-edit-risk {
+    width: 44px;
+    height: 44px;
+  }
+  html[data-lotaje-companion]
+    #lotaje-mount
+    .lotaje-answer-rows[data-density='cards']
+    > .lotaje-answer-row:has(> .lotaje-edit-risk)
+    > .lotaje-copy-action
+    > .lotaje-answer-text {
+    padding-left: 46px;
+  }
+
+  /* ---- the risk panel and the settings ---- */
+  /* `100vh` on iOS counts the strip under Safari's bar, where the panel would hide. */
+  html[data-lotaje-companion] #lotaje-mount:has(.lotaje-quick--sheet) {
+    height: 100dvh;
+  }
+  html[data-lotaje-companion]
+    #lotaje-mount
+    .lotaje-quick--sheet
+    :is(.lotaje-field, .lotaje-quick-step, .lotaje-quick-button) {
+    height: 48px;
+  }
+  html[data-lotaje-companion] #lotaje-mount .lotaje-risk-common .lotaje-field {
+    width: 136px;
+    height: 44px;
+  }
+  html[data-lotaje-companion] #lotaje-mount .lotaje-risk-row {
+    min-height: 44px;
+  }
+  html[data-lotaje-companion] #lotaje-mount .lotaje-risk-row--input {
+    grid-template-columns: minmax(0, 1fr) 136px 76px;
+  }
+  html[data-lotaje-companion] #lotaje-mount .lotaje-risk-panel .lotaje-risk-done {
+    min-height: 44px;
+  }
+}
+
+/* ---- the asset: the page's selector in the header, since the page is behind this tab ---- */
+@media (hover: none) {
+  html[data-lotaje-companion] #lotaje-mount .lotaje-asset-trigger {
+    width: auto;
+    min-height: 44px;
+    padding: 0 var(--space-3) 0 var(--space-2);
+    background: transparent;
+    border-color: var(--border-strong);
+  }
+  html[data-lotaje-companion] #lotaje-mount .lotaje-asset-menu {
+    right: auto;
+    width: min(340px, calc(100vw - 2 * var(--space-3)));
+    max-height: calc(100dvh - 72px);
+  }
+  html[data-lotaje-companion] #lotaje-mount .lotaje-asset-option {
+    min-height: 44px;
+  }
+  /* AA on the raised surface, like the rest of the mini's small text */
+  html[data-lotaje-companion]
+    #lotaje-mount
+    :is(.lotaje-asset-menu-title, .lotaje-asset-option-name) {
+    color: var(--text);
+  }
+}
+
+/* 320-389 px: the same composition one step smaller, or names and «US30.cash · $1000.00» are cut. */
+@media (hover: none) and (max-width: 389px) and (min-height: 480px) {
+  html[data-lotaje-companion] body #lotaje-mount {
+    --text-2xs: 11px;
+    --text-sm: 14px;
+    --text-lg: 22px;
+    --space-2: 8px;
+    --space-3: 10px;
+  }
+  /* room for «7 de 8 activas» between the asset and the common risk */
+  html[data-lotaje-companion] #lotaje-mount .lotaje-asset-trigger {
+    gap: 6px;
+    padding: 0 6px;
+  }
+  html[data-lotaje-companion] #lotaje-mount .lotaje-header,
+  html[data-lotaje-companion] #lotaje-mount .lotaje-header-asset {
+    gap: 6px;
+  }
+  html[data-lotaje-companion] #lotaje-mount .lotaje-risk-row--input {
+    grid-template-columns: minmax(0, 1fr) 108px 64px;
+  }
+}

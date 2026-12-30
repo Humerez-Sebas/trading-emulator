@@ -269,6 +269,7 @@ function rgbToHex(r: number, g: number, b: number): string {
     }
     .hex-input {
       flex: 1;
+      min-width: 0;
       background-color: #121417;
       border: 1px solid rgba(255, 255, 255, 0.06);
       border-radius: 4px;

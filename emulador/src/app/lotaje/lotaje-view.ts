@@ -41,7 +41,7 @@
  * window is (RFC-022 D.22.8 amendment of 2026-12-05, proposal C):
  *
  *   - the header: «Abrir mini calculadora» (page) or the asset as TEXT plus the
- *     risk-settings and close pair (companion — the asset is chosen on the page);
+ *     risk-settings and close pair (companion — the asset is chosen on the page, or here on a phone);
  *   - the question: the page offers Distancia/Precios, the companion only the
  *     distance field (a carried Precios state is converted on mount, through the
  *     same `switchMethod` + `transitionState` path, and persisted once);
@@ -72,28 +72,45 @@ import {
   addAccount,
   deriveAccounts,
   isMultiAccount,
+  extraSizing,
+  primarySizing,
   removeExtraAccount,
   removePrimaryAccount,
+  setPrimaryBroker,
   setPrimaryEnabled,
   setPrimaryName,
+  setPrimaryRiskUnit,
+  setPrimaryRiskUsdText,
   setRiskMode,
   updateExtraAccount,
+  type AccountRow,
   type AccountsState,
   type MultiAccountDerived,
   type RiskMode,
 } from './accounts-model';
 import { loadLotajeAccounts, saveLotajeAccounts } from './accounts-persistence';
 import {
+  QUICK_EDIT_SURFACE,
   accountsStructureKey,
+  buildBrokerField,
   buildMultiAnswerBody,
+  buildRiskUnitControl,
+  commonRiskText,
   isAccountNumericInput,
+  patchAnswerBody,
   renderAccountsSection,
+  companionCountText,
   syncAccountsEditorOpen,
   syncAccountsSection,
+  syncBrokerSelect,
+  syncRiskUnitControl,
+  RISK_UNIT_LABEL,
   type AccountsCallbacks,
   type AccountsSectionRefs,
+  type RiskUnitControl,
 } from './accounts-view';
 import { assetDisplay } from './asset-catalog';
+import type { CalculatorBrokerId } from './brokers';
 import { openCompanionWindow } from './companion-window';
 import {
   deriveLots,
@@ -102,10 +119,28 @@ import {
   type LotajeDerived,
   type LotajeState,
   type Method,
+  type RiskUnit,
 } from './sizing-view-model';
 import { DASH, formatLots, formatMoney } from './format';
 import { parseDecimal } from './parse-decimal';
 import { loadLotajeContext, saveLotajeContext } from './persistence';
+import {
+  applyQuickEdit,
+  canSaveQuickEdit,
+  startQuickEdit,
+  stepRisk,
+  updateDraft,
+  withRiskText,
+  type QuickEdit,
+  type QuickEditKind,
+} from './quick-edit-model';
+import {
+  buildQuickEditor,
+  syncQuickEditor,
+  type QuickEditCallbacks,
+  type QuickEditInput,
+  type QuickEditorRefs,
+} from './quick-edit-view';
 
 /**
  * The Angular host (`pages/calculadora/calculadora-page.component.ts`)
@@ -145,6 +180,15 @@ let riskSettingsOpen = false;
 let accountsEditorOpen = false;
 let riskSettingsDismissHandler: ((event: Event) => void) | null = null;
 /**
+ * The quick edit in progress (`./quick-edit-model`): a draft beside the state, never part of it.
+ * `render` derives everything it shows from the state WITH the draft; only «Listo» / Enter writes.
+ * `structureKey` is the accounts' structure it was opened on: a different one (an account added,
+ * removed or promoted, the risk mode switched) drops the edit instead of guessing whose it is.
+ */
+let quickEdit: { readonly edit: QuickEdit; readonly structureKey: string } | null = null;
+let quickEditor: QuickEditorRefs | null = null;
+let quickEditDismissHandler: ((event: Event) => void) | null = null;
+/**
  * `isCompanionDocument(doc)` resolved once by `mount()`. Zone 3 is rebuilt on
  * every `render()` and needs the same answer the builders got, so it is held
  * here rather than re-read from the DOM per render — one read, one decision,
@@ -156,8 +200,9 @@ const COPY_FEEDBACK_DURATION_MS = 1200;
 const COPY_FAILURE = 'No se pudo copiar — selecciona y copia';
 const RESULT_NOTE = 'Valor aproximado. Verifica siempre antes de operar.';
 const RESULT_HINT = 'Con los parámetros actuales, puedes operar el siguiente tamaño.';
-/** Companion only: it cannot choose the asset, so it says where that happens. */
+/** Companion only: it says where the asset is chosen, the page or (on a phone) its own header. */
 const COMPANION_NO_ASSET_NOTICE = 'Elige el activo en la página.';
+const COMPANION_PICK_ASSET_NOTICE = 'Elige un activo arriba.';
 /** The companion's empty-stop state (F6-5): says what to type, not the page's «entrada» message. */
 const COMPANION_NO_STOP_NOTICE = 'Escribe la distancia del stop para ver el lote de cada cuenta.';
 const COMPANION_NO_ASSET_LABEL = 'Sin activo';
@@ -169,15 +214,18 @@ type ZoneQuestionFields =
   | { method: 'prices'; entry: HTMLInputElement; sl: HTMLInputElement };
 
 interface Refs {
+  header: HTMLElement;
   // Zone 1 — structure never changes; fields are synced in place. The selector
-  // (trigger, menu, options) exists on the page only: the companion shows the
-  // asset as text and never offers a way to change it.
+  // (trigger, menu, options) exists on the page and in the mini on a phone; the
+  // companion of a computer shows the asset as text (`buildHeaderAsset`).
   assetTrigger: HTMLButtonElement | null;
   assetMenu: HTMLElement | null;
   assetOptions: readonly HTMLButtonElement[];
   symbolValue: HTMLElement;
   symbolMark: HTMLElement;
   symbolBadge: HTMLElement;
+  /** RFC-024 O3, companion only (`null` on the page): the header's «N de M activas». */
+  headerCount: HTMLElement | null;
   balanceInput: HTMLInputElement;
   riskPctInput: HTMLInputElement;
   riskUsd: HTMLElement;
@@ -189,19 +237,19 @@ interface Refs {
   /** `accountsStructureKey` the current section was built for. */
   accountsKey: string;
   /**
-   * Companion-only (`null` on the page): the ⚙ button in the header and the risk
-   * panel it controls. Both refs are present or both are absent — the trigger
-   * without the panel it controls would be an inert control, which this module
-   * does not build (see `buildHeader`).
+   * Companion-only (`null` on the page): the risk button in the header and the panel it
+   * controls. With one risk for every account there is no panel: the button shows the value
+   * (`commonRiskValue`) and opens the bottom panel of the quick edit instead.
    */
   riskSettingsTrigger: HTMLButtonElement | null;
   riskSettingsPanel: HTMLElement | null;
+  commonRiskValue: HTMLElement | null;
   // Zone 2 — rebuilt only when the method actually changes.
   questionZone: HTMLElement;
   questionFieldsContainer: HTMLElement;
   questionFields: ZoneQuestionFields;
   /** `null` in the companion, which has no method toggle. */
-  methodOptions: Readonly<Record<Method, HTMLButtonElement>> | null;
+  methodOptions: Readonly<Record<Method, HTMLInputElement>> | null;
   // Zone 3 — no input lives here; render invalidates its async copy lifecycle before rebuilding.
   answerZone: HTMLElement;
   answerContainer: HTMLElement;
@@ -259,8 +307,11 @@ type IconName =
   | 'close'
   | 'chevron'
   | 'check'
-  | 'settings'
   | 'copy'
+  | 'minus'
+  | 'pencil'
+  | 'plus'
+  | 'sliders'
   | 'target'
   | 'points'
   | 'prices';
@@ -284,12 +335,26 @@ const ICONS: Readonly<Record<IconName, readonly IconShape[]>> = {
   ],
   chevron: [{ tag: 'path', attrs: { d: 'M6 9.5 12 15.5 18 9.5' } }],
   check: [{ tag: 'path', attrs: { d: 'M4.5 12.5 9.5 17.5 19.5 7' } }],
-  settings: [
-    { tag: 'circle', attrs: { cx: '12', cy: '12', r: '3.2' } },
+  minus: [{ tag: 'path', attrs: { d: 'M5 12h14' } }],
+  plus: [
+    { tag: 'path', attrs: { d: 'M5 12h14' } },
+    { tag: 'path', attrs: { d: 'M12 5v14' } },
+  ],
+  // «pencil» and «sliders-horizontal» are Lucide's (ISC), copied as paths like every icon here.
+  pencil: [
     {
       tag: 'path',
       attrs: {
-        d: 'M19.4 14.5a1.6 1.6 0 0 0 .32 1.77l.06.06a1.94 1.94 0 1 1-2.75 2.75l-.06-.06a1.6 1.6 0 0 0-1.77-.32 1.6 1.6 0 0 0-.97 1.47v.16a1.94 1.94 0 1 1-3.88 0v-.09a1.6 1.6 0 0 0-1.05-1.46 1.6 1.6 0 0 0-1.77.32l-.06.06a1.94 1.94 0 1 1-2.75-2.75l.06-.06a1.6 1.6 0 0 0 .32-1.77 1.6 1.6 0 0 0-1.47-.97h-.16a1.94 1.94 0 1 1 0-3.88h.09a1.6 1.6 0 0 0 1.46-1.05 1.6 1.6 0 0 0-.32-1.77l-.06-.06a1.94 1.94 0 1 1 2.75-2.75l.06.06a1.6 1.6 0 0 0 1.77.32h.08a1.6 1.6 0 0 0 .97-1.47v-.16a1.94 1.94 0 1 1 3.88 0v.09a1.6 1.6 0 0 0 .97 1.46 1.6 1.6 0 0 0 1.77-.32l.06-.06a1.94 1.94 0 1 1 2.75 2.75l-.06.06a1.6 1.6 0 0 0-.32 1.77v.08a1.6 1.6 0 0 0 1.47.97h.16a1.94 1.94 0 1 1 0 3.88h-.09a1.6 1.6 0 0 0-1.46.97Z',
+        d: 'M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z',
+      },
+    },
+    { tag: 'path', attrs: { d: 'm15 5 4 4' } },
+  ],
+  sliders: [
+    {
+      tag: 'path',
+      attrs: {
+        d: 'M10 5H3M12 19H3M14 3v4M16 17v4M21 12h-9M21 19h-5M21 5h-7M8 10v4M8 12H3',
       },
     },
   ],
@@ -439,8 +504,24 @@ function transitionBoth(nextState: LotajeState, nextAccounts: AccountsState): vo
 function onBalanceInput(e: Event): void {
   setState({ balanceText: (e.target as HTMLInputElement).value });
 }
+/**
+ * Account 1's risk input writes ONLY the text of its selected unit (RFC-023
+ * D.23.2): the % text lives in `LotajeState`, the $ text beside the broker in
+ * `AccountsState`. The other text is never touched, so switching unit loses nothing.
+ */
 function onRiskPctInput(e: Event): void {
-  setState({ riskPctText: (e.target as HTMLInputElement).value });
+  const value = (e.target as HTMLInputElement).value;
+  if (primarySizing(currentAccounts).riskUnit === 'usd') {
+    transitionAccounts(setPrimaryRiskUsdText(currentAccounts, value));
+  } else {
+    setState({ riskPctText: value });
+  }
+}
+function onPrimaryBroker(broker: CalculatorBrokerId | null): void {
+  transitionAccounts(setPrimaryBroker(currentAccounts, broker));
+}
+function onPrimaryRiskUnit(unit: RiskUnit): void {
+  transitionAccounts(setPrimaryRiskUnit(currentAccounts, unit));
 }
 
 // ---- asset selector (F21-3: a curated listbox, never free text) ------------
@@ -473,24 +554,18 @@ function setAssetMenuOpen(open: boolean): void {
  * incidentally. Registered only while its surface is open, removed the moment
  * it closes, and again on `unmount()` before the realm reference is dropped.
  *
- * `insideOf` is a thunk, not elements: they are rebuilt by every fresh
+ * `isInside` is a question, not elements: they are rebuilt by every fresh
  * `mount()`, and resolving them at EVENT time keeps this handler's shape
  * identical to every other handler in this file (stable module-level identity
- * over live mount state). A press inside ANY of them is not an outside press.
+ * over live mount state).
  */
 function addOutsidePressHandler(
-  insideOf: () => readonly (Element | null | undefined)[],
+  isInside: (target: Element) => boolean,
   onOutsidePress: () => void,
 ): (event: Event) => void {
   const handler = (event: Event): void => {
-    const target = event.target as Node | null;
-    if (
-      target &&
-      typeof target.nodeType === 'number' &&
-      insideOf().some((region) => region?.contains(target))
-    ) {
-      return;
-    }
+    const target = event.target as Element | null;
+    if (target && typeof target.closest === 'function' && isInside(target)) return;
     onOutsidePress();
   };
   currentDoc?.addEventListener('pointerdown', handler, true);
@@ -500,7 +575,7 @@ function addOutsidePressHandler(
 function syncAssetDismissListener(): void {
   if (assetMenuOpen && currentDoc && !assetDismissHandler) {
     assetDismissHandler = addOutsidePressHandler(
-      () => [refs?.assetMenu?.parentElement],
+      (target) => refs?.assetMenu?.parentElement?.contains(target) === true,
       () => setAssetMenuOpen(false),
     );
     return;
@@ -625,7 +700,8 @@ function syncRiskSettingsDismissListener(): void {
     riskSettingsDismissHandler = addOutsidePressHandler(
       // The trigger is part of the surface it controls: pressing it is a toggle,
       // never an outside press followed by a second, re-opening click.
-      () => [refs?.riskSettingsPanel, refs?.riskSettingsTrigger],
+      (target) =>
+        [refs?.riskSettingsPanel, refs?.riskSettingsTrigger].some((el) => el?.contains(target)),
       () => setRiskSettingsOpen(false),
     );
     return;
@@ -652,6 +728,11 @@ function closeRiskSettings(returnFocus: boolean): void {
 }
 
 function onRiskSettingsTriggerClick(): void {
+  // One risk for every account: a single value, changed in the bottom panel.
+  if (!refs?.riskSettingsPanel) {
+    toggleQuickEdit('common', PRIMARY_ACCOUNT_ID);
+    return;
+  }
   if (riskSettingsOpen) {
     closeRiskSettings(false);
     return;
@@ -682,28 +763,6 @@ function onMethodOptionClick(method: Method): void {
   transitionState(switchMethod(currentState));
 }
 
-/**
- * Radio-group arrow semantics: the group is a single tab stop (roving
- * `tabindex`, see `syncMethodOptions`), and an arrow key moves to the other
- * mode AND selects it, which is what `role="radio"` promises. Without this the
- * roving tabindex would make the unselected mode unreachable from a keyboard.
- */
-function onMethodToggleKeyDown(event: KeyboardEvent): void {
-  if (!refs || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-  if (
-    event.key !== 'ArrowLeft' &&
-    event.key !== 'ArrowRight' &&
-    event.key !== 'ArrowUp' &&
-    event.key !== 'ArrowDown'
-  ) {
-    return;
-  }
-  event.preventDefault();
-  const next: Method = currentState.method === 'distance' ? 'prices' : 'distance';
-  onMethodOptionClick(next);
-  refs.methodOptions?.[next].focus();
-}
-
 // ---- accounts (RFC-022) -----------------------------------------------------
 /**
  * Handlers read live module state at event time, like every other handler in
@@ -730,27 +789,25 @@ function onRiskModeSelect(mode: RiskMode): void {
   refs?.accounts.modeOptions?.[mode].focus();
 }
 
-/** Same radio-group semantics as the method toggle: arrows select the other mode. */
-function onRiskModeKeyDown(event: KeyboardEvent): void {
-  if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-  if (
-    event.key !== 'ArrowLeft' &&
-    event.key !== 'ArrowRight' &&
-    event.key !== 'ArrowUp' &&
-    event.key !== 'ArrowDown'
-  ) {
-    return;
-  }
-  event.preventDefault();
-  onRiskModeSelect(currentAccounts.riskMode === 'shared' ? 'per-account' : 'shared');
-}
-
 function onAccountToggle(id: string, enabled: boolean): void {
   transitionAccounts(
     id === PRIMARY_ACCOUNT_ID
       ? setPrimaryEnabled(currentAccounts, enabled)
       : updateExtraAccount(currentAccounts, id, { enabled }),
   );
+}
+
+/**
+ * RFC-024: the master checkbox. Every account goes through the same model operation as its
+ * own checkbox, folded into ONE transition (one render, one save), so the persisted shape is
+ * exactly what toggling each account by hand would leave.
+ */
+function onAccountsToggleAll(enabled: boolean): void {
+  let next = setPrimaryEnabled(currentAccounts, enabled);
+  for (const extra of currentAccounts.extras) {
+    next = updateExtraAccount(next, extra.id, { enabled });
+  }
+  if (next !== currentAccounts) transitionAccounts(next);
 }
 
 function onAccountName(id: string, name: string): void {
@@ -777,6 +834,8 @@ function onAccountRemove(id: string): void {
 }
 
 function setAccountsEditorOpen(open: boolean): void {
+  // The common risk's window hangs from the status line the editor's heading replaces.
+  if (quickEdit?.edit.kind === 'common') closeQuickEdit({ save: false, returnFocus: false });
   accountsEditorOpen = open;
   if (refs) syncAccountsEditorOpen(refs.accounts, open);
 }
@@ -785,21 +844,261 @@ const ACCOUNTS_CALLBACKS: AccountsCallbacks = {
   onAdd: onAddAccountClick,
   onEditorToggle: () => setAccountsEditorOpen(!accountsEditorOpen),
   onModeSelect: onRiskModeSelect,
-  onModeKeyDown: onRiskModeKeyDown,
   onToggle: onAccountToggle,
+  onToggleAll: onAccountsToggleAll,
   onName: onAccountName,
   onBalance: (id, balanceText) =>
     transitionAccounts(updateExtraAccount(currentAccounts, id, { balanceText })),
-  onRisk: (id, riskPctText) =>
-    transitionAccounts(updateExtraAccount(currentAccounts, id, { riskPctText })),
+  // RFC-023: an extra's risk input holds the text of its own selected unit.
+  onRisk: (id, value) => {
+    const extra = currentAccounts.extras.find((e) => e.id === id);
+    if (!extra) return;
+    transitionAccounts(
+      updateExtraAccount(
+        currentAccounts,
+        id,
+        extraSizing(extra).riskUnit === 'usd' ? { riskUsdText: value } : { riskPctText: value },
+      ),
+    );
+  },
+  onBroker: (id, broker) => transitionAccounts(updateExtraAccount(currentAccounts, id, { broker })),
+  onRiskUnit: (id, riskUnit) =>
+    transitionAccounts(updateExtraAccount(currentAccounts, id, { riskUnit })),
   onRemove: onAccountRemove,
   onSettingsDone: () => closeRiskSettings(true),
+  onCommonRisk: () => toggleQuickEdit('common', PRIMARY_ACCOUNT_ID),
 };
 
+// ---- quick edit (one account, from the answer itself) -------------------------
 /**
- * Builds the accounts section for `currentAccounts` into `root` and arranges
- * account 1's reparentable pieces to match. Called at mount and whenever the
- * structure key changes — never while typing.
+ * Three shapes, one lifecycle: a window beside the risk icon and a form that unfolds in the row
+ * (page), a panel at the bottom of the window (mini). While one is open the calculator shows the
+ * draft live and stores nothing; «Listo» / Enter saves it, and «Cancelar», Escape or a press
+ * anywhere else drops it.
+ */
+function toggleQuickEdit(kind: QuickEditKind, accountId: string): void {
+  const open = quickEdit?.edit;
+  if (open?.kind === kind && open.accountId === accountId) {
+    closeQuickEdit({ save: false, returnFocus: true });
+    return;
+  }
+  const edit = startQuickEdit(currentState, currentAccounts, kind, accountId);
+  if (!edit || !refs || !currentDoc) return;
+  closeRiskSettings(false);
+  dropQuickEditor();
+  quickEdit = { edit, structureKey: accountsStructureKey(currentAccounts) };
+  render();
+
+  const anchor = quickEditAnchor(edit);
+  const input = quickEditInput();
+  if (!anchor || !input) {
+    closeQuickEdit({ save: false, returnFocus: false });
+    return;
+  }
+  quickEditor = buildQuickEditor(currentDoc, input, QUICK_EDIT_CALLBACKS, buildIcon);
+  anchor.append(quickEditor.root);
+  quickEditDismissHandler = addOutsidePressHandler(
+    // The triggers count as inside: pressing one is a toggle or a switch, handled by its click.
+    (target) => target.closest(QUICK_EDIT_SURFACE) !== null,
+    () => closeQuickEdit({ save: false, returnFocus: false }),
+  );
+  currentDoc.defaultView?.addEventListener('resize', placeQuickEditor);
+  placeQuickEditor();
+  focusQuickEditor(quickEditor);
+}
+
+/** Where the editor goes: the risk icon's box, the account's row, or the mini's own root. */
+function quickEditAnchor(edit: QuickEdit): HTMLElement | null {
+  if (companionHost) return currentRoot;
+  if (edit.kind === 'common') return refs?.accounts.bar?.riskTool?.root ?? null;
+  const row = answerRowOf(edit.accountId);
+  return edit.kind === 'account'
+    ? row
+    : (row?.querySelector<HTMLElement>('.lotaje-edit-risk-tool') ?? null);
+}
+
+function quickEditTrigger(edit: QuickEdit): HTMLButtonElement | null {
+  if (edit.kind === 'common') {
+    return companionHost
+      ? (refs?.riskSettingsTrigger ?? null)
+      : (refs?.accounts.bar?.riskTool?.trigger ?? null);
+  }
+  return (
+    answerRowOf(edit.accountId)?.querySelector<HTMLButtonElement>(
+      `[data-quick-edit=${edit.kind}]`,
+    ) ?? null
+  );
+}
+
+function answerRowOf(accountId: string): HTMLElement | null {
+  return (
+    Array.from(
+      refs?.answerContainer.querySelectorAll<HTMLElement>('.lotaje-answer-row') ?? [],
+    ).find((row) => row.getAttribute('data-account-id') === accountId) ?? null
+  );
+}
+
+/** The state and accounts everything on screen is derived from: the draft applied, when there is one. */
+function shownState(): { state: LotajeState; accounts: AccountsState } {
+  return quickEdit
+    ? applyQuickEdit(currentState, currentAccounts, quickEdit.edit)
+    : { state: currentState, accounts: currentAccounts };
+}
+
+/**
+ * The risk every account shares, as it is on screen: the draft's while it is what is being edited,
+ * the saved one while a draft gives a single account its own.
+ */
+function shownCommonRisk(): string {
+  const shown = shownState();
+  const { state, accounts } =
+    shown.accounts.riskMode === 'shared'
+      ? shown
+      : { state: currentState, accounts: currentAccounts };
+  return commonRiskText(deriveAccounts(state, accounts), state.riskPctText) ?? DASH;
+}
+
+function quickEditInput(): QuickEditInput | null {
+  if (!quickEdit) return null;
+  const { edit } = quickEdit;
+  const { state, accounts } = shownState();
+  const multi = deriveAccounts(state, accounts);
+  const row: AccountRow | undefined = multi.rows.find((r) => r.id === edit.accountId);
+  if (!row) return null;
+  return {
+    edit,
+    companion: companionHost,
+    row,
+    enabledRows: multi.rows.filter((r) => r.enabled),
+    commonRisk: currentAccounts.riskMode === 'shared' ? shownCommonRisk() : null,
+    assetSymbol: canonicalSymbolOf(state),
+  };
+}
+
+function setQuickEdit(edit: QuickEdit): void {
+  if (!quickEdit || edit === quickEdit.edit) return;
+  quickEdit = { ...quickEdit, edit };
+  render();
+}
+
+/** Every handler reads the live draft, like the rest of this file's handlers read live state. */
+function onQuickEdit(change: (edit: QuickEdit) => QuickEdit): void {
+  if (quickEdit) setQuickEdit(change(quickEdit.edit));
+}
+
+const QUICK_EDIT_CALLBACKS: QuickEditCallbacks = {
+  onName: (name) => onQuickEdit((edit) => updateDraft(edit, { name })),
+  onBroker: (broker) => onQuickEdit((edit) => updateDraft(edit, { broker })),
+  onBalance: (balanceText) => onQuickEdit((edit) => updateDraft(edit, { balanceText })),
+  onRisk: (text) => onQuickEdit((edit) => withRiskText(edit, text)),
+  onRiskUnit: (riskUnit) => onQuickEdit((edit) => updateDraft(edit, { riskUnit })),
+  onRiskStep: (direction) => onQuickEdit((edit) => stepRisk(edit, direction)),
+  onSave: () => closeQuickEdit({ save: true, returnFocus: true }),
+  onCancel: () => closeQuickEdit({ save: false, returnFocus: true }),
+};
+
+function closeQuickEdit(how: { readonly save: boolean; readonly returnFocus: boolean }): void {
+  if (!quickEdit) return;
+  const { edit } = quickEdit;
+  if (how.save && !canSaveQuickEdit(edit)) return;
+  const next = how.save ? shownState() : { state: currentState, accounts: currentAccounts };
+  dropQuickEditor();
+  // One render, and one save per side that really changed (none for an untouched draft).
+  transitionBoth(next.state, next.accounts);
+  if (how.returnFocus) quickEditTrigger(edit)?.focus();
+}
+
+/** Takes the editor off the screen and forgets the draft. The caller renders. */
+function dropQuickEditor(): void {
+  quickEditor?.root.remove();
+  quickEditor = null;
+  quickEdit = null;
+  if (quickEditDismissHandler) {
+    currentDoc?.removeEventListener('pointerdown', quickEditDismissHandler, true);
+    quickEditDismissHandler = null;
+  }
+  currentDoc?.defaultView?.removeEventListener('resize', placeQuickEditor);
+}
+
+/** The edit's account must still be the one it was opened on, and still be listed. */
+function quickEditIsStale(): boolean {
+  if (!quickEdit) return false;
+  if (quickEdit.structureKey !== accountsStructureKey(currentAccounts)) return true;
+  const { kind, accountId } = quickEdit.edit;
+  if (kind === 'common') return false;
+  return accountId === PRIMARY_ACCOUNT_ID
+    ? !currentAccounts.primaryEnabled
+    : !currentAccounts.extras.some((e) => e.id === accountId && e.enabled);
+}
+
+/**
+ * With a mouse, straight into the value: the first field, selected. On a touch screen that would
+ * throw the keyboard over the answer before the trader has seen − and +, so focus only enters the
+ * editor and the keyboard waits for a tap on the number.
+ */
+function focusQuickEditor(editor: QuickEditorRefs): void {
+  const touch = currentDoc !== null && isTouchScreen(currentDoc);
+  const field = editor.nameInput ?? editor.riskInput;
+  if (touch || !field) editor.root.focus({ preventScroll: true });
+  else field.focus();
+  if (!companionHost) editor.root.scrollIntoView?.({ block: 'nearest' });
+}
+
+/**
+ * What only layout knows, re-measured on every render and resize while an editor is open:
+ *  - page window: whether it fits under its icon inside the answer card (else it opens upwards),
+ *    how far left the common risk's one has to move to stay inside the calculator, and where the
+ *    caret points;
+ *  - mini panel: how many whole rows the list has to move up for the edited one to stay visible.
+ */
+function placeQuickEditor(): void {
+  const editor = quickEditor?.root;
+  if (!editor || !quickEdit || !refs) return;
+  const { edit } = quickEdit;
+  if (companionHost) {
+    liftEditedRow(editor, edit);
+    return;
+  }
+  if (edit.kind === 'account') return;
+  editor.classList.remove('lotaje-quick--up');
+  editor.style.removeProperty('--lotaje-quick-shift');
+  if (edit.kind === 'risk') {
+    const overflows =
+      editor.getBoundingClientRect().bottom > refs.result.getBoundingClientRect().bottom;
+    editor.classList.toggle('lotaje-quick--up', overflows);
+  } else if (currentRoot) {
+    const edge = currentRoot.getBoundingClientRect().right - 12;
+    const past = Math.ceil(editor.getBoundingClientRect().right - edge);
+    if (past > 0) editor.style.setProperty('--lotaje-quick-shift', `${past}px`);
+  }
+  const trigger = quickEditTrigger(edit)?.getBoundingClientRect();
+  if (!trigger) return;
+  const caret = trigger.left + trigger.width / 2 - editor.getBoundingClientRect().left;
+  editor.style.setProperty('--lotaje-quick-caret', `${Math.round(caret)}px`);
+}
+
+function liftEditedRow(sheet: HTMLElement, edit: QuickEdit): void {
+  const list = refs?.answerContainer.querySelector<HTMLElement>('.lotaje-answer-rows');
+  if (!list) return;
+  list.style.removeProperty('--lotaje-lift');
+  list.classList.remove('lotaje-answer-rows--lifted');
+  const row = edit.kind === 'common' ? null : answerRowOf(edit.accountId);
+  if (!row) return;
+  const covered = row.getBoundingClientRect().bottom - sheet.getBoundingClientRect().top;
+  if (covered <= 0) return;
+  const rows = Array.from(list.children);
+  const top = rows[0].getBoundingClientRect().top;
+  const lift = rows.map((r) => r.getBoundingClientRect().top - top).find((y) => y >= covered);
+  // No whole number of rows is enough (a tiny window): bring the edited row to the top.
+  const by = lift ?? row.getBoundingClientRect().top - top;
+  list.style.setProperty('--lotaje-lift', `${Math.round(by)}px`);
+  list.classList.add('lotaje-answer-rows--lifted');
+}
+
+/**
+ * Builds the accounts section for `accounts` (the ones on screen: a draft may already have
+ * changed their risk mode) into `root` and arranges account 1's reparentable pieces to match.
+ * Called at mount and whenever the structure key changes — never on an ordinary keystroke.
  *
  * Order matters: account 1's field wrappers are first returned to their
  * summary cells, because the section's root is cleared inside
@@ -812,17 +1111,21 @@ function buildAccountsStructure(
   doc: Document,
   fields: RiskFields,
   root: HTMLElement,
+  accounts: AccountsState,
   multi: MultiAccountDerived,
 ): AccountsSectionRefs {
   fields.balanceCell.append(fields.balanceField);
   fields.riskCell.append(fields.riskField);
+  // RFC-023: back to its cell, BEFORE the muted symbol text it sits above.
+  fields.brokerCell.insertBefore(fields.brokerField, fields.brokerSymbol);
 
-  const several = isMultiAccount(currentAccounts);
-  const perAccount = several && currentAccounts.riskMode === 'per-account';
+  const several = isMultiAccount(accounts);
+  const perAccount = several && accounts.riskMode === 'per-account';
   // On the page the summary shows only the asset and the accounts bar (status +
   // toggle): size, risk and total all move into the editor / the answer.
   const pageMulti = several && !companionHost;
   fields.balanceCell.hidden = several;
+  fields.brokerCell.hidden = several;
   fields.riskCell.hidden = perAccount || pageMulti;
   fields.riskUsdCell.hidden = pageMulti;
   fields.riskUsdLabel.textContent = several ? 'Riesgo total' : 'Riesgo en USD';
@@ -834,7 +1137,12 @@ function buildAccountsStructure(
   const section = renderAccountsSection(
     doc,
     root,
-    { accounts: currentAccounts, derived: multi, riskPctText: currentState.riskPctText },
+    {
+      accounts,
+      derived: multi,
+      riskPctText: currentState.riskPctText,
+      assetSymbol: canonicalSymbolOf(currentState),
+    },
     ACCOUNTS_CALLBACKS,
     buildIcon,
     {
@@ -842,6 +1150,9 @@ function buildAccountsStructure(
       balanceInput: fields.balanceInput,
       riskField: fields.riskField,
       riskInput: fields.riskPctInput,
+      brokerField: fields.brokerField,
+      brokerSelect: fields.brokerSelect,
+      riskUnit: fields.riskUnit,
     },
     companionHost ? { kind: 'companion' } : { kind: 'page', editorOpen: accountsEditorOpen },
   );
@@ -948,7 +1259,30 @@ function enterCopyAction(root: HTMLElement, target: EventTarget | null): HTMLBut
  */
 function copyFromKeyboard(action: HTMLButtonElement): void {
   if (riskSettingsOpen) closeRiskSettings(true);
+  // The mini's bottom panel may cover any row but the one it edits, so it closes first too. That
+  // row, or every row when the risk is common, copies the figure on screen: the draft's.
+  if (companionHost && quickEdit && quickEdit.edit.kind !== 'common') {
+    if (!answerRowOf(quickEdit.edit.accountId)?.contains(action)) {
+      closeQuickEdit({ save: false, returnFocus: true });
+    }
+  }
   action.click();
+}
+
+/** Escape drops an open quick edit, Enter in one of its fields saves it. `true` = handled. */
+function onQuickEditKeyDown(event: KeyboardEvent): boolean {
+  if (event.key === 'Escape') {
+    event.preventDefault();
+    closeQuickEdit({ save: false, returnFocus: true });
+    return true;
+  }
+  const target = event.target as Element;
+  if (event.key === 'Enter' && target.matches('.lotaje-quick input')) {
+    event.preventDefault();
+    closeQuickEdit({ save: true, returnFocus: true });
+    return true;
+  }
+  return false;
 }
 
 function onRootKeyDown(event: KeyboardEvent): void {
@@ -987,6 +1321,8 @@ function onRootKeyDown(event: KeyboardEvent): void {
     // Any other Alt combo (browser/OS shortcuts) is left completely alone.
     return;
   }
+
+  if (quickEdit && onQuickEditKeyDown(event)) return;
 
   if (event.key === 'Escape') {
     // The open disclosure claims Escape first: dismissing an open surface is
@@ -1061,6 +1397,9 @@ function clearCurrentCopyFeedback(): void {
   currentRoot
     ?.querySelectorAll('.lotaje-copy-action--copied')
     .forEach((button) => button.classList.remove('lotaje-copy-action--copied'));
+  currentRoot
+    ?.querySelectorAll('.lotaje-answer-row--copied')
+    .forEach((row) => row.classList.remove('lotaje-answer-row--copied'));
   currentRoot?.querySelectorAll<HTMLElement>('.lotaje-copy-feedback').forEach((feedback) => {
     feedback.textContent = '';
   });
@@ -1088,6 +1427,13 @@ function isCurrentCopyAttempt(
   );
 }
 
+/** RFC-024 D.24.4: the page's answer row tints while its figure is copied (the companion's rows do not). */
+function markPageRowCopied(button: HTMLButtonElement, copied: boolean): void {
+  button
+    .closest('.lotaje-answer-rows--page > .lotaje-answer-row')
+    ?.classList.toggle('lotaje-answer-row--copied', copied);
+}
+
 function showCopyFailure(
   capturedMountGeneration: number,
   capturedAttemptGeneration: number,
@@ -1108,6 +1454,7 @@ function showCopyFailure(
   }
   clearFeedbackTimer();
   button.classList.remove('lotaje-copy-action--copied');
+  markPageRowCopied(button, false);
   feedback.textContent = COPY_FAILURE;
 }
 
@@ -1132,6 +1479,7 @@ function showCopySuccess(
 
   clearFeedbackTimer();
   button.classList.add('lotaje-copy-action--copied');
+  markPageRowCopied(button, true);
   feedback.textContent = 'Copiado';
 
   const timerId = mountedWindow.setTimeout(() => {
@@ -1148,6 +1496,7 @@ function showCopySuccess(
     }
     activeFeedbackTimer = null;
     button.classList.remove('lotaje-copy-action--copied');
+    markPageRowCopied(button, false);
     feedback.textContent = '';
   }, COPY_FEEDBACK_DURATION_MS);
   activeFeedbackTimer = { window: mountedWindow, id: timerId };
@@ -1210,32 +1559,68 @@ function isCompanionDocument(doc: Document): boolean {
   return doc.documentElement.hasAttribute('data-lotaje-companion');
 }
 
+function isTouchScreen(doc: Document): boolean {
+  return doc.defaultView?.matchMedia?.('(hover: none)').matches === true;
+}
+
+type AssetPieces = Pick<
+  Refs,
+  'assetTrigger' | 'assetMenu' | 'assetOptions' | 'symbolValue' | 'symbolMark' | 'symbolBadge'
+>;
+
 /**
- * The companion's asset, as text: the same mark, ticker and provenance badge the
- * page's selector trigger shows, minus the control (the asset is chosen on the
- * page). Synced by `render` like the trigger's own pieces were.
+ * The companion's asset. On a computer it is text: the same mark, ticker and provenance badge the
+ * page's selector trigger shows, minus the control (the page is beside it). On a phone the mini is
+ * a tab of its own that covers the page, so it carries the page's selector (D.24.11). Synced by
+ * `render` either way.
  */
 function buildHeaderAsset(
   doc: Document,
   state: LotajeState,
   derived: LotajeDerived,
-): { root: HTMLElement } & Pick<Refs, 'symbolValue' | 'symbolMark' | 'symbolBadge'> {
+): { root: HTMLElement } & AssetPieces & Pick<Refs, 'headerCount'> {
   const canonicalSymbol = canonicalSymbolOf(state);
   const root = doc.createElement('div');
   root.className = 'lotaje-header-asset';
-  const symbolMark = buildAssetMark(doc, canonicalSymbol);
-  const symbolValue = doc.createElement('span');
-  symbolValue.className = 'lotaje-symbol-value';
-  const symbolBadge = doc.createElement('span');
-  symbolBadge.className = 'lotaje-symbol-badge';
-  symbolBadge.textContent = 'heurística';
-  symbolBadge.hidden = !derived.isHeuristic;
-  syncCompanionSymbol(symbolValue, canonicalSymbol);
-  root.append(symbolMark, symbolValue, symbolBadge);
-  return { root, symbolValue, symbolMark, symbolBadge };
+  let pieces: AssetPieces;
+  if (isTouchScreen(doc)) {
+    const { root: select, ...parts } = buildAssetSelect(doc, state, derived);
+    // The selector's name starts with this label; the page shows it, the mini has no room.
+    const label = doc.createElement('span');
+    label.id = 'lotaje-asset-label';
+    label.textContent = 'Activo';
+    label.hidden = true;
+    root.append(label, select);
+    pieces = parts;
+  } else {
+    const symbolMark = buildAssetMark(doc, canonicalSymbol);
+    const symbolValue = doc.createElement('span');
+    symbolValue.className = 'lotaje-symbol-value';
+    const symbolBadge = doc.createElement('span');
+    symbolBadge.className = 'lotaje-symbol-badge';
+    symbolBadge.textContent = 'heurística';
+    symbolBadge.hidden = !derived.isHeuristic;
+    root.append(symbolMark, symbolValue, symbolBadge);
+    pieces = {
+      assetTrigger: null,
+      assetMenu: null,
+      assetOptions: [],
+      symbolValue,
+      symbolMark,
+      symbolBadge,
+    };
+  }
+  syncCompanionSymbol(pieces.symbolValue, canonicalSymbol);
+  // RFC-024 O3: the mini lists only the active accounts, so it says how many there are when
+  // some are excluded. Text and visibility are synced by `render` (`syncCompanionCount`).
+  const headerCount = doc.createElement('span');
+  headerCount.className = 'lotaje-header-count';
+  headerCount.hidden = true;
+  root.append(headerCount);
+  return { root, ...pieces, headerCount };
 }
 
-/** «Sin activo», muted, until the page has chosen one. */
+/** «Sin activo», muted, until one is chosen. */
 function syncCompanionSymbol(symbolValue: HTMLElement, canonicalSymbol: string): void {
   symbolValue.textContent = canonicalSymbol === '' ? COMPANION_NO_ASSET_LABEL : canonicalSymbol;
   symbolValue.classList.toggle('lotaje-symbol-value--empty', canonicalSymbol === '');
@@ -1249,11 +1634,13 @@ function canonicalSymbolOf(state: LotajeState): string {
 function buildHeader(
   doc: Document,
   companion: boolean,
+  commonRisk: boolean,
   assetText: HTMLElement | null,
 ): {
   root: HTMLElement;
   riskSettingsTrigger: HTMLButtonElement | null;
   riskSettingsPanel: HTMLElement | null;
+  commonRiskValue: HTMLElement | null;
 } {
   const header = doc.createElement('header');
   header.className = 'lotaje-header';
@@ -1282,7 +1669,12 @@ function buildHeader(
     trigger.addEventListener('click', onCompanionTriggerClick);
     actions.append(trigger);
     header.append(identity, actions);
-    return { root: header, riskSettingsTrigger: null, riskSettingsPanel: null };
+    return {
+      root: header,
+      riskSettingsTrigger: null,
+      riskSettingsPanel: null,
+      commonRiskValue: null,
+    };
   }
 
   // Two controls, in this order: the risk settings, then the close action. Still
@@ -1291,21 +1683,9 @@ function buildHeader(
   const settingsTrigger = doc.createElement('button');
   settingsTrigger.type = 'button';
   settingsTrigger.className = 'lotaje-settings-trigger';
-  settingsTrigger.setAttribute('aria-label', 'Ajustes de riesgo');
   settingsTrigger.setAttribute('aria-expanded', 'false');
-  settingsTrigger.setAttribute('aria-controls', 'lotaje-risk-settings');
-  settingsTrigger.title = 'Ajustes de riesgo';
-  settingsTrigger.append(buildIcon(doc, 'settings', 'lotaje-icon'));
+  settingsTrigger.append(buildIcon(doc, 'sliders', 'lotaje-icon'));
   settingsTrigger.addEventListener('click', onRiskSettingsTriggerClick);
-
-  // The panel it controls is a sibling of the zones, not a child of the header: it
-  // replaces the question and the answer in the window's own flow.
-  const settingsPanel = doc.createElement('section');
-  settingsPanel.id = 'lotaje-risk-settings';
-  settingsPanel.className = 'lotaje-risk-panel';
-  settingsPanel.setAttribute('role', 'group');
-  settingsPanel.setAttribute('aria-label', 'Ajustes de riesgo');
-  settingsPanel.hidden = true;
 
   const close = doc.createElement('button');
   close.type = 'button';
@@ -1320,7 +1700,62 @@ function buildHeader(
   // text takes its place on screen.
   if (assetText) header.append(identity, assetText, actions);
   else header.append(identity, actions);
-  return { root: header, riskSettingsTrigger: settingsTrigger, riskSettingsPanel: settingsPanel };
+
+  if (commonRisk) {
+    // The button IS the value («1 %»): name, tooltip and text are synced by `render`.
+    settingsTrigger.classList.add('lotaje-settings-trigger--value');
+    settingsTrigger.setAttribute('data-quick-edit', 'common');
+    settingsTrigger.setAttribute('aria-haspopup', 'dialog');
+    const value = doc.createElement('span');
+    settingsTrigger.append(value);
+    return {
+      root: header,
+      riskSettingsTrigger: settingsTrigger,
+      riskSettingsPanel: null,
+      commonRiskValue: value,
+    };
+  }
+
+  settingsTrigger.setAttribute('aria-label', 'Ajustes de riesgo');
+  settingsTrigger.setAttribute('aria-controls', 'lotaje-risk-settings');
+  settingsTrigger.title = 'Ajustes de riesgo';
+
+  // The panel it controls is a sibling of the zones, not a child of the header: it
+  // replaces the question and the answer in the window's own flow.
+  const settingsPanel = doc.createElement('section');
+  settingsPanel.id = 'lotaje-risk-settings';
+  settingsPanel.className = 'lotaje-risk-panel';
+  settingsPanel.setAttribute('role', 'group');
+  settingsPanel.setAttribute('aria-label', 'Ajustes de riesgo');
+  settingsPanel.hidden = true;
+
+  return {
+    root: header,
+    riskSettingsTrigger: settingsTrigger,
+    riskSettingsPanel: settingsPanel,
+    commonRiskValue: null,
+  };
+}
+
+const sharesCommonRisk = (accounts: AccountsState): boolean =>
+  isMultiAccount(accounts) && accounts.riskMode === 'shared';
+
+/**
+ * The mini's header button is the common risk («1 %») or the settings of every account's own. Giving
+ * one account its own risk moves from the first to the second with the window open, so the header is
+ * built again, keeping its asset text. By the SAVED mode: a draft can still be cancelled.
+ */
+function syncCompanionHeader(doc: Document): void {
+  if (!companionHost || !refs) return;
+  const common = sharesCommonRisk(currentAccounts);
+  if (common === (refs.commonRiskValue !== null)) return;
+  const asset = refs.header.querySelector<HTMLElement>('.lotaje-header-asset');
+  const { root, ...controls } = buildHeader(doc, true, common, asset);
+  refs.header.replaceWith(root);
+  refs.riskSettingsPanel?.remove();
+  controls.riskSettingsPanel?.append(refs.accountsRoot);
+  if (controls.riskSettingsPanel) currentRoot?.append(controls.riskSettingsPanel);
+  Object.assign(refs, controls, { header: root });
 }
 
 // ---- Zone 1 · Contexto ----------------------------------------------------
@@ -1328,10 +1763,7 @@ function buildAssetSelect(
   doc: Document,
   state: LotajeState,
   derived: LotajeDerived,
-): { root: HTMLElement } & Pick<
-  Refs,
-  'assetTrigger' | 'assetMenu' | 'assetOptions' | 'symbolValue' | 'symbolMark' | 'symbolBadge'
-> {
+): { root: HTMLElement } & AssetPieces {
   const root = doc.createElement('div');
   root.className = 'lotaje-asset-select';
 
@@ -1444,6 +1876,19 @@ interface RiskFields {
   readonly balanceField: HTMLElement;
   readonly riskField: HTMLElement;
   readonly riskUsdLabel: HTMLElement;
+  /**
+   * RFC-023 D.23.6: account 1's broker (the page's own summary cell, the select
+   * reparented into its row, and the muted broker-symbol text under it) and the
+   * %/$ control that replaces the risk field's «%» suffix. The companion carries
+   * the same cells but never attaches the broker cell and keeps a static suffix
+   * (`riskUnit` is `null`, `riskSuffix` set) — its unit display is T4's.
+   */
+  readonly brokerCell: HTMLElement;
+  readonly brokerField: HTMLElement;
+  readonly brokerSelect: HTMLSelectElement;
+  readonly brokerSymbol: HTMLElement;
+  readonly riskUnit: RiskUnitControl | null;
+  readonly riskSuffix: HTMLElement | null;
 }
 
 function buildRiskFields(doc: Document, state: LotajeState, derived: LotajeDerived): RiskFields {
@@ -1472,10 +1917,36 @@ function buildRiskFields(doc: Document, state: LotajeState, derived: LotajeDeriv
   riskPctInput.className = 'ui-input';
   riskPctInput.value = state.riskPctText;
   riskPctInput.addEventListener('input', onRiskPctInput);
-  const riskSuffix = doc.createElement('span');
-  riskSuffix.className = 'lotaje-field-suffix';
-  riskSuffix.textContent = '%';
-  riskField.append(riskPctInput, riskSuffix);
+  riskField.append(riskPctInput);
+  // RFC-023 D.23.2: on the page the unit is a control in the field; the
+  // companion (T4) keeps today's static suffix.
+  let riskUnit: RiskUnitControl | null = null;
+  let riskSuffix: HTMLElement | null = null;
+  if (companionHost) {
+    riskSuffix = doc.createElement('span');
+    riskSuffix.className = 'lotaje-field-suffix';
+    riskSuffix.textContent = '%';
+    riskField.append(riskSuffix);
+  } else {
+    riskUnit = buildRiskUnitControl(doc, 'pct', RISK_UNIT_LABEL, onPrimaryRiskUnit);
+    riskField.append(riskUnit.root);
+  }
+
+  // RFC-023 D.23.1: the broker, one select built once. Its cell is the page's
+  // (single mode); with several accounts the select moves into account 1's row.
+  const broker = buildBrokerField(doc, 'lotaje-broker', 'broker', onPrimaryBroker);
+  const brokerSymbol = doc.createElement('span');
+  brokerSymbol.id = 'lotaje-broker-symbol';
+  brokerSymbol.className = 'lotaje-broker-symbol';
+  brokerSymbol.hidden = true;
+  broker.select.setAttribute('aria-describedby', brokerSymbol.id);
+  const brokerCell = buildSummaryCell(
+    doc,
+    'broker',
+    buildLabel(doc, 'Broker', 'lotaje-broker'),
+    broker.root,
+  );
+  brokerCell.append(brokerSymbol);
 
   // Derived, not editable: no field chrome, accent colour, and its own cell so
   // it stays the honest anchor beside the risk it was computed from (§3.1).
@@ -1504,6 +1975,12 @@ function buildRiskFields(doc: Document, state: LotajeState, derived: LotajeDeriv
     balanceField,
     riskField,
     riskUsdLabel,
+    brokerCell,
+    brokerField: broker.root,
+    brokerSelect: broker.select,
+    brokerSymbol,
+    riskUnit,
+    riskSuffix,
   };
 }
 
@@ -1518,10 +1995,7 @@ function buildZoneContext(
   state: LotajeState,
   derived: LotajeDerived,
   riskFields: RiskFields | null,
-): { root: HTMLElement } & Pick<
-  Refs,
-  'assetTrigger' | 'assetMenu' | 'assetOptions' | 'symbolValue' | 'symbolMark' | 'symbolBadge'
-> {
+): { root: HTMLElement } & AssetPieces {
   const root = doc.createElement('section');
   root.className = 'lotaje-zone lotaje-zone--context';
   root.setAttribute('aria-label', 'Contexto');
@@ -1539,7 +2013,12 @@ function buildZoneContext(
   summary.append(buildSummaryCell(doc, 'asset', assetLabel, asset.root));
 
   if (riskFields) {
-    summary.append(riskFields.balanceCell, riskFields.riskCell, riskFields.riskUsdCell);
+    summary.append(
+      riskFields.brokerCell,
+      riskFields.balanceCell,
+      riskFields.riskCell,
+      riskFields.riskUsdCell,
+    );
   }
 
   root.append(summary);
@@ -1612,7 +2091,8 @@ function buildZoneQuestionFields(
       buildFieldGroup(
         doc,
         'distance',
-        buildLabel(doc, 'Distancia', 'lotaje-distance'),
+        // The page asks the full question; the companion's stepper has no room and keeps «Distancia».
+        buildLabel(doc, companionHost ? 'Distancia' : 'Distancia del stop', 'lotaje-distance'),
         distanceControl,
       ),
     );
@@ -1705,22 +2185,29 @@ function buildZoneQuestion(
   methodToggle.className = 'lotaje-method-toggle';
   methodToggle.setAttribute('role', 'radiogroup');
   methodToggle.setAttribute('aria-labelledby', 'lotaje-method-label');
-  methodToggle.addEventListener('keydown', onMethodToggleKeyDown);
 
-  const methodOptions = {} as Record<Method, HTMLButtonElement>;
+  // RFC-024 O6: native radios. One `name` makes the pair a single tab stop with the
+  // arrow keys built in, so no roving tabindex or key handler is needed. The input is
+  // stretched invisibly over its label (the label is the painted segment).
+  const methodOptions = {} as Record<Method, HTMLInputElement>;
   for (const candidate of ['distance', 'prices'] as const) {
-    const option = doc.createElement('button');
-    option.type = 'button';
+    const option = doc.createElement('label');
     option.className = 'lotaje-method-option';
-    option.setAttribute('role', 'radio');
     option.setAttribute('data-method', candidate);
-    option.append(buildIcon(doc, METHOD_ICONS[candidate], 'lotaje-icon'));
+    const input = doc.createElement('input');
+    input.type = 'radio';
+    input.name = 'lotaje-method';
+    input.value = candidate;
+    input.className = 'lotaje-method-input';
+    input.addEventListener('change', () => {
+      if (input.checked) onMethodOptionClick(candidate);
+    });
+    option.append(input, buildIcon(doc, METHOD_ICONS[candidate], 'lotaje-icon'));
     const label = doc.createElement('span');
     label.textContent = METHOD_LABELS[candidate];
     option.append(label);
-    option.addEventListener('click', () => onMethodOptionClick(candidate));
     methodToggle.append(option);
-    methodOptions[candidate] = option;
+    methodOptions[candidate] = input;
   }
   syncMethodOptions(methodOptions, state.method);
   method.append(methodLabel, methodToggle);
@@ -1735,21 +2222,18 @@ function buildZoneQuestion(
 }
 
 /**
- * Selection is carried by `aria-checked` for assistive technology and by a
- * filled surface plus a heavier label weight visually — never by the accent
- * colour alone (brief §7).
+ * Selection is carried by the radio's native `checked` state for assistive technology
+ * and by a filled segment visually (`--selected` on its label), never by colour alone.
  */
 function syncMethodOptions(
-  options: Readonly<Record<Method, HTMLButtonElement>>,
+  options: Readonly<Record<Method, HTMLInputElement>>,
   method: Method,
 ): void {
   for (const candidate of ['distance', 'prices'] as const) {
     const selected = candidate === method;
-    const option = options[candidate];
-    option.setAttribute('aria-checked', String(selected));
-    // Roving tabindex: the group is one tab stop, arrows move within it.
-    option.tabIndex = selected ? 0 : -1;
-    option.classList.toggle('lotaje-method-option--selected', selected);
+    const input = options[candidate];
+    input.checked = selected;
+    input.parentElement?.classList.toggle('lotaje-method-option--selected', selected);
   }
 }
 
@@ -1894,15 +2378,20 @@ function buildZoneAnswer(
 function render(): void {
   if (!refs || !currentDoc) return;
   invalidateCopyAttempt();
-  // Row 0 IS account 1: its `derived` is exactly `deriveLots(currentState)`, which
-  // every single-account path below already used (RFC-022 D.22.3).
-  const multi = deriveAccounts(currentState, currentAccounts);
+  if (quickEditIsStale()) dropQuickEditor();
+  // An open quick edit is shown everywhere at once (the answer, the total, the status line and
+  // the accounts table), and stored nowhere until it is saved.
+  const { state, accounts } = shownState();
+  // Row 0 IS account 1: its `derived` is exactly
+  // `deriveLots(state, primarySizing(accounts))`, the call every
+  // single-account path below uses (RFC-022 D.22.3, RFC-023 D.23.3).
+  const multi = deriveAccounts(state, accounts);
   const derived = multi.rows[0].derived;
-  const several = isMultiAccount(currentAccounts);
+  const several = isMultiAccount(accounts);
 
   // Zone 1 — sync in place, never recreated.
-  syncValue(refs.balanceInput, currentState.balanceText);
-  syncValue(refs.riskPctInput, currentState.riskPctText);
+  syncValue(refs.balanceInput, state.balanceText);
+  syncPrimaryAccountControls(refs.riskFields, state, accounts, derived);
   const canonicalSymbol = canonicalSymbolOf(currentState);
   if (companionHost) syncCompanionSymbol(refs.symbolValue, canonicalSymbol);
   else refs.symbolValue.textContent = canonicalSymbol === '' ? 'Símbolo' : canonicalSymbol;
@@ -1921,23 +2410,48 @@ function render(): void {
       : DASH
     : formatMoney(derived.requestedRiskUsd);
   refs.symbolBadge.hidden = !derived.isHeuristic;
+  if (refs.headerCount) {
+    const countText = companionCountText(multi);
+    refs.headerCount.textContent = countText ?? '';
+    refs.headerCount.hidden = countText === null;
+  }
+  syncCompanionHeader(currentDoc);
+  if (refs.commonRiskValue && refs.riskSettingsTrigger) {
+    const value = shownCommonRisk();
+    const label = `Cambiar el riesgo de todas las cuentas, ${value}`;
+    refs.commonRiskValue.textContent = value;
+    refs.riskSettingsTrigger.setAttribute('aria-label', label);
+    refs.riskSettingsTrigger.title = label;
+  }
 
   // Accounts section — rebuilt ONLY when its structure changes (an account was
   // added/removed or the risk mode switched: discrete actions, never a
   // keystroke); otherwise values are synced in place so the field being typed
   // into keeps its focus and caret.
   if (!several) accountsEditorOpen = false;
-  const accountsKey = accountsStructureKey(currentAccounts);
+  const accountsKey = accountsStructureKey(accounts);
   if (accountsKey !== refs.accountsKey) {
-    refs.accounts = buildAccountsStructure(currentDoc, refs.riskFields, refs.accountsRoot, multi);
+    refs.accounts = buildAccountsStructure(
+      currentDoc,
+      refs.riskFields,
+      refs.accountsRoot,
+      accounts,
+      multi,
+    );
     refs.accountsKey = accountsKey;
   } else {
     syncAccountsSection(refs.accounts, {
-      accounts: currentAccounts,
+      accounts,
       derived: multi,
-      riskPctText: currentState.riskPctText,
+      riskPctText: state.riskPctText,
+      assetSymbol: canonicalSymbol,
     });
   }
+  const open = quickEdit?.edit ?? null;
+  const commonTrigger = refs.commonRiskValue
+    ? refs.riskSettingsTrigger
+    : refs.accounts.bar?.riskTool?.trigger;
+  commonTrigger?.setAttribute('aria-expanded', String(open?.kind === 'common'));
   if (!companionHost) refs.result.classList.toggle('lotaje-result--multi', several);
 
   // Zone 2 — rebuilt ONLY on an actual method change (a discrete click, never
@@ -1963,21 +2477,56 @@ function render(): void {
   // The companion answers with rows even for ONE account (single mode is one row
   // named after account 1), and says where to pick the asset while there is none.
   if (several || companionHost) {
-    buildMultiAnswerBody(currentDoc, refs.answerContainer, multi, {
+    const next = currentDoc.createElement('div');
+    buildMultiAnswerBody(currentDoc, next, multi, {
       companion: companionHost,
       icon: buildIcon,
       onCopy: onCopyActionClick,
       notice: companionNotice(canonicalSymbol),
+      quickEdit: several ? { open, onOpen: toggleQuickEdit } : null,
     });
+    patchAnswerBody(refs.answerContainer, next, quickEditor?.root ?? null);
   } else {
     buildZoneAnswerBody(currentDoc, refs.answerContainer, derived);
   }
+
+  const input = quickEditInput();
+  if (quickEditor && input) {
+    syncQuickEditor(quickEditor, input);
+    placeQuickEditor();
+  }
+}
+
+/**
+ * Account 1's RFC-023 controls and the risk input's text, in place: the input
+ * shows the text of the selected unit, the unit control and the broker select
+ * mirror the model, and the muted symbol text names the sheet in use (`null`
+ * without a broker or an asset → hidden).
+ */
+function syncPrimaryAccountControls(
+  fields: RiskFields,
+  state: LotajeState,
+  accounts: AccountsState,
+  derived: LotajeDerived,
+): void {
+  const sizing = primarySizing(accounts);
+  syncValue(
+    fields.riskPctInput,
+    sizing.riskUnit === 'usd' ? sizing.riskUsdText : state.riskPctText,
+  );
+  if (fields.riskUnit) syncRiskUnitControl(fields.riskUnit, sizing.riskUnit);
+  if (fields.riskSuffix) fields.riskSuffix.textContent = sizing.riskUnit === 'usd' ? '$' : '%';
+  syncBrokerSelect(fields.brokerSelect, sizing.broker);
+  fields.brokerSymbol.textContent = derived.brokerSymbol ?? '';
+  fields.brokerSymbol.hidden = derived.brokerSymbol === null;
 }
 
 /** The companion's one-line answer when there is nothing to size yet; the missing asset wins. */
 function companionNotice(canonicalSymbol: string): string | null {
   if (!companionHost) return null;
-  if (canonicalSymbol === '') return COMPANION_NO_ASSET_NOTICE;
+  if (canonicalSymbol === '') {
+    return refs?.assetTrigger ? COMPANION_PICK_ASSET_NOTICE : COMPANION_NO_ASSET_NOTICE;
+  }
   return currentState.distanceText.trim() === '' ? COMPANION_NO_STOP_NOTICE : null;
 }
 
@@ -2071,27 +2620,35 @@ export function mount(doc: Document, win: Window, ...rest: [LotajeState?, Accoun
     transitionState(switchMethod(currentState));
   }
 
+  // «Restored» = the context already holds what the question needs. In % that is a
+  // size and a risk; in $ the risk amount is enough (the size is optional, D.23.2).
+  const sizing = primarySizing(currentAccounts);
   const balance = parseDecimal(currentState.balanceText);
   const riskPct = parseDecimal(currentState.riskPctText);
-  const restored =
-    Number.isFinite(balance) &&
-    balance > 0 &&
-    Number.isFinite(riskPct) &&
-    riskPct > 0 &&
-    currentState.symbolText.trim() !== '';
+  const riskUsd = parseDecimal(sizing.riskUsdText);
+  const riskReady =
+    sizing.riskUnit === 'usd'
+      ? Number.isFinite(riskUsd) && riskUsd > 0
+      : Number.isFinite(balance) && balance > 0 && Number.isFinite(riskPct) && riskPct > 0;
+  const restored = riskReady && currentState.symbolText.trim() !== '';
 
   const root = doc.createElement('div');
   root.className = 'lotaje-root';
 
-  const derived = deriveLots(currentState);
+  const derived = deriveLots(currentState, sizing);
   // Built before the header and the context zone because BOTH of them are
   // possible parents for these three cells, and exactly one of them takes
   // ownership (see `RiskFields`).
   const riskFields = buildRiskFields(doc, currentState, derived);
-  // The companion has no Contexto zone: its asset is text in the header, and the
+  // The companion has no Contexto zone: its asset is in the header, and the
   // risk cells (built above, never attached) are carried but not shown.
   const headerAsset = companionHost ? buildHeaderAsset(doc, currentState, derived) : null;
-  const header = buildHeader(doc, companionHost, headerAsset?.root ?? null);
+  const header = buildHeader(
+    doc,
+    companionHost,
+    sharesCommonRisk(currentAccounts),
+    headerAsset?.root ?? null,
+  );
   const zone1 = companionHost ? null : buildZoneContext(doc, currentState, derived, riskFields);
   const zone2 = buildZoneQuestion(doc, currentState, derived);
   const zone3 = buildZoneAnswer(doc, derived, companionHost);
@@ -2106,14 +2663,12 @@ export function mount(doc: Document, win: Window, ...rest: [LotajeState?, Accoun
     doc,
     riskFields,
     accountsRoot,
+    currentAccounts,
     deriveAccounts(currentState, currentAccounts),
   );
 
-  if (header.riskSettingsPanel) {
-    root.append(header.root, zone2.root, zone3.root, header.riskSettingsPanel);
-  } else if (zone1) {
-    root.append(header.root, zone1.root, zone2.root, zone3.root);
-  }
+  root.append(header.root, ...(zone1 ? [zone1.root] : []), zone2.root, zone3.root);
+  if (header.riskSettingsPanel) root.append(header.riskSettingsPanel);
   container.append(root);
   currentRoot = root;
 
@@ -2122,12 +2677,14 @@ export function mount(doc: Document, win: Window, ...rest: [LotajeState?, Accoun
   const assetPieces = zone1 ?? headerAsset;
   if (!assetPieces) throw new Error('lotaje-view: no asset display was built');
   refs = {
-    assetTrigger: zone1?.assetTrigger ?? null,
-    assetMenu: zone1?.assetMenu ?? null,
-    assetOptions: zone1?.assetOptions ?? [],
+    header: header.root,
+    assetTrigger: assetPieces.assetTrigger,
+    assetMenu: assetPieces.assetMenu,
+    assetOptions: assetPieces.assetOptions,
     symbolValue: assetPieces.symbolValue,
     symbolMark: assetPieces.symbolMark,
     symbolBadge: assetPieces.symbolBadge,
+    headerCount: headerAsset?.headerCount ?? null,
     balanceInput: riskFields.balanceInput,
     riskPctInput: riskFields.riskPctInput,
     riskUsd: riskFields.riskUsd,
@@ -2137,6 +2694,7 @@ export function mount(doc: Document, win: Window, ...rest: [LotajeState?, Accoun
     accountsKey: accountsStructureKey(currentAccounts),
     riskSettingsTrigger: header.riskSettingsTrigger,
     riskSettingsPanel: header.riskSettingsPanel,
+    commonRiskValue: header.commonRiskValue,
     questionZone: zone2.root,
     questionFieldsContainer: zone2.questionFieldsContainer,
     questionFields: zone2.questionFields,
@@ -2145,6 +2703,9 @@ export function mount(doc: Document, win: Window, ...rest: [LotajeState?, Accoun
     answerContainer: zone3.body,
     result: zone3.body.parentElement as HTMLElement,
   };
+
+  // The risk input and the broker/unit controls start from the stored accounts.
+  syncPrimaryAccountControls(riskFields, currentState, currentAccounts, derived);
 
   root.addEventListener('focusin', onRootFocusIn);
   root.addEventListener('keydown', onRootKeyDown);
@@ -2158,7 +2719,7 @@ export function mount(doc: Document, win: Window, ...rest: [LotajeState?, Accoun
     refs.questionFields.method === 'distance' ? refs.questionFields.input : refs.questionFields.sl;
 
   // The companion exists to answer one question: it always opens on the stop.
-  // (Its asset is chosen on the page and its sizes are not editable, so nothing
+  // (Its asset comes from the page and its sizes are not editable, so nothing
   // else there is ever the first thing to do.)
   if (companionHost) {
     questionInput.focus();
@@ -2201,6 +2762,7 @@ export function unmount(): void {
   // Before `currentDoc` is dropped below — it is the realm the listeners are on.
   removeAssetDismissListener();
   removeRiskSettingsDismissListener();
+  dropQuickEditor();
   currentRoot?.removeEventListener('focusin', onRootFocusIn);
   currentRoot?.removeEventListener('keydown', onRootKeyDown);
   if (currentRoot?.parentNode) {

@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Calculadora, varias cuentas en reposo, 872 px</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#000}
+*{box-sizing:border-box}
+a{color:#7fa0ff}a:hover{color:#a9bfff}
+.lbl{font-size:11px;font-weight:500;color:#8a8d98;margin:0}
+.fld{height:32px;width:100%;background:#000;border:1px solid #666975;border-radius:6px;color:#d1d4dc;font:500 13px Inter,sans-serif;font-variant-numeric:tabular-nums;padding:0 10px}
+.fld.f{outline:2px solid #7fa0ff;outline-offset:1px}
+.btn{height:32px;display:inline-flex;align-items:center;gap:6px;padding:0 12px;border-radius:6px;border:1px solid #666975;background:transparent;color:#d1d4dc;font:500 12px Inter,sans-serif;cursor:pointer;white-space:nowrap}
+.seg{display:inline-flex;border:1px solid #666975;border-radius:6px;overflow:hidden;height:32px;flex:none}
+.seg label{display:flex;align-items:center;justify-content:center;min-width:32px;padding:0 10px;font:500 12px Inter,sans-serif;color:#8a8d98;cursor:pointer}
+.seg label:has(input:checked){background:#2962ff;color:#fff;font-weight:600}
+.seg input{position:absolute;opacity:0;width:1px;height:1px}
+.n{font-variant-numeric:tabular-nums}
+.k10{font-weight:600;color:#fff;border:1px solid #d1d4dc;border-radius:4px;padding:0 4px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) 120px 150px 112px;align-items:center;gap:16px;padding:12px 8px;border-bottom:1px solid #1c1c1c}
+.cp{height:32px;width:112px;justify-content:center}
+</style>
+</helmet>
+<div style="width: 872px; min-height: 720px; background: #0a0a0a; color: #d1d4dc; font: 400 13px/1.5 Inter, system-ui, sans-serif; padding: 24px; display: flex; flex-direction: column; gap: 20px">
+  <div style="display: flex; align-items: center; justify-content: space-between">
+    <h1 style="margin: 0; font-size: 20px; font-weight: 600; color: #fff">Calculadora de lotes</h1>
+    <button class="btn" type="button" style="color: #7fa0ff; border-color: #2962ff">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"></path></svg>
+      Abrir mini calculadora
+    </button>
+  </div>
+
+  <section aria-label="Contexto" style="display: flex; align-items: center; gap: 16px; padding-bottom: 16px; border-bottom: 1px solid #222">
+    <button class="fld" type="button" style="width: auto; display: inline-flex; align-items: center; gap: 8px; cursor: pointer">
+      <span aria-hidden="true" style="font: 600 10px Inter, sans-serif; color: #7fa0ff; background: #2962ff22; border-radius: 4px; padding: 1px 4px">30</span>
+      <span style="color: #fff; font-weight: 600">US30</span>
+      <span style="color: #8a8d98; font-size: 12px">US Wall Street 30</span>
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#8a8d98" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg>
+    </button>
+    <p class="n" style="margin: 0"><span style="color: #fff; font-weight: 500">4 de 5 cuentas activas</span><span style="color: #8a8d98"> · riesgo por cuenta</span></p>
+    <button class="btn" type="button" style="margin-left: auto">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z"></path></svg>
+      Editar cuentas
+    </button>
+  </section>
+
+  <section aria-label="La pregunta" style="display: flex; align-items: center; gap: 12px; padding-bottom: 16px; border-bottom: 1px solid #222">
+    <label for="d2" style="width: 120px">Distancia del stop</label>
+    <span style="position: relative; display: block; width: 200px">
+      <input id="d2" class="fld n f" value="150" inputmode="decimal" style="font-size: 15px; font-weight: 600; color: #fff; padding-right: 40px">
+      <span aria-hidden="true" style="position: absolute; right: 10px; top: 8px; font-size: 11px; color: #8a8d98">pts</span>
+    </span>
+    <div class="seg" role="radiogroup" aria-label="Modo">
+      <label><input type="radio" name="m2" checked="checked">Distancia</label>
+      <label><input type="radio" name="m2">Precios</label>
+    </div>
+  </section>
+
+  <section aria-label="La respuesta" style="display: flex; flex-direction: column">
+    <div class="row" style="padding-top: 0; padding-bottom: 6px; border-bottom-color: #222">
+      <span class="lbl">Cuenta · símbolo en su broker</span>
+      <span class="lbl" style="text-align: right">Riesgo real</span>
+      <span class="lbl" style="text-align: right">Lote</span>
+      <span></span>
+    </div>
+
+    <div class="row">
+      <div style="min-width: 0">
+        <p style="margin: 0; font-size: 14px; color: #fff; font-weight: 500">FTMO 100k</p>
+        <p class="n" style="margin: 0; font-size: 12px; color: #8a8d98">FTMO · <span style="color: #d1d4dc">US30.cash</span></p>
+      </div>
+      <span class="n" style="text-align: right; color: #8a8d98">$1000.50</span>
+      <span style="text-align: right"><span class="n" style="font-size: 22px; font-weight: 600; color: #fff">6.67</span><span style="font-size: 12px; color: #7fa0ff; margin-left: 4px">lotes</span></span>
+      <button type="button" class="btn cp" aria-label="Copiar 6.67 lotes de FTMO 100k">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"></rect><path d="M5 15V6a2 2 0 0 1 2-2h9"></path></svg>
+        Copiar
+      </button>
+    </div>
+
+    <div class="row" style="background: #2962ff1a; border-radius: 6px">
+      <div style="min-width: 0">
+        <p style="margin: 0; font-size: 14px; color: #fff; font-weight: 500">FundedNext 100k</p>
+        <p class="n" style="margin: 0; font-size: 12px; color: #8a8d98">FundedNext · <span style="color: #d1d4dc">US30</span></p>
+      </div>
+      <span class="n" style="text-align: right; color: #8a8d98">$495.00</span>
+      <span style="text-align: right"><span class="n" style="font-size: 22px; font-weight: 600; color: #fff">0.33</span><span style="font-size: 12px; color: #7fa0ff; margin-left: 4px">lotes</span></span>
+      <span role="status" style="display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 32px; font-weight: 500; color: #7fa0ff">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg>
+        Copiado
+      </span>
+    </div>
+
+    <div class="row">
+      <div style="min-width: 0">
+        <p style="margin: 0; font-size: 14px; color: #fff; font-weight: 500">The5ers 60k</p>
+        <p class="n" style="margin: 0; font-size: 12px; color: #8a8d98">The5ers · <span style="color: #d1d4dc">US30</span></p>
+      </div>
+      <span class="n" style="text-align: right; color: #8a8d98">$600.00</span>
+      <span style="text-align: right"><span class="n" style="font-size: 22px; font-weight: 600; color: #fff">4.00</span><span style="font-size: 12px; color: #7fa0ff; margin-left: 4px">lotes</span></span>
+      <button type="button" class="btn cp" aria-label="Copiar 4.00 lotes de The5ers 60k">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"></rect><path d="M5 15V6a2 2 0 0 1 2-2h9"></path></svg>
+        Copiar
+      </button>
+    </div>
+
+    <div class="row">
+      <div style="min-width: 0">
+        <p style="margin: 0; font-size: 14px; color: #fff; font-weight: 500">Exness personal</p>
+        <p class="n" style="margin: 0; font-size: 12px; color: #8a8d98">Exness · <span style="color: #d1d4dc">US30m</span> · riesgo fijo $150</p>
+      </div>
+      <span class="n" style="text-align: right; color: #8a8d98">$150.00</span>
+      <span style="text-align: right"><span class="n" style="font-size: 22px; font-weight: 600; color: #fff">1.00</span><span style="font-size: 12px; color: #7fa0ff; margin-left: 4px">lotes</span></span>
+      <button type="button" class="btn cp" aria-label="Copiar 1.00 lotes de Exness personal">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"></rect><path d="M5 15V6a2 2 0 0 1 2-2h9"></path></svg>
+        Copiar
+      </button>
+    </div>
+
+    <div style="display: flex; justify-content: space-between; align-items: baseline; padding: 14px 8px 0">
+      <span class="lbl" style="font-size: 12px">Riesgo total · 4 cuentas activas</span>
+      <span class="n" style="font-size: 15px; font-weight: 600; color: #fff">$2245.50</span>
+    </div>
+    <p style="margin: 0; padding: 10px 8px 0; font-size: 11px; color: #8a8d98; text-align: right">Valor aproximado. Verifica siempre antes de operar.</p>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":872,"height":720}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

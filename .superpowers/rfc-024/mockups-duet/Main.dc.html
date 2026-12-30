@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Calculadora, una cuenta, 872 px</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#000}
+*{box-sizing:border-box}
+a{color:#7fa0ff}a:hover{color:#a9bfff}
+.lbl{font-size:11px;font-weight:500;color:#8a8d98;margin:0}
+.fld{height:32px;width:100%;background:#000;border:1px solid #666975;border-radius:6px;color:#d1d4dc;font:500 13px Inter,sans-serif;font-variant-numeric:tabular-nums;padding:0 10px}
+.fld:focus,.fld.f{outline:2px solid #7fa0ff;outline-offset:1px}
+.sel{appearance:none;-webkit-appearance:none;padding-right:30px;cursor:pointer}
+.btn{height:32px;display:inline-flex;align-items:center;gap:6px;padding:0 12px;border-radius:6px;border:1px solid #666975;background:transparent;color:#d1d4dc;font:500 12px Inter,sans-serif;cursor:pointer;white-space:nowrap}
+.seg{display:inline-flex;border:1px solid #666975;border-radius:6px;overflow:hidden;height:32px;flex:none}
+.seg label{display:flex;align-items:center;justify-content:center;min-width:32px;padding:0 10px;font:500 12px Inter,sans-serif;color:#8a8d98;cursor:pointer}
+.seg label:has(input:checked){background:#2962ff;color:#fff;font-weight:600}
+.seg input{position:absolute;opacity:0;width:1px;height:1px}
+.n{font-variant-numeric:tabular-nums}
+.k10{font-weight:600;color:#fff;border:1px solid #d1d4dc;border-radius:4px;padding:0 4px}
+</style>
+</helmet>
+<div style="width: 872px; min-height: 640px; background: #0a0a0a; color: #d1d4dc; font: 400 13px/1.5 Inter, system-ui, sans-serif; padding: 24px; display: flex; flex-direction: column; gap: 20px">
+  <div style="display: flex; align-items: center; justify-content: space-between">
+    <h1 style="margin: 0; font-size: 20px; font-weight: 600; color: #fff">Calculadora de lotes</h1>
+    <button class="btn" type="button" style="color: #7fa0ff; border-color: #2962ff">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"></path></svg>
+      Abrir mini calculadora
+    </button>
+  </div>
+
+  <section aria-labelledby="ctx" style="display: flex; flex-direction: column; gap: 10px; padding-bottom: 20px; border-bottom: 1px solid #222">
+    <h2 id="ctx" class="lbl" style="text-transform: uppercase; letter-spacing: .06em">Contexto</h2>
+    <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; align-items: start">
+      <div style="display: flex; flex-direction: column; gap: 6px">
+        <span class="lbl">Activo</span>
+        <button class="fld" type="button" style="display: flex; align-items: center; gap: 8px; text-align: left; cursor: pointer">
+          <span aria-hidden="true" style="font: 600 10px Inter, sans-serif; color: #7fa0ff; background: #2962ff22; border-radius: 4px; padding: 1px 4px">30</span>
+          <span style="color: #fff; font-weight: 600">US30</span>
+          <span style="color: #8a8d98; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1">US Wall Street 30</span>
+        </button>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 6px">
+        <label class="lbl" for="b1">Broker</label>
+        <span style="position: relative; display: block">
+          <select id="b1" class="fld sel">
+            <option>Sin broker</option>
+            <option>The5ers · US30</option>
+            <option selected="selected">FTMO · US30.cash</option>
+            <option>FundedNext · US30</option>
+            <option>Audacity · DJ30</option>
+            <option>Exness · US30m</option>
+          </select>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#8a8d98" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="position: absolute; right: 10px; top: 9px; pointer-events: none"><path d="M6 9l6 6 6-6"></path></svg>
+        </span>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 6px">
+        <label class="lbl" for="t1">Tamaño de cuenta</label>
+        <span style="position: relative; display: block">
+          <input id="t1" class="fld n" value="100000" inputmode="decimal" style="text-align: right; padding-right: 44px">
+          <span aria-hidden="true" style="position: absolute; right: 10px; top: 7px; font-size: 11px; color: #8a8d98">USD</span>
+        </span>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 6px">
+        <label class="lbl" for="r1">Riesgo por operación</label>
+        <div style="display: flex; gap: 6px">
+          <input id="r1" class="fld n" value="1" inputmode="decimal" style="text-align: right; min-width: 0">
+          <div class="seg" role="radiogroup" aria-label="Unidad del riesgo">
+            <label><input type="radio" name="u1" checked="checked">%</label>
+            <label><input type="radio" name="u1">$</label>
+          </div>
+        </div>
+        <span class="n" style="font-size: 12px; color: #8a8d98">= $1000.00</span>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="preg" style="display: flex; flex-direction: column; gap: 10px; padding-bottom: 20px; border-bottom: 1px solid #222">
+    <h2 id="preg" class="lbl" style="text-transform: uppercase; letter-spacing: .06em">La pregunta</h2>
+    <div style="display: flex; align-items: center; gap: 12px">
+      <label for="d1" style="font-size: 13px; color: #d1d4dc; width: 120px">Distancia del stop</label>
+      <span style="position: relative; display: block; width: 200px">
+        <input id="d1" class="fld n f" value="150" inputmode="decimal" style="font-size: 15px; font-weight: 600; color: #fff; padding-right: 40px">
+        <span aria-hidden="true" style="position: absolute; right: 10px; top: 8px; font-size: 11px; color: #8a8d98">pts</span>
+      </span>
+      <div class="seg" role="radiogroup" aria-label="Modo">
+        <label><input type="radio" name="m1" checked="checked">Distancia</label>
+        <label><input type="radio" name="m1">Precios</label>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="resp" style="display: flex; flex-direction: column; gap: 12px">
+    <div>
+      <h2 id="resp" style="margin: 0; font-size: 15px; font-weight: 600; color: #fff">Tamaño de posición</h2>
+      <p style="margin: 2px 0 0; color: #8a8d98">Con los parámetros actuales, puedes operar el siguiente tamaño.</p>
+    </div>
+    <div style="display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; background: #000; border: 1px solid #333; border-radius: 10px; padding: 18px 20px">
+      <div style="display: flex; flex-direction: column; gap: 6px">
+        <p style="margin: 0; display: flex; align-items: baseline; gap: 8px"><span class="n" style="font-size: 44px; font-weight: 600; line-height: 1; color: #fff; letter-spacing: -.02em">6.67</span><span style="font-size: 14px; color: #7fa0ff">lotes</span></p>
+        <p class="n" style="margin: 0; font-size: 12px; color: #8a8d98">Riesgo real $1000.50 · en FTMO abre <span style="color: #d1d4dc; font-weight: 500">US30.cash</span></p>
+      </div>
+      <button type="button" class="btn" style="background: #2962ff; border-color: #2962ff; color: #fff; height: 36px; padding: 0 16px; font-size: 13px">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"></rect><path d="M5 15V6a2 2 0 0 1 2-2h9"></path></svg>
+        Copiar lotaje
+      </button>
+    </div>
+    <div style="display: flex; align-items: center; justify-content: space-between">
+      <button type="button" class="btn" style="border-style: dashed">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>
+        Agregar cuenta
+      </button>
+      <p style="margin: 0; font-size: 11px; color: #8a8d98">Valor aproximado. Verifica siempre antes de operar.</p>
+    </div>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":872,"height":640}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

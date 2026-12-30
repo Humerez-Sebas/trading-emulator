@@ -212,7 +212,7 @@ describe('lotaje-view: page redesign B (RFC-022 T5)', () => {
     it('Escape outside the editor still clears the stop and leaves the editor alone', () => {
       const doc = mountPage(multi());
       toggle(doc).click();
-      const distance = q<HTMLInputElement>(doc, '.lotaje-zone--question input');
+      const distance = q<HTMLInputElement>(doc, '.lotaje-question-fields input');
       distance.focus();
       key(distance, 'Escape');
       expect(editor(doc).hidden).toBe(false);
@@ -224,7 +224,7 @@ describe('lotaje-view: page redesign B (RFC-022 T5)', () => {
       addButton(doc).click();
       expect(editor(doc).hidden).toBe(false);
       expect(toggle(doc).textContent).toBe('Listo');
-      const rows = all<HTMLElement>(doc, '.lotaje-accounts > li');
+      const rows = all<HTMLElement>(doc, '.lotaje-accounts .lotaje-account');
       const size = q<HTMLInputElement>(rows[rows.length - 1], 'input[data-field="balance"]');
       expect(doc.activeElement).toBe(size);
     });
@@ -237,7 +237,7 @@ describe('lotaje-view: page redesign B (RFC-022 T5)', () => {
       toggle(doc).click();
       addButton(doc).click();
       expect(editor(doc).hidden).toBe(false);
-      expect(all(doc, '.lotaje-accounts > li')).toHaveLength(3);
+      expect(all(doc, '.lotaje-accounts .lotaje-account')).toHaveLength(3);
     });
 
     it('resets to closed when the view returns to single mode', () => {
@@ -251,17 +251,19 @@ describe('lotaje-view: page redesign B (RFC-022 T5)', () => {
     });
 
     it('holds one column-header row, without the % column in shared mode', () => {
+      // RFC-024 D.24.5: the head is a real `thead` of `th scope="col"` (no longer decorative).
       const perAccount = mountPage(multi());
-      const head = q<HTMLElement>(perAccount, '.lotaje-accounts-head');
-      expect(head.getAttribute('aria-hidden')).toBe('true');
-      expect(all(perAccount, '.lotaje-accounts-head')).toHaveLength(1);
-      expect(head.textContent).toContain('Riesgo · %');
+      const head = q<HTMLElement>(perAccount, '.lotaje-accounts thead');
+      expect(head.getAttribute('aria-hidden')).toBeNull();
+      expect(all(perAccount, '.lotaje-accounts thead')).toHaveLength(1);
+      expect(Array.from(head.querySelectorAll('th')).map((c) => c.textContent)).toContain('Riesgo');
+      expect(head.textContent).not.toContain('%');
       expect(head.textContent).toContain('Riesgo · $');
       unmount();
 
       const shared = mountPage(multi({ riskMode: 'shared' }));
-      const sharedHead = q<HTMLElement>(shared, '.lotaje-accounts-head');
-      expect(all(shared, '.lotaje-accounts-head')).toHaveLength(1);
+      const sharedHead = q<HTMLElement>(shared, '.lotaje-accounts thead');
+      expect(all(shared, '.lotaje-accounts thead')).toHaveLength(1);
       expect(sharedHead.textContent).not.toContain('Riesgo · %');
       expect(sharedHead.textContent).toContain('Riesgo · $');
     });
@@ -272,7 +274,11 @@ describe('lotaje-view: page redesign B (RFC-022 T5)', () => {
       expect(editor(doc).contains(risk)).toBe(true);
       expect(risk.closest('.lotaje-account')).toBeNull();
       expect(risk.getAttribute('aria-label')).toBe('Riesgo común');
-      expect(risk.parentElement?.querySelector('.lotaje-field-suffix')?.textContent).toBe('%');
+      const unit = risk.parentElement?.querySelector('.lotaje-unit-toggle');
+      expect(unit?.getAttribute('aria-label')).toBe('Unidad del riesgo');
+      expect(unit?.querySelector('[data-risk-unit=pct]')?.getAttribute('aria-checked')).toBe(
+        'true',
+      );
     });
 
     it("per-account mode keeps #lotaje-risk inside account 1's row", () => {
@@ -298,11 +304,15 @@ describe('lotaje-view: page redesign B (RFC-022 T5)', () => {
 
     it('extra accounts build their unit suffixes (CSS shows them only below 560 px)', () => {
       const doc = mountPage(multi());
-      const row = all<HTMLElement>(doc, '.lotaje-accounts > li')[1];
+      const row = all<HTMLElement>(doc, '.lotaje-accounts .lotaje-account')[1];
       expect(all<HTMLElement>(row, '.lotaje-field-suffix').map((n) => n.textContent)).toEqual([
         'USD',
-        '%',
       ]);
+      const unit = row.querySelector('.lotaje-unit-toggle');
+      expect(unit?.getAttribute('aria-label')).toBe('Unidad del riesgo de Cuenta 2');
+      expect(unit?.querySelector('[data-risk-unit=pct]')?.getAttribute('aria-checked')).toBe(
+        'true',
+      );
     });
 
     it('the toggle is a plain button carrying its own class', () => {
@@ -318,7 +328,7 @@ describe('lotaje-view: page redesign B (RFC-022 T5)', () => {
       const doc = mountPage(multi());
       const rows = all<HTMLElement>(doc, '.lotaje-answer-row');
       expect(rows).toHaveLength(2);
-      expect(rows[0].querySelector('.lotaje-answer-name')?.textContent).toBe('Cuenta 1');
+      expect(rows[0].querySelector('.lotaje-answer-name-text')?.textContent).toBe('Cuenta 1');
       expect(rows[0].querySelector('.lotaje-answer-risk')?.textContent).toBe(formatMoney(1000));
       expect(rows[0].querySelector('.lotaje-lots-value')?.textContent).toBe(formatLots(2));
       expect(rows[0].querySelector('.lotaje-lots-label')?.textContent).toBe('lotes');
@@ -337,17 +347,32 @@ describe('lotaje-view: page redesign B (RFC-022 T5)', () => {
       const totals = all<HTMLElement>(doc, '.lotaje-answer-total');
       expect(totals).toHaveLength(1);
       expect(totals[0].querySelector('.lotaje-answer-total-label')?.textContent).toBe(
-        'Riesgo total · 2 cuentas',
+        'Riesgo total · 2 cuentas activas',
       );
       expect(totals[0].querySelector('.lotaje-answer-total-value')?.textContent).toBe(
         formatMoney(1250),
       );
     });
 
-    it('uses the singular for one valid account', () => {
+    it('counts ACTIVE accounts, not valid ones: two active, one blank size → «2 cuentas activas»', () => {
       const doc = mountPage(multi({ extras: [extra({ balanceText: '' })] }));
+      // The bar, the editor counter and the footer all agree on N = 2 …
+      expect(status(doc).textContent).toBe('2 cuentas · riesgo por cuenta');
+      toggle(doc).click();
+      const counter = q<HTMLElement>(doc, '.lotaje-accounts-counter').textContent ?? '';
+      expect(counter.startsWith('2 de 2 activas')).toBe(true);
       expect(q<HTMLElement>(doc, '.lotaje-answer-total-label').textContent).toBe(
-        'Riesgo total · 1 cuenta',
+        'Riesgo total · 2 cuentas activas',
+      );
+      // … while the total sums only the one valid row (the main account, 1 % of $100000).
+      expect(q<HTMLElement>(doc, '.lotaje-answer-total-value').textContent).toBe(formatMoney(1000));
+      expect(counter).toBe(`2 de 2 activas · Riesgo total ${formatMoney(1000)}`);
+    });
+
+    it('uses the singular for one active account', () => {
+      const doc = mountPage(multi({ extras: [extra({ enabled: false })] }));
+      expect(q<HTMLElement>(doc, '.lotaje-answer-total-label').textContent).toBe(
+        'Riesgo total · 1 cuenta activa',
       );
     });
 
@@ -404,7 +429,7 @@ describe('lotaje-view: page redesign B (RFC-022 T5)', () => {
       mount(doc, targetWindow(writeText), XAU, multi({ riskMode: 'shared' }));
       toggle(doc).click();
       const size = q<HTMLInputElement>(
-        all<HTMLElement>(doc, '.lotaje-accounts > li')[1],
+        all<HTMLElement>(doc, '.lotaje-accounts .lotaje-account')[1],
         'input[data-field="balance"]',
       );
       size.focus();

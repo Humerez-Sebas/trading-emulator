@@ -25,6 +25,7 @@ import {
   type ExtraAccount,
   type RiskMode,
 } from './accounts-model';
+import { isCalculatorBrokerId } from './brokers';
 
 export const LOTAJE_ACCOUNTS_STORAGE_KEY = 'emulador.calculadora.cuentas';
 
@@ -36,6 +37,24 @@ function isPlainObject(value: unknown): value is Loose {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
+/**
+ * RFC-023 D.23.5: each new field is kept ONLY when present, valid and not the
+ * default («Sin broker», «%», ''); anything else is dropped field by field.
+ */
+function guardOptionals(
+  raw: Loose,
+  keys: readonly [string, string, string],
+): Partial<Record<string, string>> {
+  const [brokerKey, unitKey, textKey] = keys;
+  const out: Partial<Record<string, string>> = {};
+  const broker = raw[brokerKey];
+  if (isCalculatorBrokerId(broker)) out[brokerKey] = broker;
+  if (raw[unitKey] === 'usd') out[unitKey] = 'usd';
+  const text = raw[textKey];
+  if (typeof text === 'string' && text !== '') out[textKey] = text;
+  return out;
+}
+
 function guardExtra(entry: unknown, seen: ReadonlySet<string>): ExtraAccount | null {
   if (!isPlainObject(entry)) return null;
   const { id, name, balanceText, riskPctText, enabled } = entry;
@@ -44,7 +63,14 @@ function guardExtra(entry: unknown, seen: ReadonlySet<string>): ExtraAccount | n
   if (typeof balanceText !== 'string') return null;
   if (typeof riskPctText !== 'string') return null;
   if (typeof enabled !== 'boolean') return null;
-  return { id, name: name.slice(0, ACCOUNT_NAME_MAX), balanceText, riskPctText, enabled };
+  return {
+    id,
+    name: name.slice(0, ACCOUNT_NAME_MAX),
+    balanceText,
+    riskPctText,
+    enabled,
+    ...guardOptionals(entry, ['broker', 'riskUnit', 'riskUsdText']),
+  };
 }
 
 function guardExtras(raw: unknown): readonly ExtraAccount[] {
@@ -88,7 +114,13 @@ export function loadLotajeAccounts(win: Window): AccountsState {
           ? parsed['primaryEnabled']
           : true;
 
-    return { riskMode, primaryName, primaryEnabled, extras };
+    return {
+      riskMode,
+      primaryName,
+      primaryEnabled,
+      extras,
+      ...guardOptionals(parsed, ['primaryBroker', 'primaryRiskUnit', 'primaryRiskUsdText']),
+    };
   } catch {
     return INITIAL_ACCOUNTS;
   }
@@ -111,7 +143,17 @@ export function saveLotajeAccounts(win: Window, accounts: AccountsState): void {
         balanceText: e.balanceText,
         riskPctText: e.riskPctText,
         enabled: e.enabled,
+        ...(e.broker !== undefined ? { broker: e.broker } : {}),
+        ...(e.riskUnit !== undefined ? { riskUnit: e.riskUnit } : {}),
+        ...(e.riskUsdText !== undefined ? { riskUsdText: e.riskUsdText } : {}),
       })),
+      ...(accounts.primaryBroker !== undefined ? { primaryBroker: accounts.primaryBroker } : {}),
+      ...(accounts.primaryRiskUnit !== undefined
+        ? { primaryRiskUnit: accounts.primaryRiskUnit }
+        : {}),
+      ...(accounts.primaryRiskUsdText !== undefined
+        ? { primaryRiskUsdText: accounts.primaryRiskUsdText }
+        : {}),
     });
     win.localStorage.setItem(LOTAJE_ACCOUNTS_STORAGE_KEY, payload);
   } catch {

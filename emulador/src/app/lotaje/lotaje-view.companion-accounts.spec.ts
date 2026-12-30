@@ -100,7 +100,7 @@ describe('lotaje-view: companion with several accounts (RFC-022 T4)', () => {
     return el;
   }
   const accountRows = (doc: Document) =>
-    Array.from(doc.querySelectorAll<HTMLElement>('.lotaje-accounts > li'));
+    Array.from(doc.querySelectorAll<HTMLElement>('.lotaje-accounts .lotaje-account'));
   const removeButton = (doc: Document, index: number) =>
     q<HTMLButtonElement>(accountRows(doc)[index], '.lotaje-account-remove');
 

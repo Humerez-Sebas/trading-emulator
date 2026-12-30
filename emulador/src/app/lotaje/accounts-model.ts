@@ -1,11 +1,11 @@
 /**
  * RFC-022 — multi-account sizing (docs/architecture/rfcs/022-calculadora-multicuenta.md).
  *
- * CONTRACT SCAFFOLD (Wave 0, orchestrator): types and named limits only, zero
- * runtime behaviour. Task 1 adds the pure operations and `deriveAccounts` to
- * this file; Task 2 consumes these types for persistence. Neither task may
- * change a type declared here without an orchestrator decision recorded in
- * `.superpowers/rfc-022/dev-log.md`.
+ * The contract of the model: the types and named limits, plus the pure
+ * operations and `deriveAccounts` (RFC-022 Task 1); persistence (Task 2)
+ * consumes the types. A type declared here changes only by an orchestrator
+ * decision recorded in `.superpowers/rfc-022/dev-log.md` (RFC-023 additions:
+ * `.superpowers/rfc-023/dev-log.md`).
  *
  * Framework-free like every sibling under `lotaje/` (RFC-020 §7.1 item 6):
  * no Angular, no NgRx, no `state/*`, no `domain/chart`.
@@ -15,7 +15,15 @@
  * `emulador.calculadora` key. Only accounts 2…N, the risk mode and account 1's
  * name/enabled flag live in `AccountsState`.
  */
-import { deriveLots, type LotajeDerived, type LotajeState } from './sizing-view-model';
+import type { CalculatorBrokerId } from './brokers';
+import {
+  DEFAULT_ACCOUNT_SIZING,
+  deriveLots,
+  type AccountSizing,
+  type LotajeDerived,
+  type LotajeState,
+  type RiskUnit,
+} from './sizing-view-model';
 
 /**
  * D.22.2. `shared` = «Mismo riesgo para todas»: `LotajeState.riskPctText` is
@@ -35,6 +43,17 @@ export interface ExtraAccount {
   /** Read only in `per-account` mode; kept, never reset, while the mode is `shared` (D.22.2). */
   readonly riskPctText: string;
   readonly enabled: boolean;
+  // ---- RFC-023 (D.23.1, D.23.2, D.23.5). Optional on purpose: ABSENT means
+  // the default («Sin broker», «%», ''), so every pre-RFC-023 object — in
+  // memory, in a spec fixture or in storage — is still a valid account and
+  // derives exactly as before (D.23.5). Read only in `per-account` mode for
+  // the risk fields, like `riskPctText`; the broker is read in both modes.
+  /** D.23.1. Absent = «Sin broker». */
+  readonly broker?: CalculatorBrokerId;
+  /** D.23.2. Absent = `'pct'`. */
+  readonly riskUnit?: RiskUnit;
+  /** D.23.2. Absent = `''`. Kept while the unit is `'pct'` (P4). */
+  readonly riskUsdText?: string;
 }
 
 export interface AccountsState {
@@ -45,6 +64,18 @@ export interface AccountsState {
   readonly primaryEnabled: boolean;
   /** Accounts 2…N in display order. At most `MAX_ACCOUNTS - 1` entries. */
   readonly extras: readonly ExtraAccount[];
+  // ---- RFC-023: account 1's broker and risk unit.
+  // Account 1's size and % stay in `LotajeState` (D.22.1) and its key
+  // `emulador.calculadora` does not change (D.23.5); these live here, beside
+  // its name. In `shared` mode account 1's risk field IS the common field, so
+  // `primaryRiskUnit` / `primaryRiskUsdText` are also the common unit and $.
+  // Same optionality rule as on `ExtraAccount`.
+  /** D.23.1. Absent = «Sin broker». */
+  readonly primaryBroker?: CalculatorBrokerId;
+  /** D.23.2. Absent = `'pct'`. */
+  readonly primaryRiskUnit?: RiskUnit;
+  /** D.23.2. Absent = `''`. */
+  readonly primaryRiskUsdText?: string;
 }
 
 /** `AccountRow.id` of account 1. Never a valid `ExtraAccount.id` (those are `a<n>`). */
@@ -82,6 +113,12 @@ export interface AccountRow {
   readonly balanceText: string;
   /** The risk % text this row was actually derived with, after applying the mode (D.22.2). */
   readonly effectiveRiskPctText: string;
+  /** RFC-023. The unit this row was derived with, after applying the mode. */
+  readonly effectiveRiskUnit: RiskUnit;
+  /** RFC-023. The $ text this row was derived with (only read when the unit is `usd`). */
+  readonly effectiveRiskUsdText: string;
+  /** RFC-023. This account's broker; `null` = «Sin broker». */
+  readonly broker: CalculatorBrokerId | null;
   /** Exactly what `deriveLots` returns for this account's size and effective risk (D.22.3). */
   readonly derived: LotajeDerived;
 }
@@ -136,6 +173,56 @@ function nextDefaultName(a: AccountsState): string {
   return `Cuenta ${n}`;
 }
 
+/**
+ * RFC-023 canonical absence: a field holding its default is REMOVED, never
+ * written as `undefined` / `null` / `'pct'` / `''`, so every pre-RFC-023 object
+ * stays `toEqual` to itself.
+ */
+function withOptional<T extends object>(obj: T, key: string, value: string | undefined): T {
+  if ((obj as Record<string, unknown>)[key] === value) return obj;
+  const copy = { ...obj } as Record<string, unknown>;
+  if (value === undefined) delete copy[key];
+  else copy[key] = value;
+  return copy as T;
+}
+
+const canonBroker = (b: CalculatorBrokerId | null): string | undefined => b ?? undefined;
+const canonUnit = (u: RiskUnit): string | undefined => (u === 'usd' ? u : undefined);
+const canonText = (t: string): string | undefined => (t === '' ? undefined : t);
+
+/** Account 1's broker, unit and $ text, with absence mapped to the defaults. */
+export function primarySizing(a: AccountsState): AccountSizing {
+  return {
+    broker: a.primaryBroker ?? DEFAULT_ACCOUNT_SIZING.broker,
+    riskUnit: a.primaryRiskUnit ?? DEFAULT_ACCOUNT_SIZING.riskUnit,
+    riskUsdText: a.primaryRiskUsdText ?? DEFAULT_ACCOUNT_SIZING.riskUsdText,
+  };
+}
+
+/** An extra account's own broker, unit and $ text, with absence mapped to the defaults. */
+export function extraSizing(e: ExtraAccount): AccountSizing {
+  return {
+    broker: e.broker ?? DEFAULT_ACCOUNT_SIZING.broker,
+    riskUnit: e.riskUnit ?? DEFAULT_ACCOUNT_SIZING.riskUnit,
+    riskUsdText: e.riskUsdText ?? DEFAULT_ACCOUNT_SIZING.riskUsdText,
+  };
+}
+
+export function setPrimaryBroker(
+  a: AccountsState,
+  broker: CalculatorBrokerId | null,
+): AccountsState {
+  return withOptional(a, 'primaryBroker', canonBroker(broker));
+}
+
+export function setPrimaryRiskUnit(a: AccountsState, unit: RiskUnit): AccountsState {
+  return withOptional(a, 'primaryRiskUnit', canonUnit(unit));
+}
+
+export function setPrimaryRiskUsdText(a: AccountsState, text: string): AccountsState {
+  return withOptional(a, 'primaryRiskUsdText', canonText(text));
+}
+
 /** Appends a blank enabled account that inherits the current risk text. No-op at `MAX_ACCOUNTS`. */
 export function addAccount(a: AccountsState, inheritedRiskPctText: string): AccountsState {
   if (1 + a.extras.length >= MAX_ACCOUNTS) return a;
@@ -145,13 +232,21 @@ export function addAccount(a: AccountsState, inheritedRiskPctText: string): Acco
     balanceText: '',
     riskPctText: inheritedRiskPctText,
     enabled: true,
+    // RFC-023: inherits account 1's unit and $ text (only when not default); never the broker.
+    ...(a.primaryRiskUnit !== undefined ? { riskUnit: a.primaryRiskUnit } : {}),
+    ...(a.primaryRiskUsdText !== undefined ? { riskUsdText: a.primaryRiskUsdText } : {}),
   };
   return { ...a, extras: [...a.extras, added] };
 }
 
 export type ExtraAccountPatch = Partial<
   Pick<ExtraAccount, 'name' | 'balanceText' | 'riskPctText' | 'enabled'>
->;
+> & {
+  /** RFC-023. `null` = «Sin broker» (removes the property). */
+  readonly broker?: CalculatorBrokerId | null;
+  readonly riskUnit?: RiskUnit;
+  readonly riskUsdText?: string;
+};
 
 export function updateExtraAccount(
   a: AccountsState,
@@ -160,11 +255,15 @@ export function updateExtraAccount(
 ): AccountsState {
   const index = a.extras.findIndex((e) => e.id === id);
   if (index < 0) return a;
-  const next: ExtraAccount = {
+  const { broker, riskUnit, riskUsdText, ...plain } = patch;
+  let next: ExtraAccount = {
     ...a.extras[index],
-    ...patch,
-    ...(patch.name !== undefined ? { name: patch.name.slice(0, ACCOUNT_NAME_MAX) } : {}),
+    ...plain,
+    ...(plain.name !== undefined ? { name: plain.name.slice(0, ACCOUNT_NAME_MAX) } : {}),
   };
+  if (broker !== undefined) next = withOptional(next, 'broker', canonBroker(broker));
+  if (riskUnit !== undefined) next = withOptional(next, 'riskUnit', canonUnit(riskUnit));
+  if (riskUsdText !== undefined) next = withOptional(next, 'riskUsdText', canonText(riskUsdText));
   const extras = a.extras.map((e, i) => (i === index ? next : e));
   return { ...a, extras };
 }
@@ -186,6 +285,13 @@ export function removePrimaryAccount(
 ): { readonly state: LotajeState; readonly accounts: AccountsState } {
   if (a.extras.length === 0) return { state, accounts: a };
   const [promoted, ...rest] = a.extras;
+  // RFC-023: the broker always moves with the account; unit and $ move only in
+  // `per-account` mode (in `shared` mode account 1's are the common field).
+  let promotedAccounts: AccountsState = withOptional(a, 'primaryBroker', promoted.broker);
+  if (a.riskMode === 'per-account') {
+    promotedAccounts = withOptional(promotedAccounts, 'primaryRiskUnit', promoted.riskUnit);
+    promotedAccounts = withOptional(promotedAccounts, 'primaryRiskUsdText', promoted.riskUsdText);
+  }
   return {
     state: {
       ...state,
@@ -193,7 +299,7 @@ export function removePrimaryAccount(
       riskPctText: a.riskMode === 'per-account' ? promoted.riskPctText : state.riskPctText,
     },
     accounts: {
-      ...a,
+      ...promotedAccounts,
       primaryName: promoted.name,
       primaryEnabled: rest.length === 0 ? true : promoted.enabled,
       extras: rest,
@@ -223,6 +329,7 @@ export function setPrimaryEnabled(a: AccountsState, enabled: boolean): AccountsS
  * arithmetic of its own except summing the already-derived figures.
  */
 export function deriveAccounts(state: LotajeState, a: AccountsState): MultiAccountDerived {
+  const primary = primarySizing(a);
   const rows: AccountRow[] = [
     {
       id: PRIMARY_ACCOUNT_ID,
@@ -230,22 +337,38 @@ export function deriveAccounts(state: LotajeState, a: AccountsState): MultiAccou
       enabled: a.extras.length === 0 ? true : a.primaryEnabled,
       balanceText: state.balanceText,
       effectiveRiskPctText: state.riskPctText,
-      derived: deriveLots(state),
+      effectiveRiskUnit: primary.riskUnit,
+      effectiveRiskUsdText: primary.riskUsdText,
+      broker: primary.broker,
+      derived: deriveLots(state, primary),
     },
   ];
   for (const e of a.extras) {
     const effectiveRiskPctText = a.riskMode === 'shared' ? state.riskPctText : e.riskPctText;
+    const own = extraSizing(e);
+    // RFC-023: the broker is always the account's own; the risk unit and $ are
+    // the common field (account 1's) in `shared` mode, the account's own otherwise.
+    const sizing: AccountSizing =
+      a.riskMode === 'shared'
+        ? { broker: own.broker, riskUnit: primary.riskUnit, riskUsdText: primary.riskUsdText }
+        : own;
     rows.push({
       id: e.id,
       name: e.name,
       enabled: e.enabled,
       balanceText: e.balanceText,
       effectiveRiskPctText,
-      derived: deriveLots({
-        ...state,
-        balanceText: e.balanceText,
-        riskPctText: effectiveRiskPctText,
-      }),
+      effectiveRiskUnit: sizing.riskUnit,
+      effectiveRiskUsdText: sizing.riskUsdText,
+      broker: sizing.broker,
+      derived: deriveLots(
+        {
+          ...state,
+          balanceText: e.balanceText,
+          riskPctText: effectiveRiskPctText,
+        },
+        sizing,
+      ),
     });
   }
 

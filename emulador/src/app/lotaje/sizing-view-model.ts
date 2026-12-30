@@ -12,18 +12,47 @@
  * verbatim messages).
  */
 import {
+  brokerSpec,
   lotsForRisk,
   lotsForRiskDistance,
   priceDistance,
   resolveAsset,
   riskForLots,
   riskUsdFor,
+  toBrokerSymbol,
   type AssetSource,
   type AssetSpec,
 } from '@humerez-sebas/sizing-kernel';
+import { calculatorBrokerLabel, type CalculatorBrokerId } from './brokers';
 import { parseDecimal } from './parse-decimal';
 
 export type Method = 'distance' | 'prices';
+
+/**
+ * RFC-023 D.23.2 — the unit of a risk field. `pct` is today's «%» (of the
+ * account size); `usd` is a fixed amount per trade.
+ */
+export type RiskUnit = 'pct' | 'usd';
+
+/**
+ * RFC-023 D.23.3 — what an account adds to the shared question;
+ * `deriveLots(state, account?)` reads it. Absent, or equal to
+ * `DEFAULT_ACCOUNT_SIZING`, the derivation is EXACTLY today's: same lots, same
+ * messages, same fields.
+ */
+export interface AccountSizing {
+  /** `null` = «Sin broker»: contract from `resolveAsset`, as today. */
+  readonly broker: CalculatorBrokerId | null;
+  readonly riskUnit: RiskUnit;
+  /** Raw text of the USD risk. Read only when `riskUnit === 'usd'`; kept otherwise (P4). */
+  readonly riskUsdText: string;
+}
+
+export const DEFAULT_ACCOUNT_SIZING: AccountSizing = {
+  broker: null,
+  riskUnit: 'pct',
+  riskUsdText: '',
+};
 
 export interface LotajeState {
   readonly balanceText: string;
@@ -52,6 +81,11 @@ export const INITIAL_STATE: LotajeState = {
 export const MSG_SL_EQUALS_ENTRY = 'El SL coincide con la entrada.';
 export const MSG_NON_POSITIVE = 'La cuenta, el riesgo y la entrada deben ser valores positivos.';
 
+/** D.23.1 — fail-closed reason: the account's broker has no sheet for the asset. */
+export function msgNoBrokerData(brokerLabel: string, canonicalSymbol: string): string {
+  return `${brokerLabel} no tiene datos de ${canonicalSymbol}.`;
+}
+
 export interface LotajeDerived {
   readonly balance: number;
   readonly riskPct: number;
@@ -73,6 +107,14 @@ export interface LotajeDerived {
   readonly actualRiskUsd: number;
   readonly invalidReason: string | null;
   readonly minLotWarning: string | null;
+  /** RFC-023. The broker actually applied: `null` without a broker OR without a symbol (ignored). */
+  readonly broker: CalculatorBrokerId | null;
+  /** RFC-023. The symbol name in that broker's terminal (`US30m`); `null` without broker or symbol. */
+  readonly brokerSymbol: string | null;
+  /** RFC-023 D.23.4. The broker's minimum lot; 0.01 without a broker. */
+  readonly volumeMin: number;
+  /** RFC-023 D.23.2. The unit this derivation used for the risk. */
+  readonly riskUnit: RiskUnit;
 }
 
 function priceUnitsPerDisplayUnit(asset: AssetSpec): number {
@@ -97,7 +139,10 @@ function convertDistance(
  * for Method A — see the two doc comments below); Method B is the same
  * doctrine applied to a single distance value instead of an entry/SL pair.
  */
-export function deriveLots(state: LotajeState): LotajeDerived {
+export function deriveLots(
+  state: LotajeState,
+  account: AccountSizing = DEFAULT_ACCOUNT_SIZING,
+): LotajeDerived {
   const balance = parseDecimal(state.balanceText);
   const riskPct = parseDecimal(state.riskPctText);
   const symbol = state.symbolText.trim();
@@ -107,7 +152,15 @@ export function deriveLots(state: LotajeState): LotajeDerived {
   // delegations to the same function, so calling them separately here would
   // just repeat the same lookup twice for no benefit.
   const resolved = resolveAsset(symbol);
-  const contractSize = resolved.contractSize;
+  // RFC-023 D.23.1: with a broker AND a symbol the contract and the minimum lot
+  // come from that broker's sheet (same kernel package); without a symbol the
+  // broker is ignored entirely.
+  const broker = symbol !== '' ? account.broker : null;
+  const spec = broker !== null ? brokerSpec(broker, resolved.symbol) : null;
+  const contractSize = spec !== null ? spec.contractSize : resolved.contractSize;
+  const volumeMin = spec !== null ? spec.volumeMin : 0.01;
+  const brokerSymbol = broker !== null ? toBrokerSymbol(broker, resolved.symbol) : null;
+  const isUsd = account.riskUnit === 'usd';
   const pipSize = resolved.pipSize;
   const displayUnitSize = priceUnitsPerDisplayUnit(resolved);
   const unitLabel: 'pts' | 'pips' = pipSize !== null ? 'pips' : 'pts';
@@ -120,10 +173,14 @@ export function deriveLots(state: LotajeState): LotajeDerived {
       ? convertDistance(parseDecimal(state.distanceText), displayUnitSize, 'display-to-price')
       : priceDistance(entry, sl);
 
-  const requestedRiskUsd = riskUsdFor(balance, riskPct);
+  const requestedRiskUsd = isUsd ? parseDecimal(account.riskUsdText) : riskUsdFor(balance, riskPct);
 
   let lots: number;
-  if (state.method === 'distance') {
+  if (isUsd) {
+    // D.23.3: a fixed USD risk sizes straight from the distance, in both
+    // methods (`distance` is already `priceDistance(entry, sl)` in method A).
+    lots = requestedRiskUsd > 0 ? lotsForRiskDistance(requestedRiskUsd, distance, contractSize) : 0;
+  } else if (state.method === 'distance') {
     // `lotsForRiskDistance` does NOT itself guard `balance>0`/`riskPct>0` —
     // only `lotsForRisk` does (see position-sizing.ts: a negative balance
     // times a negative risk % yields a POSITIVE riskUsd, which would turn a
@@ -145,6 +202,11 @@ export function deriveLots(state: LotajeState): LotajeDerived {
   // contractSize` internally; feeding it `(distance, 0)` reuses that exact
   // kernel arithmetic for a value we already have as a magnitude, without
   // inventing a second formula in this module.
+  // D.23.4: the kernel floors at 0.01 (K-D3); the broker's own minimum is the
+  // host's check. Never round down; the warning below reports the real risk.
+  if (spec !== null && lots > 0 && lots < spec.volumeMin) lots = spec.volumeMin;
+  // D.23.1: no sheet for this asset at this broker — fail closed, no figure.
+  if (broker !== null && spec === null) lots = 0;
   const actualRiskUsd = riskForLots(lots, distance, 0, contractSize);
 
   const positiveQuestion =
@@ -161,8 +223,13 @@ export function deriveLots(state: LotajeState): LotajeDerived {
    * `distance` itself to be finite-and-positive.
    */
   let invalidReason: string | null = null;
-  if (distance === 0) {
+  if (broker !== null && spec === null) {
+    // D.23.1: fail closed — no sheet for this asset at this broker.
+    invalidReason = msgNoBrokerData(calculatorBrokerLabel(broker), resolved.symbol);
+  } else if (distance === 0) {
     invalidReason = MSG_SL_EQUALS_ENTRY;
+  } else if (isUsd) {
+    if (!(requestedRiskUsd > 0) || !positiveQuestion) invalidReason = MSG_NON_POSITIVE;
   } else if (!(balance > 0) || !(riskPct > 0) || !positiveQuestion) {
     invalidReason = MSG_NON_POSITIVE;
   }
@@ -178,8 +245,10 @@ export function deriveLots(state: LotajeState): LotajeDerived {
   if (invalidReason === null && requestedRiskUsd > 0) {
     const diff = Math.abs(actualRiskUsd - requestedRiskUsd) / requestedRiskUsd;
     if (diff > 0.01) {
-      const atFloor = lots === 0.01 && actualRiskUsd > requestedRiskUsd;
-      const cause = atFloor ? 'El mínimo de 0.01 lotes' : 'El redondeo al paso de 0.01 lotes';
+      const atFloor = lots === volumeMin && actualRiskUsd > requestedRiskUsd;
+      const cause = atFloor
+        ? `El mínimo de ${volumeMin.toFixed(2)} lotes`
+        : 'El redondeo al paso de 0.01 lotes';
       const direction = actualRiskUsd > requestedRiskUsd ? 'por encima de' : 'por debajo de';
       minLotWarning = `${cause} arriesga $${actualRiskUsd.toFixed(2)}, ${direction} los $${requestedRiskUsd.toFixed(2)} solicitados.`;
     }
@@ -200,6 +269,10 @@ export function deriveLots(state: LotajeState): LotajeDerived {
     actualRiskUsd,
     invalidReason,
     minLotWarning,
+    broker,
+    brokerSymbol,
+    volumeMin,
+    riskUnit: account.riskUnit,
   };
 }
 

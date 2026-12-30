@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Calculadora, editor de cuentas, 872 px</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#000}
+*{box-sizing:border-box}
+.lbl{font-size:11px;font-weight:500;color:#8a8d98;margin:0}
+.fld{height:32px;width:100%;background:#000;border:1px solid #666975;border-radius:6px;color:#d1d4dc;font:500 13px Inter,sans-serif;font-variant-numeric:tabular-nums;padding:0 8px;min-width:0}
+.sel{appearance:none;-webkit-appearance:none;padding-right:28px;cursor:pointer}
+.btn{height:32px;display:inline-flex;align-items:center;gap:6px;padding:0 12px;border-radius:6px;border:1px solid #666975;background:transparent;color:#d1d4dc;font:500 12px Inter,sans-serif;cursor:pointer;white-space:nowrap}
+.ib{width:28px;height:28px;display:inline-flex;align-items:center;justify-content:center;border-radius:6px;border:0;background:transparent;color:#8a8d98;cursor:pointer}
+.seg{display:inline-flex;border:1px solid #666975;border-radius:6px;overflow:hidden;height:32px;flex:none}
+.seg label{display:flex;align-items:center;justify-content:center;min-width:28px;padding:0 8px;font:500 12px Inter,sans-serif;color:#8a8d98;cursor:pointer}
+.seg label:has(input:checked){background:#2962ff;color:#fff;font-weight:600}
+.seg input{position:absolute;opacity:0;width:1px;height:1px}
+.cb{display:inline-flex;align-items:center;justify-content:center;min-width:24px;min-height:24px;cursor:pointer}
+.cb input{width:16px;height:16px;margin:0;accent-color:#2962ff;cursor:pointer}
+.n{font-variant-numeric:tabular-nums}
+.k10{font-weight:600;color:#fff;border:1px solid #d1d4dc;border-radius:4px;padding:0 4px}
+.t{width:100%;border-collapse:separate;border-spacing:0;overflow:clip}
+.t th,.t td{padding:8px 6px;vertical-align:top;border-bottom:1px solid #1c1c1c;text-align:left}
+.t th{font-size:11px;font-weight:500;color:#8a8d98;padding-top:0;border-bottom-color:#2a2a2a}
+.t tbody tr:last-child td{border-bottom:0}
+</style>
+</helmet>
+<div style="width: 872px; min-height: 760px; background: #0a0a0a; color: #d1d4dc; font: 400 13px/1.5 Inter, system-ui, sans-serif; padding: 24px; display: flex; flex-direction: column; gap: 16px">
+  <section aria-label="Contexto" style="display: flex; align-items: center; gap: 16px">
+    <button class="fld" type="button" style="width: auto; display: inline-flex; align-items: center; gap: 8px; cursor: pointer; padding: 0 10px">
+      <span aria-hidden="true" style="font: 600 10px Inter, sans-serif; color: #7fa0ff; background: #2962ff22; border-radius: 4px; padding: 1px 4px">30</span>
+      <span style="color: #fff; font-weight: 600">US30</span>
+      <span style="color: #8a8d98; font-size: 12px">US Wall Street 30</span>
+    </button>
+    <p style="margin: 0; color: #fff; font-weight: 500">Editar cuentas</p>
+    <button class="btn" type="button" style="margin-left: auto; color: #fff; background: #2962ff; border-color: #2962ff">Listo</button>
+  </section>
+
+  <section aria-label="Cuentas" style="background: #050505; border: 1px solid #262626; border-radius: 10px; padding: 14px; display: flex; flex-direction: column; gap: 12px">
+    <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px">
+      <div style="display: flex; align-items: center; gap: 10px">
+        <span class="lbl" id="modo">Riesgo</span>
+        <div class="seg" role="radiogroup" aria-labelledby="modo">
+          <label><input type="radio" name="mo">Mismo para todas</label>
+          <label><input type="radio" name="mo" checked="checked">Por cuenta</label>
+        </div>
+      </div>
+      <p role="status" aria-live="polite" class="n" style="margin: 0; font-size: 12px; color: #8a8d98"><span style="color: #fff; font-weight: 600">4 de 5 activas</span> · Riesgo total <span style="color: #fff; font-weight: 600">$2245.50</span></p>
+    </div>
+
+    <table class="t">
+      <thead>
+        <tr>
+          <th scope="col" style="width: 9%"><label class="cb" style="justify-content: flex-start; gap: 6px; color: #d1d4dc; font-size: 11px; font-weight: 500"><input type="checkbox" ref="{{ setMixed }}" aria-label="Incluir todas las cuentas">Incluir</label></th>
+          <th scope="col" style="width: 20%; vertical-align: bottom">Cuenta</th>
+          <th scope="col" style="width: 24%; vertical-align: bottom">Broker</th>
+          <th scope="col" style="width: 13%; vertical-align: bottom; text-align: right">Tamaño · USD</th>
+          <th scope="col" style="width: 17%; vertical-align: bottom">Riesgo</th>
+          <th scope="col" style="width: 12%; vertical-align: bottom; text-align: right">Riesgo · $</th>
+          <th scope="col" style="width: 5%"><span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Quitar</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><label class="cb" style="margin-top: 4px"><input type="checkbox" checked="checked" aria-label="Incluir FTMO 100k"></label></td>
+          <td><input class="fld" value="FTMO 100k" aria-label="Nombre de la cuenta 1"></td>
+          <td>
+            <span style="position: relative; display: block"><select class="fld sel" aria-label="Broker de FTMO 100k"><option>Sin broker</option><option>The5ers · US30</option><option selected="selected">FTMO · US30.cash</option><option>FundedNext · US30</option><option>Audacity · DJ30</option><option>Exness · US30m</option></select><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#8a8d98" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="position: absolute; right: 8px; top: 9px; pointer-events: none"><path d="M6 9l6 6 6-6"></path></svg></span>
+          </td>
+          <td><input class="fld n" value="100000" aria-label="Tamaño de FTMO 100k" style="text-align: right"></td>
+          <td><div style="display: flex; gap: 4px"><input class="fld n" value="1" aria-label="Riesgo de FTMO 100k" style="text-align: right"><div class="seg" role="radiogroup" aria-label="Unidad del riesgo de FTMO 100k"><label><input type="radio" name="u1" checked="checked">%</label><label><input type="radio" name="u1">$</label></div></div></td>
+          <td class="n" style="text-align: right; padding-top: 14px">$1000.00</td>
+          <td><button class="ib" type="button" aria-label="Quitar FTMO 100k" style="margin-top: 2px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></td>
+        </tr>
+        <tr>
+          <td><label class="cb" style="margin-top: 4px"><input type="checkbox" checked="checked" aria-label="Incluir FundedNext 100k"></label></td>
+          <td><input class="fld" value="FundedNext 100k" aria-label="Nombre de la cuenta 2"></td>
+          <td>
+            <span style="position: relative; display: block"><select class="fld sel" aria-label="Broker de FundedNext 100k"><option>Sin broker</option><option>The5ers · US30</option><option>FTMO · US30.cash</option><option selected="selected">FundedNext · US30</option><option>Audacity · DJ30</option><option>Exness · US30m</option></select><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#8a8d98" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="position: absolute; right: 8px; top: 9px; pointer-events: none"><path d="M6 9l6 6 6-6"></path></svg></span>
+          </td>
+          <td><input class="fld n" value="100000" aria-label="Tamaño de FundedNext 100k" style="text-align: right"></td>
+          <td><div style="display: flex; gap: 4px"><input class="fld n" value="0.5" aria-label="Riesgo de FundedNext 100k" style="text-align: right"><div class="seg" role="radiogroup" aria-label="Unidad del riesgo de FundedNext 100k"><label><input type="radio" name="u2" checked="checked">%</label><label><input type="radio" name="u2">$</label></div></div></td>
+          <td class="n" style="text-align: right; padding-top: 14px">$500.00</td>
+          <td><button class="ib" type="button" aria-label="Quitar FundedNext 100k" style="margin-top: 2px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></td>
+        </tr>
+        <tr>
+          <td><label class="cb" style="margin-top: 4px"><input type="checkbox" checked="checked" aria-label="Incluir The5ers 60k"></label></td>
+          <td><input class="fld" value="The5ers 60k" aria-label="Nombre de la cuenta 3"></td>
+          <td>
+            <span style="position: relative; display: block"><select class="fld sel" aria-label="Broker de The5ers 60k"><option>Sin broker</option><option selected="selected">The5ers · US30</option><option>FTMO · US30.cash</option><option>FundedNext · US30</option><option>Audacity · DJ30</option><option>Exness · US30m</option></select><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#8a8d98" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="position: absolute; right: 8px; top: 9px; pointer-events: none"><path d="M6 9l6 6 6-6"></path></svg></span>
+          </td>
+          <td><input class="fld n" value="60000" aria-label="Tamaño de The5ers 60k" style="text-align: right"></td>
+          <td><div style="display: flex; gap: 4px"><input class="fld n" value="1" aria-label="Riesgo de The5ers 60k" style="text-align: right"><div class="seg" role="radiogroup" aria-label="Unidad del riesgo de The5ers 60k"><label><input type="radio" name="u3" checked="checked">%</label><label><input type="radio" name="u3">$</label></div></div></td>
+          <td class="n" style="text-align: right; padding-top: 14px">$600.00</td>
+          <td><button class="ib" type="button" aria-label="Quitar The5ers 60k" style="margin-top: 2px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></td>
+        </tr>
+        <tr>
+          <td><label class="cb" style="margin-top: 4px"><input type="checkbox" aria-label="Incluir Audacity 25k"></label></td>
+          <td><input class="fld" value="Audacity 25k" aria-label="Nombre de la cuenta 4" style="color: #fff"></td>
+          <td>
+            <span style="position: relative; display: block"><select class="fld sel" aria-label="Broker de Audacity 25k" style="color: #8a8d98"><option>Sin broker</option><option>The5ers · US30</option><option>FTMO · US30.cash</option><option>FundedNext · US30</option><option selected="selected">Audacity · DJ30</option><option>Exness · US30m</option></select><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#8a8d98" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="position: absolute; right: 8px; top: 9px; pointer-events: none"><path d="M6 9l6 6 6-6"></path></svg></span>
+          </td>
+          <td><input class="fld n" value="25000" aria-label="Tamaño de Audacity 25k" style="text-align: right; color: #8a8d98"></td>
+          <td><div style="display: flex; gap: 4px"><input class="fld n" value="1" aria-label="Riesgo de Audacity 25k" style="text-align: right; color: #8a8d98"><div class="seg" role="radiogroup" aria-label="Unidad del riesgo de Audacity 25k"><label><input type="radio" name="u4" checked="checked">%</label><label><input type="radio" name="u4">$</label></div></div></td>
+          <td style="text-align: right; padding-top: 14px; color: #fff; font-weight: 500">Excluida</td>
+          <td><button class="ib" type="button" aria-label="Quitar Audacity 25k" style="margin-top: 2px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></td>
+        </tr>
+        <tr>
+          <td><label class="cb" style="margin-top: 4px"><input type="checkbox" checked="checked" aria-label="Incluir Exness personal"></label></td>
+          <td><input class="fld" value="Exness personal" aria-label="Nombre de la cuenta 5"></td>
+          <td>
+            <span style="position: relative; display: block"><select class="fld sel" aria-label="Broker de Exness personal"><option>Sin broker</option><option>The5ers · US30</option><option>FTMO · US30.cash</option><option>FundedNext · US30</option><option>Audacity · DJ30</option><option selected="selected">Exness · US30m</option></select><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#8a8d98" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="position: absolute; right: 8px; top: 9px; pointer-events: none"><path d="M6 9l6 6 6-6"></path></svg></span>
+          </td>
+          <td><input class="fld n" value="3000" aria-label="Tamaño de Exness personal" style="text-align: right"></td>
+          <td><div style="display: flex; gap: 4px"><input class="fld n" value="150" aria-label="Riesgo de Exness personal" style="text-align: right"><div class="seg" role="radiogroup" aria-label="Unidad del riesgo de Exness personal"><label><input type="radio" name="u5">%</label><label><input type="radio" name="u5" checked="checked">$</label></div></div></td>
+          <td class="n" style="text-align: right; padding-top: 14px">$150.00</td>
+          <td><button class="ib" type="button" aria-label="Quitar Exness personal" style="margin-top: 2px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div style="display: flex; align-items: center; justify-content: space-between">
+      <button type="button" class="btn" style="border-style: dashed">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>
+        Agregar cuenta
+      </button>
+      <span class="lbl">5 de 8 cuentas</span>
+    </div>
+  </section>
+
+  <section aria-label="La pregunta" style="display: flex; align-items: center; gap: 12px">
+    <label for="d3" style="width: 120px">Distancia del stop</label>
+    <span style="position: relative; display: block; width: 200px">
+      <input id="d3" class="fld n" value="150" inputmode="decimal" style="font-size: 15px; font-weight: 600; color: #fff; padding: 0 40px 0 10px">
+      <span aria-hidden="true" style="position: absolute; right: 10px; top: 8px; font-size: 11px; color: #8a8d98">pts</span>
+    </span>
+    <p style="margin: 0 0 0 auto; font-size: 12px; color: #8a8d98">La respuesta sigue debajo, igual que en reposo.</p>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":872,"height":760}}'>
+class Component extends DCLogic {
+renderVals() {
+return { setMixed: (el) => { if (el) el.indeterminate = true; } };
+}
+}
+</script>
+</body>
+</html>
