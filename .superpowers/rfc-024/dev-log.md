@@ -264,3 +264,34 @@ then publish. That trial is the only real-iPhone evidence for D.24.10; this chan
 - Deviation from the release playbook: the ROADMAP rows ship inside the release itself, not in a later docs PR, so `main`
   is deployed once.
 - Gates: tsc 0/0, lint 0, format 0, build 0 (initial 684.68 kB, unchanged), ng test 227 files / 3200 exit 0.
+
+## D.24.12 — «Editar cuentas» on a phone, broker names, one scroll (2026-12-30, branch `feature/rfc-024-editar-rapido-celular`)
+
+Owner, after using production on their iPhone: the page sometimes gets stuck with a black area, and «Editar» should be a
+quick window without the stop distance or the lots, with accounts named after their broker. Approved option A of section 17
+of the design canvas, plus the scroll fix, with tests.
+
+**Cause of the black area** (reproduced on an iPhone 16 simulator, Safari). With the editor open, its visually hidden labels
+(absolute, no positioned ancestor) stretched the document to 1672 px over 695 visible, so the page scrolled past its content.
+And the shell was `100vh` (735) with 695 visible: two nested scrolls that took turns.
+
+- `.lotaje-page` is `position: relative`; the shell is `100dvh`. Up to 760 px the document scrolls, the bar is sticky, and
+  pages read their height from `--page-height`. The breakpoint is the bar's own: at 900 px `/sesiones` widened to 733 px,
+  because its header buttons already overflow a phone.
+- A page starts at the top through the outlet's `activate`. `withInMemoryScrolling` did the same for 4.07 kB of initial bundle.
+- `accounts-sheet-view.ts`: native `<dialog>` + `showModal` (the calculator's container would trap a fixed box). Same
+  controls and callbacks as the table: `buildAccountControls`, `resetPrimaryFields` and `buildAccountsFoot` were taken out of
+  `accounts-view.ts`, so both editors share them. Chosen by `(hover: none)` and a side under 600 px; that choice is part of
+  the section's rebuild key.
+- `chooseBroker` / `nameForBroker` in the model; the page editor, the single account and the pencil's form use them.
+- The simulator found what tests could not: the keyboard covered the last account, and iOS sometimes slides the page as well.
+  `fitAccountsSheet` keeps the dialog on `visualViewport`.
+- Enter in the window only closes the keyboard: elsewhere it copies a lot, and here none is on screen.
+- Tests: `accounts-model.broker-name.spec.ts`, `lotaje-view.phone-editor.spec.ts`, `app.scroll.spec.ts`. No pre-existing spec
+  changed. Seven behaviours were broken on purpose, one at a time; the tests caught all seven. The single scroll itself is
+  layout: no automated test covers it.
+- Checked on the simulator with the real app and a fake signed-in user: 1, 2 and 8 accounts, both risk modes, add, remove,
+  keyboard on the last of 2, the fourth of 8 and the last of 8, landscape, menu while scrolled. In Chromium: 320 × 568.
+  Not checked on a real iPhone.
+- Seen, not touched: at 393 px the «Sesiones» header buttons and the chart workspace overflow the screen.
+- No independent audit.

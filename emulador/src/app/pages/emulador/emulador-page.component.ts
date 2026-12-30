@@ -56,7 +56,7 @@ import { settingsFeature } from '../../state/settings/settings.reducer';
     `
       :host {
         display: block;
-        height: 100%;
+        height: var(--page-height, 100%);
       }
       .layout {
         display: flex;
