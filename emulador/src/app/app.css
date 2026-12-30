@@ -1,7 +1,10 @@
+/* The shell is exactly the window and each page scrolls inside it; on phones the document scrolls
+   (end of this file). `dvh`: on iOS `100vh` also counts the strip under Safari's bar. */
 .shell {
+  --page-height: 100%; /* for a page that fills the screen */
   display: flex;
   flex-direction: column;
-  height: 100vh;
+  height: 100dvh;
 }
 
 .nav {
@@ -275,5 +278,27 @@
     display: inline-flex;
     align-items: center;
     min-height: 44px;
+  }
+}
+
+/* ---- Phones: ONE scroll, the document's, under a bar that stays ----
+   With the pages scrolling inside the shell, iPhone Safari also dragged the shell itself: at the
+   end of a list the whole app slid off the screen, leaving a black page that seemed stuck, and
+   the last field stayed under the keyboard. The shell grows with its page here, so the pages'
+   `height: 100%` resolves to `auto` and they have nothing left to scroll. */
+@media (max-width: 760px) {
+  .shell {
+    --page-height: calc(100dvh - 52px);
+    height: auto;
+    min-height: 100dvh;
+  }
+  .nav {
+    position: sticky;
+    top: 0;
+    z-index: 70; /* over a page's own layers, under the modals */
+    flex: none;
+  }
+  .content {
+    flex: 1 0 auto;
   }
 }

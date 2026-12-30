@@ -64,6 +64,11 @@ export class App {
       });
   }
 
+  /** On phones the whole document scrolls (app.css): a page must not open where the last was left. */
+  scrollToTop(): void {
+    document.documentElement.scrollTop = 0;
+  }
+
   togglePanel(panel: NavPanel): void {
     this.openPanel.update((open) => (open === panel ? null : panel));
   }
