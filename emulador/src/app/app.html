@@ -1,5 +1,5 @@
 <div class="shell">
-  <nav class="nav">
+  <nav class="nav" aria-label="Principal">
     <span class="brand">
       <svg
         width="16"
@@ -16,29 +16,90 @@
       </svg>
       Emulador
     </span>
-    <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">
-      Emulador
-    </a>
-    <a routerLink="/mercados" routerLinkActive="active">Mercados</a>
-    <a routerLink="/sesiones" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">
-      Sesiones
-    </a>
-    <a routerLink="/sesiones/crear" routerLinkActive="active">Nueva sesión</a>
-    <a routerLink="/calculadora" routerLinkActive="active">Calculadora</a>
+    <button
+      #sectionsButton
+      type="button"
+      class="sections-btn"
+      aria-controls="nav-sections"
+      [attr.aria-label]="'Secciones: ' + currentLabel()"
+      [attr.aria-expanded]="openPanel() === 'sections'"
+      (click)="togglePanel('sections')"
+    >
+      <svg
+        class="sections-btn-mark"
+        width="18"
+        height="18"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
+        <polyline points="22 7 13.5 15.5 8.5 10.5 2 17"></polyline>
+        <polyline points="16 7 22 7 22 13"></polyline>
+      </svg>
+      {{ currentLabel() }}
+      <svg
+        class="sections-btn-chevron"
+        width="14"
+        height="14"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2.5"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
+        <polyline points="6 9 12 15 18 9"></polyline>
+      </svg>
+    </button>
+    <div id="nav-sections" class="sections" [class.open]="openPanel() === 'sections'">
+      @for (section of sections; track section.path) {
+        <a
+          [routerLink]="section.path"
+          [class.active]="section === currentSection()"
+          [attr.aria-current]="section === currentSection() ? 'page' : null"
+          (click)="closePanel()"
+        >
+          <svg
+            class="section-icon"
+            width="20"
+            height="20"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path [attr.d]="section.icon"></path>
+          </svg>
+          {{ section.label }}
+        </a>
+      }
+    </div>
 
     <span class="spacer"></span>
 
     @if (user(); as u) {
       <div class="user-menu">
         <button
+          #accountButton
+          type="button"
           class="user-btn"
-          (click)="menuOpen.set(!menuOpen())"
+          (click)="togglePanel('account')"
           aria-haspopup="menu"
-          [attr.aria-expanded]="menuOpen()"
+          [attr.aria-label]="'Cuenta: ' + u.email"
+          [attr.aria-expanded]="openPanel() === 'account'"
         >
           <span class="avatar" aria-hidden="true">{{ u.email.charAt(0).toUpperCase() }}</span>
-          {{ u.email }}
+          <span class="user-email">{{ u.email }}</span>
           <svg
+            class="user-chevron"
             width="10"
             height="10"
             viewBox="0 0 24 24"
@@ -52,9 +113,28 @@
             <polyline points="6 9 12 15 18 9"></polyline>
           </svg>
         </button>
-        @if (menuOpen()) {
-          <div class="menu" role="menu">
-            <button role="menuitem" (click)="logout()">Cerrar sesión</button>
+        @if (openPanel() === 'account') {
+          <div class="menu">
+            <div class="menu-email">{{ u.email }}</div>
+            <div role="menu" aria-label="Cuenta">
+              <button type="button" role="menuitem" (click)="logout()">
+                <svg
+                  class="menu-icon"
+                  width="20"
+                  height="20"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"></path>
+                </svg>
+                Cerrar sesión
+              </button>
+            </div>
           </div>
         }
       </div>
