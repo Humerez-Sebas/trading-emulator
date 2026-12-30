@@ -295,3 +295,9 @@ And the shell was `100vh` (735) with 695 visible: two nested scrolls that took t
   Not checked on a real iPhone.
 - Seen, not touched: at 393 px the «Sesiones» header buttons and the chart workspace overflow the screen.
 - No independent audit.
+
+### Release of D.24.12 (2026-12-30)
+
+- PR #89 merged to `develop` (`ebb2b38`) after the owner tried its preview; release PR #90 merged to `main` (`082a813`), same tree.
+- Gates on `ebb2b38`: tsc 0/0, lint 0, format 0, build 0 (initial 685.05 kB), ng test 230 files / 3242 exit 0.
+- The status rows of the RFC and `ROADMAP.md` ship with the back-merge, so `main` gets them in the next release.
