@@ -2,14 +2,14 @@
 
 | Campo | Valor |
 | :--- | :--- |
-| **Estado** | **EN CURSO (2026-12-19)** — rama `feature/ui-mockups-calculadora` → `develop` (nació apilada sobre RFC-023; el PR #77 entró en `develop` el 2026-12-20 y la rama ya incluye `develop` @ `73b1975`). Bitácora: `.superpowers/rfc-024/dev-log.md`. |
+| **Estado** | **ENTREGADA** — en `develop` con el PR #81 (2026-12-20), más D.24.9 y D.24.10 (PR #84) y D.24.11 (2026-12-30); publicada en `main` con el PR #86. Bitácora: `.superpowers/rfc-024/dev-log.md`. |
 | **Fecha** | 2026-12-19 |
 | **Bloque** | Producto — fuera de la secuencia Mastery Block |
 | **Documentos Rectores** | [PHILOSOPHY.md](../../engineering/PHILOSOPHY.md), [RFC-022](./022-calculadora-multicuenta.md), [RFC-023](./023-broker-por-cuenta-y-riesgo-usd.md), [DESIGN_SYSTEM.md](../../../DESIGN_SYSTEM.md) |
 | **Modifica** | RFC-022 D.22.4, D.22.7 y D.22.8; RFC-023 D.23.6 y D.23.7 (solo presentación; ningún cálculo cambia) |
 | **Especificación** | `.superpowers/rfc-024/brief.md` (especificación del owner, traducción a tokens y reparto en tareas) |
 | **Mockups** | `.superpowers/rfc-024/mockups-duet/` (hechos en Claude Duet a partir de la investigación de patrones) |
-| **Decisiones** | D.24.1 – D.24.10 |
+| **Decisiones** | D.24.1 – D.24.11 |
 
 ---
 
@@ -158,18 +158,29 @@ con el celular en horizontal, la mini no cambia.
 Además, por debajo de 560 px con varias cuentas, el activo, el estado y «Editar» comparten una fila de 44 px,
 sin tarjeta propia. «Activo» y «cuentas» dejan de verse, pero siguen en los nombres accesibles.
 
+### D.24.11 — Cambiar el activo desde la mini en el celular
+
+*Pedido del owner (2026-12-30), tras probarla en su iPhone.* La mini muestra el activo como texto porque
+en la computadora la página está al lado (RFC-022 D.22.8). En el celular la mini es una pestaña que tapa la
+página, y cambiar de activo obligaba a cerrarla.
+
+En pantallas táctiles, el activo de la cabecera es ahora el mismo selector de la página: los mismos activos,
+teclas y nombre accesible. Elegir uno recalcula todos los lotes, conserva la distancia y se guarda; al cerrar
+la mini, la página lo recibe. Abrir la lista descarta un cambio de riesgo sin guardar, como cualquier toque
+fuera del panel. Sin activo elegido, la mini dice «Elige un activo arriba». En la computadora no cambia nada.
+
 ## 4. Barrido de decisiones congeladas
 
 | Decisión | Qué dice hoy | Con RFC-024 |
 | :--- | :--- | :--- |
 | RFC-022 D.22.4 | Respuesta sin encabezados; editor como lista con encabezado decorativo; pie «N cuentas» | Enmendada por D.24.4 y D.24.5 |
 | RFC-022 D.22.7 | Cada fila copia su cifra; la cifra es el botón | Enmendada en la página: la cifra queda fuera del botón «Copiar» (D.24.4), pero un clic en cualquier parte de la fila copia, igual que en la mini (pedido del owner, 2026-12-20). El botón sigue siendo el único control de la fila que copia (D.24.9 agrega los iconos de edición). Payload, atajos y nombres accesibles se mantienen. En la mini, la fila entera sigue siendo el botón, con el icono del riesgo aparte |
-| RFC-022 D.22.8 | Mini: nombre · riesgo · lote; tres densidades; sin textos de atajos | Enmendada por D.24.6; densidades y «sin textos de atajos» se mantienen. En la lista compacta, una cuenta con broker ya no muestra su riesgo en dólares. Los ajustes de «Riesgo común» de la mini pasan al panel inferior (D.24.9); los tamaños se siguen cambiando solo en la página |
+| RFC-022 D.22.8 | Mini: nombre · riesgo · lote; tres densidades; sin textos de atajos | Enmendada por D.24.6; densidades y «sin textos de atajos» se mantienen. En la lista compacta, una cuenta con broker ya no muestra su riesgo en dólares. Los ajustes de «Riesgo común» de la mini pasan al panel inferior (D.24.9); los tamaños se siguen cambiando solo en la página. En el celular, el activo se elige también en la mini (D.24.11) |
 | RFC-023 D.23.6 | Broker en una línea suelta bajo el selector; respuesta «Broker · símbolo» solo con broker | Enmendada por D.24.4 y D.24.5 |
 | RFC-023 D.23.7 | `<select>` nativo, sin listbox propio | Se mantiene; `appearance: base-select` es el mismo `<select>` |
 | RFC-022 D.22.9, RFC-023 D.23.8 | Fuera de alcance | Sin cambios; tampoco hay conversor de puntos MT5 |
 
 ## 5. Fuera de alcance
 
-El cambio global de `--text-muted` y cualquier token nuevo; el selector de activo (los mockups lo
+El cambio global de `--text-muted` y cualquier token nuevo; el rediseño del selector de activo (los mockups lo
 incluyen, pero la especificación no lo pide); el kernel.

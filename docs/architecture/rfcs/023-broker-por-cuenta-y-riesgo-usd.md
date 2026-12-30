@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 | :--- | :--- |
-| **Estado** | **EN CURSO (2026-12-18)** — rama `feature/rfc-023-broker-y-riesgo-usd` → `develop`. Bitácora del run: `.superpowers/rfc-023/dev-log.md`. |
+| **Estado** | **ENTREGADA** — en `develop` con el PR #77 (2026-12-20); publicada en `main` con el PR #86 (2026-12-30). Bitácora del run: `.superpowers/rfc-023/dev-log.md`. |
 | **Fecha** | 2026-12-18 |
 | **Bloque** | Producto — fuera de la secuencia Mastery Block |
 | **Documentos Rectores** | [PHILOSOPHY.md](../../engineering/PHILOSOPHY.md), [RFC-020](./020-lotaje-position-sizer.md) §7.1, [RFC-021](./021-extraccion-sizing-kernel.md), [RFC-022](./022-calculadora-multicuenta.md), [DESIGN_SYSTEM.md](../../../DESIGN_SYSTEM.md), kernel `docs/DECISIONS.md` (K-D3, K-D4) |

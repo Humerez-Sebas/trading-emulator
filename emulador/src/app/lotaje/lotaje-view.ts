@@ -41,7 +41,7 @@
  * window is (RFC-022 D.22.8 amendment of 2026-12-05, proposal C):
  *
  *   - the header: «Abrir mini calculadora» (page) or the asset as TEXT plus the
- *     risk-settings and close pair (companion — the asset is chosen on the page);
+ *     risk-settings and close pair (companion — the asset is chosen on the page, or here on a phone);
  *   - the question: the page offers Distancia/Precios, the companion only the
  *     distance field (a carried Precios state is converted on mount, through the
  *     same `switchMethod` + `transitionState` path, and persisted once);
@@ -200,8 +200,9 @@ const COPY_FEEDBACK_DURATION_MS = 1200;
 const COPY_FAILURE = 'No se pudo copiar — selecciona y copia';
 const RESULT_NOTE = 'Valor aproximado. Verifica siempre antes de operar.';
 const RESULT_HINT = 'Con los parámetros actuales, puedes operar el siguiente tamaño.';
-/** Companion only: it cannot choose the asset, so it says where that happens. */
+/** Companion only: it says where the asset is chosen, the page or (on a phone) its own header. */
 const COMPANION_NO_ASSET_NOTICE = 'Elige el activo en la página.';
+const COMPANION_PICK_ASSET_NOTICE = 'Elige un activo arriba.';
 /** The companion's empty-stop state (F6-5): says what to type, not the page's «entrada» message. */
 const COMPANION_NO_STOP_NOTICE = 'Escribe la distancia del stop para ver el lote de cada cuenta.';
 const COMPANION_NO_ASSET_LABEL = 'Sin activo';
@@ -215,8 +216,8 @@ type ZoneQuestionFields =
 interface Refs {
   header: HTMLElement;
   // Zone 1 — structure never changes; fields are synced in place. The selector
-  // (trigger, menu, options) exists on the page only: the companion shows the
-  // asset as text and never offers a way to change it.
+  // (trigger, menu, options) exists on the page and in the mini on a phone; the
+  // companion of a computer shows the asset as text (`buildHeaderAsset`).
   assetTrigger: HTMLButtonElement | null;
   assetMenu: HTMLElement | null;
   assetOptions: readonly HTMLButtonElement[];
@@ -1036,7 +1037,7 @@ function quickEditIsStale(): boolean {
  * editor and the keyboard waits for a tap on the number.
  */
 function focusQuickEditor(editor: QuickEditorRefs): void {
-  const touch = currentDoc?.defaultView?.matchMedia?.('(hover: none)').matches === true;
+  const touch = currentDoc !== null && isTouchScreen(currentDoc);
   const field = editor.nameInput ?? editor.riskInput;
   if (touch || !field) editor.root.focus({ preventScroll: true });
   else field.focus();
@@ -1558,40 +1559,68 @@ function isCompanionDocument(doc: Document): boolean {
   return doc.documentElement.hasAttribute('data-lotaje-companion');
 }
 
+function isTouchScreen(doc: Document): boolean {
+  return doc.defaultView?.matchMedia?.('(hover: none)').matches === true;
+}
+
+type AssetPieces = Pick<
+  Refs,
+  'assetTrigger' | 'assetMenu' | 'assetOptions' | 'symbolValue' | 'symbolMark' | 'symbolBadge'
+>;
+
 /**
- * The companion's asset, as text: the same mark, ticker and provenance badge the
- * page's selector trigger shows, minus the control (the asset is chosen on the
- * page). Synced by `render` like the trigger's own pieces were.
+ * The companion's asset. On a computer it is text: the same mark, ticker and provenance badge the
+ * page's selector trigger shows, minus the control (the page is beside it). On a phone the mini is
+ * a tab of its own that covers the page, so it carries the page's selector (D.24.11). Synced by
+ * `render` either way.
  */
 function buildHeaderAsset(
   doc: Document,
   state: LotajeState,
   derived: LotajeDerived,
-): { root: HTMLElement } & Pick<
-  Refs,
-  'symbolValue' | 'symbolMark' | 'symbolBadge' | 'headerCount'
-> {
+): { root: HTMLElement } & AssetPieces & Pick<Refs, 'headerCount'> {
   const canonicalSymbol = canonicalSymbolOf(state);
   const root = doc.createElement('div');
   root.className = 'lotaje-header-asset';
-  const symbolMark = buildAssetMark(doc, canonicalSymbol);
-  const symbolValue = doc.createElement('span');
-  symbolValue.className = 'lotaje-symbol-value';
-  const symbolBadge = doc.createElement('span');
-  symbolBadge.className = 'lotaje-symbol-badge';
-  symbolBadge.textContent = 'heurística';
-  symbolBadge.hidden = !derived.isHeuristic;
-  syncCompanionSymbol(symbolValue, canonicalSymbol);
+  let pieces: AssetPieces;
+  if (isTouchScreen(doc)) {
+    const { root: select, ...parts } = buildAssetSelect(doc, state, derived);
+    // The selector's name starts with this label; the page shows it, the mini has no room.
+    const label = doc.createElement('span');
+    label.id = 'lotaje-asset-label';
+    label.textContent = 'Activo';
+    label.hidden = true;
+    root.append(label, select);
+    pieces = parts;
+  } else {
+    const symbolMark = buildAssetMark(doc, canonicalSymbol);
+    const symbolValue = doc.createElement('span');
+    symbolValue.className = 'lotaje-symbol-value';
+    const symbolBadge = doc.createElement('span');
+    symbolBadge.className = 'lotaje-symbol-badge';
+    symbolBadge.textContent = 'heurística';
+    symbolBadge.hidden = !derived.isHeuristic;
+    root.append(symbolMark, symbolValue, symbolBadge);
+    pieces = {
+      assetTrigger: null,
+      assetMenu: null,
+      assetOptions: [],
+      symbolValue,
+      symbolMark,
+      symbolBadge,
+    };
+  }
+  syncCompanionSymbol(pieces.symbolValue, canonicalSymbol);
   // RFC-024 O3: the mini lists only the active accounts, so it says how many there are when
   // some are excluded. Text and visibility are synced by `render` (`syncCompanionCount`).
   const headerCount = doc.createElement('span');
   headerCount.className = 'lotaje-header-count';
   headerCount.hidden = true;
-  root.append(symbolMark, symbolValue, symbolBadge, headerCount);
-  return { root, symbolValue, symbolMark, symbolBadge, headerCount };
+  root.append(headerCount);
+  return { root, ...pieces, headerCount };
 }
 
-/** «Sin activo», muted, until the page has chosen one. */
+/** «Sin activo», muted, until one is chosen. */
 function syncCompanionSymbol(symbolValue: HTMLElement, canonicalSymbol: string): void {
   symbolValue.textContent = canonicalSymbol === '' ? COMPANION_NO_ASSET_LABEL : canonicalSymbol;
   symbolValue.classList.toggle('lotaje-symbol-value--empty', canonicalSymbol === '');
@@ -1734,10 +1763,7 @@ function buildAssetSelect(
   doc: Document,
   state: LotajeState,
   derived: LotajeDerived,
-): { root: HTMLElement } & Pick<
-  Refs,
-  'assetTrigger' | 'assetMenu' | 'assetOptions' | 'symbolValue' | 'symbolMark' | 'symbolBadge'
-> {
+): { root: HTMLElement } & AssetPieces {
   const root = doc.createElement('div');
   root.className = 'lotaje-asset-select';
 
@@ -1969,10 +1995,7 @@ function buildZoneContext(
   state: LotajeState,
   derived: LotajeDerived,
   riskFields: RiskFields | null,
-): { root: HTMLElement } & Pick<
-  Refs,
-  'assetTrigger' | 'assetMenu' | 'assetOptions' | 'symbolValue' | 'symbolMark' | 'symbolBadge'
-> {
+): { root: HTMLElement } & AssetPieces {
   const root = doc.createElement('section');
   root.className = 'lotaje-zone lotaje-zone--context';
   root.setAttribute('aria-label', 'Contexto');
@@ -2501,7 +2524,9 @@ function syncPrimaryAccountControls(
 /** The companion's one-line answer when there is nothing to size yet; the missing asset wins. */
 function companionNotice(canonicalSymbol: string): string | null {
   if (!companionHost) return null;
-  if (canonicalSymbol === '') return COMPANION_NO_ASSET_NOTICE;
+  if (canonicalSymbol === '') {
+    return refs?.assetTrigger ? COMPANION_PICK_ASSET_NOTICE : COMPANION_NO_ASSET_NOTICE;
+  }
   return currentState.distanceText.trim() === '' ? COMPANION_NO_STOP_NOTICE : null;
 }
 
@@ -2615,7 +2640,7 @@ export function mount(doc: Document, win: Window, ...rest: [LotajeState?, Accoun
   // possible parents for these three cells, and exactly one of them takes
   // ownership (see `RiskFields`).
   const riskFields = buildRiskFields(doc, currentState, derived);
-  // The companion has no Contexto zone: its asset is text in the header, and the
+  // The companion has no Contexto zone: its asset is in the header, and the
   // risk cells (built above, never attached) are carried but not shown.
   const headerAsset = companionHost ? buildHeaderAsset(doc, currentState, derived) : null;
   const header = buildHeader(
@@ -2653,9 +2678,9 @@ export function mount(doc: Document, win: Window, ...rest: [LotajeState?, Accoun
   if (!assetPieces) throw new Error('lotaje-view: no asset display was built');
   refs = {
     header: header.root,
-    assetTrigger: zone1?.assetTrigger ?? null,
-    assetMenu: zone1?.assetMenu ?? null,
-    assetOptions: zone1?.assetOptions ?? [],
+    assetTrigger: assetPieces.assetTrigger,
+    assetMenu: assetPieces.assetMenu,
+    assetOptions: assetPieces.assetOptions,
     symbolValue: assetPieces.symbolValue,
     symbolMark: assetPieces.symbolMark,
     symbolBadge: assetPieces.symbolBadge,
@@ -2694,7 +2719,7 @@ export function mount(doc: Document, win: Window, ...rest: [LotajeState?, Accoun
     refs.questionFields.method === 'distance' ? refs.questionFields.input : refs.questionFields.sl;
 
   // The companion exists to answer one question: it always opens on the stop.
-  // (Its asset is chosen on the page and its sizes are not editable, so nothing
+  // (Its asset comes from the page and its sizes are not editable, so nothing
   // else there is ever the first thing to do.)
   if (companionHost) {
     questionInput.focus();

@@ -216,6 +216,31 @@
   }
 }
 
+/* ---- the asset: the page's selector in the header, since the page is behind this tab ---- */
+@media (hover: none) {
+  html[data-lotaje-companion] #lotaje-mount .lotaje-asset-trigger {
+    width: auto;
+    min-height: 44px;
+    padding: 0 var(--space-3) 0 var(--space-2);
+    background: transparent;
+    border-color: var(--border-strong);
+  }
+  html[data-lotaje-companion] #lotaje-mount .lotaje-asset-menu {
+    right: auto;
+    width: min(340px, calc(100vw - 2 * var(--space-3)));
+    max-height: calc(100dvh - 72px);
+  }
+  html[data-lotaje-companion] #lotaje-mount .lotaje-asset-option {
+    min-height: 44px;
+  }
+  /* AA on the raised surface, like the rest of the mini's small text */
+  html[data-lotaje-companion]
+    #lotaje-mount
+    :is(.lotaje-asset-menu-title, .lotaje-asset-option-name) {
+    color: var(--text);
+  }
+}
+
 /* 320-389 px: the same composition one step smaller, or names and «US30.cash · $1000.00» are cut. */
 @media (hover: none) and (max-width: 389px) and (min-height: 480px) {
   html[data-lotaje-companion] body #lotaje-mount {
@@ -224,6 +249,15 @@
     --text-lg: 22px;
     --space-2: 8px;
     --space-3: 10px;
+  }
+  /* room for «7 de 8 activas» between the asset and the common risk */
+  html[data-lotaje-companion] #lotaje-mount .lotaje-asset-trigger {
+    gap: 6px;
+    padding: 0 6px;
+  }
+  html[data-lotaje-companion] #lotaje-mount .lotaje-header,
+  html[data-lotaje-companion] #lotaje-mount .lotaje-header-asset {
+    gap: 6px;
   }
   html[data-lotaje-companion] #lotaje-mount .lotaje-risk-row--input {
     grid-template-columns: minmax(0, 1fr) 108px 64px;

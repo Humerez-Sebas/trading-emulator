@@ -250,3 +250,17 @@ Owner, before merging PR 84: «Corrige antes el zoom». The 16 px rule moved fro
   widths; calculator and mini at 320, 393 and 440 px without overflow. Not verified on a real iPhone.
 - No unit test: jsdom does not evaluate the media query, and no spec here reads stylesheets. Checked in the built CSS.
 - Gates: tsc 0/0, lint 0, format 0, build 0 (initial 681.45 kB, +0.24), ng test 225 files / 3176 exit 0.
+
+## D.24.11 — the asset in the mini on a phone (2026-12-30, branch `feature/rfc-024-activo-en-mini`)
+
+Owner, after trying `develop` on their iPhone: change the asset by tapping it in the phone's mini; the rest is approved,
+then publish. That trial is the only real-iPhone evidence for D.24.10; this change was measured in Chromium only.
+
+- `buildHeaderAsset` reuses the page's `buildAssetSelect` when `(hover: none)` matches; a computer keeps the text, so no
+  pre-existing spec changed. The selector survives `syncCompanionHeader`.
+- 8 tests in `lotaje-view.mini-asset.spec.ts`. Measured at 320, 360, 393 and 440 px and at 734 × 340: list inside the
+  screen, options 44 px, no overflow. «7 de 8 activas» was cut at 320 px; fixed with tighter gaps under 390 px.
+- D.24.9 to D.24.11 have no independent audit; told to the owner before the release.
+- Deviation from the release playbook: the ROADMAP rows ship inside the release itself, not in a later docs PR, so `main`
+  is deployed once.
+- Gates: tsc 0/0, lint 0, format 0, build 0 (initial 684.68 kB, unchanged), ng test 227 files / 3200 exit 0.
