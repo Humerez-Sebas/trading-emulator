@@ -15,7 +15,7 @@
  * `emulador.calculadora` key. Only accounts 2…N, the risk mode and account 1's
  * name/enabled flag live in `AccountsState`.
  */
-import type { CalculatorBrokerId } from './brokers';
+import { CALCULATOR_BROKERS, calculatorBrokerLabel, type CalculatorBrokerId } from './brokers';
 import {
   DEFAULT_ACCOUNT_SIZING,
   deriveLots,
@@ -266,6 +266,51 @@ export function updateExtraAccount(
   if (riskUsdText !== undefined) next = withOptional(next, 'riskUsdText', canonText(riskUsdText));
   const extras = a.extras.map((e, i) => (i === index ? next : e));
   return { ...a, extras };
+}
+
+/**
+ * A name nobody typed: blank, `Cuenta N`, or one `nameForBroker` gave. Told from the text itself,
+ * so nothing new is stored and accounts saved before this rule follow it too.
+ */
+function isAutomaticName(name: string): boolean {
+  const text = name.trim();
+  if (text === '' || /^Cuenta \d+$/.test(text)) return true;
+  const base = text.replace(/ \d+$/, '');
+  return CALCULATOR_BROKERS.some((b) => base === `${b.label} Demo`);
+}
+
+/**
+ * RFC-024 D.24.12 — what an account is called once `broker` is chosen for it: «Exness Demo», or
+ * «Exness Demo 2» when another account already has that name. A name the trader typed is kept, and
+ * so is any name when the broker is taken away. `name` is the current one (a draft may differ).
+ */
+export function nameForBroker(
+  a: AccountsState,
+  id: string,
+  name: string,
+  broker: CalculatorBrokerId | null,
+): string {
+  if (broker === null || !isAutomaticName(name)) return name;
+  const taken = new Set(a.extras.filter((e) => e.id !== id).map((e) => e.name));
+  if (id !== PRIMARY_ACCOUNT_ID) taken.add(a.primaryName);
+  const base = `${calculatorBrokerLabel(broker)} Demo`;
+  let candidate = base;
+  for (let n = 2; taken.has(candidate); n++) candidate = `${base} ${n}`;
+  return candidate;
+}
+
+/** Choosing a broker by hand: the broker, and the name that goes with it. */
+export function chooseBroker(
+  a: AccountsState,
+  id: string,
+  broker: CalculatorBrokerId | null,
+): AccountsState {
+  if (id === PRIMARY_ACCOUNT_ID) {
+    return setPrimaryName(setPrimaryBroker(a, broker), nameForBroker(a, id, a.primaryName, broker));
+  }
+  const extra = a.extras.find((e) => e.id === id);
+  if (!extra) return a;
+  return updateExtraAccount(a, id, { broker, name: nameForBroker(a, id, extra.name, broker) });
 }
 
 export function removeExtraAccount(a: AccountsState, id: string): AccountsState {

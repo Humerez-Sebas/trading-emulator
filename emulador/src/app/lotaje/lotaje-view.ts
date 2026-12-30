@@ -70,13 +70,14 @@ import {
   INITIAL_ACCOUNTS,
   PRIMARY_ACCOUNT_ID,
   addAccount,
+  chooseBroker,
   deriveAccounts,
   isMultiAccount,
   extraSizing,
+  nameForBroker,
   primarySizing,
   removeExtraAccount,
   removePrimaryAccount,
-  setPrimaryBroker,
   setPrimaryEnabled,
   setPrimaryName,
   setPrimaryRiskUnit,
@@ -89,6 +90,14 @@ import {
   type RiskMode,
 } from './accounts-model';
 import { loadLotajeAccounts, saveLotajeAccounts } from './accounts-persistence';
+import {
+  fitAccountsSheet,
+  renderAccountsSheet,
+  syncAccountsSheet,
+  syncAccountsSheetOpen,
+  syncSheetAccount,
+  type AccountsSheetCallbacks,
+} from './accounts-sheet-view';
 import {
   QUICK_EDIT_SURFACE,
   accountsStructureKey,
@@ -105,8 +114,9 @@ import {
   syncBrokerSelect,
   syncRiskUnitControl,
   RISK_UNIT_LABEL,
-  type AccountsCallbacks,
+  type AccountsSectionInput,
   type AccountsSectionRefs,
+  type PrimaryFields,
   type RiskUnitControl,
 } from './accounts-view';
 import { assetDisplay } from './asset-catalog';
@@ -178,6 +188,8 @@ let riskSettingsOpen = false;
  * never reads it: its accounts live in the risk-settings disclosure.
  */
 let accountsEditorOpen = false;
+/** RFC-024 D.24.12, phone only: the account unfolded in the editor's dialog. */
+let sheetAccountId: string | null = null;
 let riskSettingsDismissHandler: ((event: Event) => void) | null = null;
 /**
  * The quick edit in progress (`./quick-edit-model`): a draft beside the state, never part of it.
@@ -234,7 +246,7 @@ interface Refs {
   /** RFC-022 — host element of the accounts section; its CONTENT is rebuilt, never the element. */
   accountsRoot: HTMLElement;
   accounts: AccountsSectionRefs;
-  /** `accountsStructureKey` the current section was built for. */
+  /** `accountsSectionKey` the current section was built for. */
   accountsKey: string;
   /**
    * Companion-only (`null` on the page): the risk button in the header and the panel it
@@ -313,6 +325,7 @@ type IconName =
   | 'plus'
   | 'sliders'
   | 'target'
+  | 'trash'
   | 'points'
   | 'prices';
 
@@ -340,7 +353,7 @@ const ICONS: Readonly<Record<IconName, readonly IconShape[]>> = {
     { tag: 'path', attrs: { d: 'M5 12h14' } },
     { tag: 'path', attrs: { d: 'M12 5v14' } },
   ],
-  // «pencil» and «sliders-horizontal» are Lucide's (ISC), copied as paths like every icon here.
+  // «pencil», «sliders-horizontal» and «trash-2» are Lucide's (ISC), copied as paths like every icon here.
   pencil: [
     {
       tag: 'path',
@@ -366,6 +379,13 @@ const ICONS: Readonly<Record<IconName, readonly IconShape[]>> = {
         d: 'M5 15H4.5A1.5 1.5 0 0 1 3 13.5v-9A1.5 1.5 0 0 1 4.5 3h9A1.5 1.5 0 0 1 15 4.5V5',
       },
     },
+  ],
+  trash: [
+    { tag: 'path', attrs: { d: 'M3 6h18' } },
+    { tag: 'path', attrs: { d: 'M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6' } },
+    { tag: 'path', attrs: { d: 'M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2' } },
+    { tag: 'path', attrs: { d: 'M10 11v6' } },
+    { tag: 'path', attrs: { d: 'M14 11v6' } },
   ],
   target: [
     { tag: 'circle', attrs: { cx: '12', cy: '12', r: '8.5' } },
@@ -518,7 +538,7 @@ function onRiskPctInput(e: Event): void {
   }
 }
 function onPrimaryBroker(broker: CalculatorBrokerId | null): void {
-  transitionAccounts(setPrimaryBroker(currentAccounts, broker));
+  transitionAccounts(chooseBroker(currentAccounts, PRIMARY_ACCOUNT_ID, broker));
 }
 function onPrimaryRiskUnit(unit: RiskUnit): void {
   transitionAccounts(setPrimaryRiskUnit(currentAccounts, unit));
@@ -777,7 +797,15 @@ function onAddAccountClick(): void {
   // Adding is the one thing that opens the editor unasked (D.22.4 amendment):
   // the new row's size is missing and must be reachable.
   accountsEditorOpen = true;
+  sheetAccountId = next.extras[next.extras.length - 1].id;
   transitionAccounts(next);
+  if (refs?.accounts.sheet) {
+    // On a phone the broker comes first (it names the account), and the keyboard stays down.
+    const line = refs.accounts.sheet.lines.at(-1);
+    line?.trigger.focus();
+    line?.item.scrollIntoView?.({ block: 'nearest' });
+    return;
+  }
   // The size is the one thing a new account is missing.
   refs?.accounts.rows[refs.accounts.rows.length - 1]?.balanceInput.focus();
 }
@@ -819,6 +847,7 @@ function onAccountName(id: string, name: string): void {
 }
 
 function onAccountRemove(id: string): void {
+  sheetAccountId = null; // the ids shift when account 1 goes: the next one takes its place
   if (id === PRIMARY_ACCOUNT_ID) {
     const removed = removePrimaryAccount(currentState, currentAccounts);
     if (removed.state === currentState && removed.accounts === currentAccounts) return;
@@ -836,13 +865,41 @@ function onAccountRemove(id: string): void {
 function setAccountsEditorOpen(open: boolean): void {
   // The common risk's window hangs from the status line the editor's heading replaces.
   if (quickEdit?.edit.kind === 'common') closeQuickEdit({ save: false, returnFocus: false });
+  if (accountsEditorOpen !== open) sheetAccountId = null;
   accountsEditorOpen = open;
-  if (refs) syncAccountsEditorOpen(refs.accounts, open);
+  if (!refs || !currentDoc) return;
+  // The screen may have changed shape since the section was built (a phone unfolded, a split view).
+  if (open && accountsSectionKey(currentDoc, currentAccounts) !== refs.accountsKey) render();
+  if (refs.accounts.sheet) {
+    syncSheetAccount(refs.accounts, sheetAccountId);
+    syncAccountsSheetOpen(refs.accounts, open);
+    // Explicit: the dialog may have been rebuilt since it opened, and the browser forgets then.
+    if (!open) refs.accounts.bar?.toggle.focus({ preventScroll: true });
+  } else {
+    syncAccountsEditorOpen(refs.accounts, open);
+  }
 }
 
-const ACCOUNTS_CALLBACKS: AccountsCallbacks = {
+/** One function for the whole module, so `mount` and `unmount` add and remove the same one. */
+function onVisibleAreaChange(): void {
+  if (refs) fitAccountsSheet(refs.accounts);
+}
+
+function openSheetAccount(id: string | null): void {
+  sheetAccountId = id;
+  if (!refs) return;
+  syncSheetAccount(refs.accounts, id);
+  const opened = refs.accounts.sheet?.lines.find((line) => line.id === id);
+  opened?.item.scrollIntoView?.({ block: 'nearest' });
+}
+
+const ACCOUNTS_CALLBACKS: AccountsSheetCallbacks = {
   onAdd: onAddAccountClick,
   onEditorToggle: () => setAccountsEditorOpen(!accountsEditorOpen),
+  onEditorClose: () => {
+    if (accountsEditorOpen) setAccountsEditorOpen(false);
+  },
+  onAccountOpen: openSheetAccount,
   onModeSelect: onRiskModeSelect,
   onToggle: onAccountToggle,
   onToggleAll: onAccountsToggleAll,
@@ -861,7 +918,7 @@ const ACCOUNTS_CALLBACKS: AccountsCallbacks = {
       ),
     );
   },
-  onBroker: (id, broker) => transitionAccounts(updateExtraAccount(currentAccounts, id, { broker })),
+  onBroker: (id, broker) => transitionAccounts(chooseBroker(currentAccounts, id, broker)),
   onRiskUnit: (id, riskUnit) =>
     transitionAccounts(updateExtraAccount(currentAccounts, id, { riskUnit })),
   onRemove: onAccountRemove,
@@ -988,7 +1045,13 @@ function onQuickEdit(change: (edit: QuickEdit) => QuickEdit): void {
 
 const QUICK_EDIT_CALLBACKS: QuickEditCallbacks = {
   onName: (name) => onQuickEdit((edit) => updateDraft(edit, { name })),
-  onBroker: (broker) => onQuickEdit((edit) => updateDraft(edit, { broker })),
+  onBroker: (broker) =>
+    onQuickEdit((edit) =>
+      updateDraft(edit, {
+        broker,
+        name: nameForBroker(currentAccounts, edit.accountId, edit.draft.name, broker),
+      }),
+    ),
   onBalance: (balanceText) => onQuickEdit((edit) => updateDraft(edit, { balanceText })),
   onRisk: (text) => onQuickEdit((edit) => withRiskText(edit, text)),
   onRiskUnit: (riskUnit) => onQuickEdit((edit) => updateDraft(edit, { riskUnit })),
@@ -1134,28 +1197,35 @@ function buildAccountsStructure(
   // The previous bar belongs to the previous structure; a new one is built below.
   summary?.querySelector(':scope > .lotaje-summary-cell--accounts')?.remove();
 
-  const section = renderAccountsSection(
-    doc,
-    root,
-    {
-      accounts,
-      derived: multi,
-      riskPctText: currentState.riskPctText,
-      assetSymbol: canonicalSymbolOf(currentState),
-    },
-    ACCOUNTS_CALLBACKS,
-    buildIcon,
-    {
-      balanceField: fields.balanceField,
-      balanceInput: fields.balanceInput,
-      riskField: fields.riskField,
-      riskInput: fields.riskPctInput,
-      brokerField: fields.brokerField,
-      brokerSelect: fields.brokerSelect,
-      riskUnit: fields.riskUnit,
-    },
-    companionHost ? { kind: 'companion' } : { kind: 'page', editorOpen: accountsEditorOpen },
-  );
+  const input: AccountsSectionInput = {
+    accounts,
+    derived: multi,
+    riskPctText: currentState.riskPctText,
+    assetSymbol: canonicalSymbolOf(currentState),
+  };
+  const primary: PrimaryFields = {
+    balanceField: fields.balanceField,
+    balanceInput: fields.balanceInput,
+    riskField: fields.riskField,
+    riskInput: fields.riskPctInput,
+    brokerField: fields.brokerField,
+    brokerSelect: fields.brokerSelect,
+    riskUnit: fields.riskUnit,
+  };
+  const section = usesAccountsSheet(doc, accounts)
+    ? renderAccountsSheet(doc, root, input, ACCOUNTS_CALLBACKS, buildIcon, primary, {
+        open: accountsEditorOpen,
+        accountId: sheetAccountId,
+      })
+    : renderAccountsSection(
+        doc,
+        root,
+        input,
+        ACCOUNTS_CALLBACKS,
+        buildIcon,
+        primary,
+        companionHost ? { kind: 'companion' } : { kind: 'page', editorOpen: accountsEditorOpen },
+      );
   if (section.bar) summary?.append(section.bar.root);
   return section;
 }
@@ -1362,6 +1432,12 @@ function onRootKeyDown(event: KeyboardEvent): void {
         ? event.target === refs.questionFields.input
         : event.target === refs.questionFields.entry || event.target === refs.questionFields.sl);
     if (!editableTarget) return;
+    if (refs.accounts.sheet?.root.contains(event.target as Node)) {
+      // Nothing to copy where no lot is on screen: it only puts the keyboard away.
+      event.preventDefault();
+      (event.target as HTMLElement).blur();
+      return;
+    }
 
     const copyAction = enterCopyAction(root, event.target);
     if (!copyAction || copyAction.disabled) return;
@@ -1561,6 +1637,22 @@ function isCompanionDocument(doc: Document): boolean {
 
 function isTouchScreen(doc: Document): boolean {
   return doc.defaultView?.matchMedia?.('(hover: none)').matches === true;
+}
+
+/** A phone, upright or on its side; a tablet has room for the page's own editor. */
+function isPhone(doc: Document): boolean {
+  const query = '(hover: none) and (max-width: 599px), (hover: none) and (max-height: 599px)';
+  return doc.defaultView?.matchMedia?.(query).matches === true;
+}
+
+/** RFC-024 D.24.12: on a phone, several accounts are edited in a dialog of their own. */
+function usesAccountsSheet(doc: Document, accounts: AccountsState): boolean {
+  return !companionHost && isMultiAccount(accounts) && isPhone(doc);
+}
+
+/** What the section was built for: the accounts' structure and which of the two editors it is. */
+function accountsSectionKey(doc: Document, accounts: AccountsState): string {
+  return accountsStructureKey(accounts) + (usesAccountsSheet(doc, accounts) ? '|sheet' : '');
 }
 
 type AssetPieces = Pick<
@@ -2429,8 +2521,9 @@ function render(): void {
   // keystroke); otherwise values are synced in place so the field being typed
   // into keeps its focus and caret.
   if (!several) accountsEditorOpen = false;
-  const accountsKey = accountsStructureKey(accounts);
+  const accountsKey = accountsSectionKey(currentDoc, accounts);
   if (accountsKey !== refs.accountsKey) {
+    const scrolled = refs.accounts.sheet?.root.scrollTop ?? 0;
     refs.accounts = buildAccountsStructure(
       currentDoc,
       refs.riskFields,
@@ -2439,8 +2532,10 @@ function render(): void {
       multi,
     );
     refs.accountsKey = accountsKey;
+    if (refs.accounts.sheet) refs.accounts.sheet.root.scrollTop = scrolled;
   } else {
-    syncAccountsSection(refs.accounts, {
+    const syncSection = refs.accounts.sheet ? syncAccountsSheet : syncAccountsSection;
+    syncSection(refs.accounts, {
       accounts,
       derived: multi,
       riskPctText: state.riskPctText,
@@ -2610,6 +2705,7 @@ export function mount(doc: Document, win: Window, ...rest: [LotajeState?, Accoun
   assetMenuOpen = false;
   riskSettingsOpen = false;
   accountsEditorOpen = false;
+  sheetAccountId = null;
   companionHost = isCompanionDocument(doc);
 
   // The companion has no Precios: a state that arrives in it (carried from the page
@@ -2691,7 +2787,7 @@ export function mount(doc: Document, win: Window, ...rest: [LotajeState?, Accoun
     riskFields,
     accountsRoot,
     accounts,
-    accountsKey: accountsStructureKey(currentAccounts),
+    accountsKey: accountsSectionKey(doc, currentAccounts),
     riskSettingsTrigger: header.riskSettingsTrigger,
     riskSettingsPanel: header.riskSettingsPanel,
     commonRiskValue: header.commonRiskValue,
@@ -2708,6 +2804,9 @@ export function mount(doc: Document, win: Window, ...rest: [LotajeState?, Accoun
   syncPrimaryAccountControls(riskFields, currentState, currentAccounts, derived);
 
   root.addEventListener('focusin', onRootFocusIn);
+  const visible = doc.defaultView?.visualViewport;
+  visible?.addEventListener('resize', onVisibleAreaChange);
+  visible?.addEventListener('scroll', onVisibleAreaChange);
   root.addEventListener('keydown', onRootKeyDown);
 
   // Zone 3 above was built for a single account on the page; carried or restored
@@ -2763,6 +2862,9 @@ export function unmount(): void {
   removeAssetDismissListener();
   removeRiskSettingsDismissListener();
   dropQuickEditor();
+  const visible = currentDoc?.defaultView?.visualViewport;
+  visible?.removeEventListener('resize', onVisibleAreaChange);
+  visible?.removeEventListener('scroll', onVisibleAreaChange);
   currentRoot?.removeEventListener('focusin', onRootFocusIn);
   currentRoot?.removeEventListener('keydown', onRootKeyDown);
   if (currentRoot?.parentNode) {
@@ -2777,5 +2879,6 @@ export function unmount(): void {
   assetMenuOpen = false;
   riskSettingsOpen = false;
   accountsEditorOpen = false;
+  sheetAccountId = null;
   companionHost = false;
 }

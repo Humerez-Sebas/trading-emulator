@@ -1,6 +1,6 @@
 /*
- * RFC-024 (D.24.10) — the calculator on a phone: the asset and the accounts in one row, and the
- * mini calculator filling the screen. Listed LAST in `styleUrls`. The page at 560 px or more and
+ * RFC-024 (D.24.10, D.24.12) — the calculator on a phone: the asset and the accounts in one row,
+ * «Editar cuentas» as a screen of its own, and the mini calculator filling the screen. Listed LAST in `styleUrls`. The page at 560 px or more and
  * the 320 × 340 window on a computer are untouched.
  */
 
@@ -83,6 +83,275 @@
       min-width: 28px;
     }
   }
+}
+
+/* ============================================================
+   «EDITAR CUENTAS» · a full-screen dialog that only a phone builds (`accounts-sheet-view.ts`).
+   Every size below adds up to one screen: 8 accounts with one unfolded are 618 px in per-account
+   mode and 670 px with a common risk, of the 695 px iPhone 16 leaves free.
+   ============================================================ */
+.lotaje-sheet {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  background: var(--surface);
+  border: 0;
+  color: var(--text);
+}
+.lotaje-sheet:focus {
+  outline: none;
+}
+.lotaje-sheet::backdrop {
+  background: var(--surface);
+}
+/* One scroll at a time: the page behind holds still. */
+html:has(.lotaje-sheet[open]) {
+  overflow: hidden;
+}
+.lotaje-sheet-head {
+  position: sticky;
+  z-index: 2;
+  top: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 56px;
+  padding: 6px var(--space-4);
+  background: var(--surface);
+}
+.lotaje-sheet-headings {
+  flex: 1;
+  min-width: 0;
+}
+.lotaje-sheet-title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: var(--weight-semibold);
+  line-height: 22px;
+}
+.lotaje-sheet .lotaje-accounts-counter {
+  margin: 0;
+  line-height: 16px;
+}
+.lotaje-sheet .lotaje-counter-strong {
+  font-weight: var(--weight-regular);
+}
+.lotaje-sheet-done {
+  flex: none;
+  height: 44px;
+  padding: 0 18px;
+  background: var(--accent);
+  border: 0;
+  border-radius: var(--radius-sm);
+  color: var(--on-accent);
+  font: inherit;
+  font-weight: var(--weight-semibold);
+}
+.lotaje-sheet :is(.lotaje-sheet-done, .lotaje-sheet-open, .lotaje-sheet-remove):focus-visible {
+  outline: none;
+  box-shadow: inset var(--ring);
+}
+
+/* ---- the risk: one for all, or each its own ---- */
+.lotaje-sheet > .lotaje-mode {
+  margin: 0 var(--space-4) var(--space-2);
+}
+.lotaje-sheet .lotaje-mode-label {
+  display: none; /* the group is still named «Modo de riesgo» */
+}
+.lotaje-sheet .lotaje-mode-toggle {
+  flex: 1;
+  height: 44px;
+}
+.lotaje-sheet .lotaje-mode-option {
+  flex-basis: 0;
+  font-size: var(--text-base);
+}
+.lotaje-sheet > .lotaje-shared-risk {
+  margin: 0 var(--space-4) var(--space-2);
+}
+.lotaje-sheet .lotaje-shared-risk-label {
+  flex: 1;
+  font-size: var(--text-base);
+}
+.lotaje-sheet > .lotaje-shared-risk > .lotaje-field {
+  width: 172px;
+}
+
+/* ---- one line per account ---- */
+.lotaje-sheet-list {
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--border);
+  list-style: none;
+}
+.lotaje-sheet-account {
+  border-bottom: 1px solid var(--border);
+  scroll-margin-top: 56px; /* the heading stays over the list */
+}
+.lotaje-sheet-account--open {
+  background: var(--surface-2);
+}
+.lotaje-sheet-line {
+  display: flex;
+  align-items: stretch;
+  min-height: 50px;
+}
+.lotaje-sheet-list--dense .lotaje-sheet-line {
+  min-height: 44px;
+}
+.lotaje-sheet-check {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 48px;
+  padding-left: var(--space-2);
+}
+.lotaje-sheet-check > input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+.lotaje-sheet-open {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: 0 var(--space-4) 0 var(--space-1);
+  background: none;
+  border: 0;
+  border-radius: var(--radius-sm);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+.lotaje-sheet-who {
+  flex: 1;
+  min-width: 0;
+}
+.lotaje-sheet-name,
+.lotaje-sheet-detail {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lotaje-sheet-name {
+  font-size: 15px;
+  font-weight: var(--weight-medium);
+  line-height: 19px;
+}
+/* `--text-muted` is under 4.5:1 at this size; this mix is over 7:1 in both themes. */
+.lotaje-sheet-detail,
+.lotaje-sheet-caption,
+.lotaje-sheet .lotaje-accounts-counter,
+.lotaje-sheet .lotaje-accounts-count,
+.lotaje-account--off .lotaje-sheet-name,
+.lotaje-account--off .lotaje-sheet-risk {
+  color: color-mix(in srgb, var(--text) 78%, var(--surface));
+}
+.lotaje-sheet-detail {
+  font-size: var(--text-xs);
+  line-height: 16px;
+}
+.lotaje-sheet-risk {
+  font-size: 15px;
+  font-weight: var(--weight-semibold);
+  white-space: nowrap;
+}
+.lotaje-sheet-open > .lotaje-icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+.lotaje-sheet-open[aria-expanded='true'] > .lotaje-icon {
+  transform: rotate(180deg);
+}
+.lotaje-sheet-remove {
+  flex: none;
+  width: 52px;
+  height: auto;
+  border-radius: 0;
+  color: var(--danger);
+}
+.lotaje-sheet-remove[hidden],
+.lotaje-sheet-panel[hidden] {
+  display: none;
+}
+
+/* ---- what a line unfolds: broker and name, size and risk ---- */
+.lotaje-sheet-panel {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+  padding: 2px var(--space-4) var(--space-3);
+}
+.lotaje-sheet-group {
+  min-width: 0;
+}
+.lotaje-sheet-caption {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-1);
+  margin-bottom: 3px;
+  font-size: var(--text-xs);
+  line-height: 16px;
+}
+.lotaje-sheet-caption > .lotaje-account-risk-usd {
+  font-family: inherit;
+  font-size: inherit;
+  font-weight: var(--weight-regular);
+}
+.lotaje-sheet :is(.lotaje-field, .lotaje-broker-select, .lotaje-sheet-common) {
+  height: 44px;
+  padding: 0 10px;
+  border-color: var(--border-strong);
+}
+.lotaje-sheet .lotaje-field .ui-input {
+  height: 100%;
+  padding: 0;
+  font-family: inherit;
+}
+.lotaje-sheet .lotaje-field-suffix {
+  font-size: var(--text-xs);
+  color: inherit;
+}
+.lotaje-sheet .lotaje-field:has(> .lotaje-unit-toggle) {
+  gap: var(--space-1);
+  padding-right: 3px;
+}
+.lotaje-sheet .lotaje-unit-option {
+  min-width: 34px;
+  min-height: 34px;
+  font-size: var(--text-base);
+}
+.lotaje-sheet-common {
+  display: flex;
+  align-items: center;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-sm);
+  white-space: nowrap;
+}
+
+/* ---- «Agregar cuenta» ---- */
+.lotaje-sheet > .lotaje-accounts-foot {
+  padding: var(--space-2) var(--space-4);
+}
+.lotaje-sheet .lotaje-add-account {
+  min-height: 44px;
+  padding: 0 var(--space-4);
+  border: 1px dashed var(--border-strong);
+  color: var(--text);
+  font-size: var(--text-base);
 }
 
 /* ============================================================
