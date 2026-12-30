@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 | :--- | :--- |
-| **Estado** | **ENTREGADA** — en `develop` con el PR #81 (2026-12-20), más D.24.9 y D.24.10 (PR #84) y D.24.11 (2026-12-30); publicada en `main` con el PR #86. D.24.12 (2026-12-30) es posterior a esa publicación. Bitácora: `.superpowers/rfc-024/dev-log.md`. |
+| **Estado** | **ENTREGADA** — en `develop` con el PR #81 (2026-12-20), más D.24.9 y D.24.10 (PR #84) y D.24.11 (2026-12-30); publicada en `main` con el PR #86. D.24.12 (2026-12-30): PR #89, publicada con el PR #90. Bitácora: `.superpowers/rfc-024/dev-log.md`. |
 | **Fecha** | 2026-12-19 |
 | **Bloque** | Producto — fuera de la secuencia Mastery Block |
 | **Documentos Rectores** | [PHILOSOPHY.md](../../engineering/PHILOSOPHY.md), [RFC-022](./022-calculadora-multicuenta.md), [RFC-023](./023-broker-por-cuenta-y-riesgo-usd.md), [DESIGN_SYSTEM.md](../../../DESIGN_SYSTEM.md) |
