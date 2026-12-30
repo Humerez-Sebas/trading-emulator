@@ -258,7 +258,7 @@ describe('lotaje-view: copy targeting (RFC-022 audit F1)', () => {
     });
 
     it('Enter in the shared-mode summary risk copies the first visible figure', () => {
-      const { doc, writeText } = mounted(three({}, {}, { primaryEnabled: false }));
+      const { doc, writeText } = mounted(three({}, {}, { primaryEnabled: false }), XAU, false);
 
       enter(q<HTMLInputElement>(doc, '#lotaje-risk'));
 

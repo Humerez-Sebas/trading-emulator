@@ -39,12 +39,13 @@ import {
 } from './brokers';
 import { DASH, formatLots, formatMoney } from './format';
 import { parseDecimal } from './parse-decimal';
+import type { QuickEditKind } from './quick-edit-model';
 import type { RiskUnit } from './sizing-view-model';
 
 /** Same signature as `lotaje-view`'s `buildIcon`; passed in so this file imports nothing from it. */
 export type AccountsIconFactory = (
   doc: Document,
-  name: 'copy' | 'check' | 'close',
+  name: 'copy' | 'check' | 'close' | 'pencil' | 'sliders' | 'minus' | 'plus',
   className: string,
 ) => Element;
 
@@ -66,6 +67,15 @@ export interface AccountsCallbacks {
   onRemove(id: string): void;
   /** Companion only: the risk settings' «Listo» button. */
   onSettingsDone(): void;
+  /** Page, shared mode: the icon beside «1 % cada una» edits the common risk in place. */
+  onCommonRisk(): void;
+}
+
+/** What the answer rows need to offer the quick edit (`./quick-edit-model`). */
+export interface AnswerQuickEdit {
+  /** The edit in progress: its row and trigger are marked, and the list never collapses. */
+  readonly open: { readonly kind: QuickEditKind; readonly accountId: string } | null;
+  onOpen(kind: QuickEditKind, accountId: string): void;
 }
 
 /** RFC-023 D.23.6 — the compact %/$ radiogroup that lives inside a risk field. */
@@ -116,6 +126,14 @@ export interface AccountsBarRefs {
   /** RFC-024 T3: «Editar cuentas», shown in the status line's place while the editor is open. */
   readonly heading: HTMLElement;
   readonly toggle: HTMLButtonElement;
+  /** Shared mode only: the common risk's icon and the anchor of its window. */
+  readonly riskTool: RiskToolRefs | null;
+}
+
+/** An icon button and the box its risk window hangs from. */
+export interface RiskToolRefs {
+  readonly root: HTMLElement;
+  readonly trigger: HTMLButtonElement;
 }
 
 /** One line of the companion's risk settings: name · % input (per-account only) · requested $. */
@@ -153,7 +171,8 @@ export interface AccountsSectionRefs {
   readonly master: HTMLInputElement | null;
   /** RFC-024 D.24.5: the editor's live counter («4 de 5 activas · Riesgo total $2245.50»). */
   readonly counter: HTMLElement | null;
-  /** Companion only: the risk-only settings that replaced the account editor there. */
+  /** Companion only: the risk-only settings that replaced the account editor there. `null` with a
+   *  common risk, which has one value to change and does it in the bottom panel. */
   readonly risk: CompanionRiskRefs | null;
 }
 
@@ -180,7 +199,7 @@ export type AccountsLayout =
   | { readonly kind: 'page'; readonly editorOpen: boolean };
 
 export const ACCOUNTS_EDITOR_ID = 'lotaje-accounts-editor';
-const TOGGLE_LABEL_CLOSED = 'Editar cuentas';
+const EDITOR_HEADING = 'Editar cuentas';
 const TOGGLE_LABEL_OPEN = 'Listo';
 
 const MODE_LABELS: Readonly<Record<RiskMode, string>> = {
@@ -224,44 +243,108 @@ export function isAccountNumericInput(target: EventTarget | null): boolean {
   return el !== null && typeof el.hasAttribute === 'function' && el.hasAttribute('data-numeric');
 }
 
+function span(doc: Document, className: string, ...content: (Node | string)[]): HTMLElement {
+  const el = doc.createElement('span');
+  el.className = className;
+  el.append(...content);
+  return el;
+}
+
+/** Text a narrow page hides from sight only: it stays in the accessible name. */
+const wideOnly = (doc: Document, text: string) => span(doc, 'lotaje-wide-only', text);
+
 /**
- * «3 cuentas · riesgo por cuenta» / «2 de 3 cuentas activas · 1 % cada una».
- * Shared mode names the % only when it parses positive, else «mismo riesgo».
+ * «3 cuentas · riesgo por cuenta» / «2 de 3 cuentas activas · 1 % cada una», in two parts that a
+ * narrow page stacks. Shared mode names the risk only when it parses positive, else «mismo riesgo».
  */
-export function accountsStatusText(
+function syncAccountsStatus(
+  status: HTMLElement,
   accounts: AccountsState,
   derived: MultiAccountDerived,
   riskPctText: string,
-): string {
+): void {
+  const doc = status.ownerDocument;
   const total = derived.rows.length;
   const active = derived.enabledCount;
-  const count = active === total ? `${total} cuentas` : `${active} de ${total} cuentas activas`;
   let mode = 'riesgo por cuenta';
   if (accounts.riskMode === 'shared') {
-    // RFC-023 D.23.6: the common field's unit is account 1's.
-    const common = derived.rows[0];
-    if (common.effectiveRiskUnit === 'usd') {
-      const usd = parseDecimal(common.effectiveRiskUsdText);
-      mode = Number.isFinite(usd) && usd > 0 ? `${formatMoney(usd)} cada una` : 'mismo riesgo';
-    } else {
-      const pct = parseDecimal(riskPctText);
-      mode = Number.isFinite(pct) && pct > 0 ? `${riskPctText.trim()} % cada una` : 'mismo riesgo';
-    }
+    const common = commonRiskText(derived, riskPctText);
+    mode = common === null ? 'mismo riesgo' : `${common} cada una`;
   }
-  return `${count} · ${mode}`;
+  status.replaceChildren(
+    active === total
+      ? span(doc, 'lotaje-status-count', `${total} cuentas`)
+      : span(
+          doc,
+          'lotaje-status-count',
+          `${active} de ${total}`,
+          wideOnly(doc, ' cuentas'),
+          ' activas',
+        ),
+    span(doc, 'lotaje-status-separator', ' · '),
+    span(doc, 'lotaje-status-mode', mode),
+  );
+}
+
+/** The risk every account shares, «1 %» or «$150.00»; `null` unless it parses positive. */
+export function commonRiskText(derived: MultiAccountDerived, riskPctText: string): string | null {
+  // RFC-023 D.23.6: the common field's unit is account 1's.
+  const common = derived.rows[0];
+  if (common.effectiveRiskUnit === 'usd') {
+    const usd = parseDecimal(common.effectiveRiskUsdText);
+    return Number.isFinite(usd) && usd > 0 ? formatMoney(usd) : null;
+  }
+  const pct = parseDecimal(riskPctText);
+  return Number.isFinite(pct) && pct > 0 ? `${riskPctText.trim()} %` : null;
+}
+
+// ---- quick edit triggers ------------------------------------------------------
+
+/** What a press must hit to belong to the quick edit: its triggers and its own surface. */
+export const QUICK_EDIT_SURFACE = '[data-quick-edit], .lotaje-quick';
+
+/** An icon-only button: its name is the `aria-label`, repeated as the tooltip. */
+function buildQuickEditTrigger(
+  doc: Document,
+  kind: QuickEditKind,
+  label: string,
+  open: boolean,
+  icon: AccountsIconFactory,
+  onClick: () => void,
+): HTMLButtonElement {
+  const button = doc.createElement('button');
+  button.type = 'button';
+  button.className = 'lotaje-edit-trigger';
+  button.classList.add(kind === 'account' ? 'lotaje-edit-account' : 'lotaje-edit-risk');
+  button.setAttribute('data-quick-edit', kind);
+  button.setAttribute('aria-label', label);
+  button.title = label;
+  if (kind !== 'account') button.setAttribute('aria-haspopup', 'dialog');
+  button.setAttribute('aria-expanded', String(open));
+  button.append(icon(doc, kind === 'account' ? 'pencil' : 'sliders', 'lotaje-icon'));
+  button.addEventListener('click', onClick);
+  return button;
+}
+
+/** The risk icon inside the box its window hangs from. */
+function buildRiskTool(doc: Document, trigger: HTMLButtonElement): RiskToolRefs {
+  const root = doc.createElement('span');
+  root.className = 'lotaje-edit-risk-tool';
+  root.append(trigger);
+  return { root, trigger };
 }
 
 function buildAccountsBar(
   doc: Document,
-  text: string,
   open: boolean,
+  shared: boolean,
   cb: AccountsCallbacks,
+  icon: AccountsIconFactory,
 ): AccountsBarRefs {
   const root = doc.createElement('div');
   root.className = 'lotaje-summary-cell lotaje-summary-cell--accounts';
   const status = doc.createElement('span');
   status.className = 'lotaje-accounts-status';
-  status.textContent = text;
   const toggle = doc.createElement('button');
   toggle.type = 'button';
   toggle.className = 'lotaje-accounts-toggle';
@@ -269,9 +352,22 @@ function buildAccountsBar(
   toggle.addEventListener('click', () => cb.onEditorToggle());
   const heading = doc.createElement('h2');
   heading.className = 'lotaje-accounts-heading';
-  heading.textContent = TOGGLE_LABEL_CLOSED;
-  root.append(status, heading, toggle);
-  const bar = { root, status, heading, toggle };
+  heading.textContent = EDITOR_HEADING;
+  const riskTool = shared
+    ? buildRiskTool(
+        doc,
+        buildQuickEditTrigger(
+          doc,
+          'common',
+          'Cambiar el riesgo de todas las cuentas',
+          false,
+          icon,
+          () => cb.onCommonRisk(),
+        ),
+      )
+    : null;
+  root.append(status, ...(riskTool ? [riskTool.root] : []), heading, toggle);
+  const bar = { root, status, heading, toggle, riskTool };
   syncAccountsEditorOpen({ bar, editor: null }, open);
   return bar;
 }
@@ -285,8 +381,13 @@ export function syncAccountsEditorOpen(
   if (refs.bar) {
     // The editor's own counter carries the counts while it is open, so the bar names the mode.
     refs.bar.status.hidden = open;
+    if (refs.bar.riskTool) refs.bar.riskTool.root.hidden = open;
     refs.bar.heading.hidden = !open;
-    refs.bar.toggle.textContent = open ? TOGGLE_LABEL_OPEN : TOGGLE_LABEL_CLOSED;
+    refs.bar.toggle.replaceChildren(
+      ...(open
+        ? [TOGGLE_LABEL_OPEN]
+        : ['Editar', wideOnly(refs.bar.toggle.ownerDocument, ' cuentas')]),
+    );
     // RFC-024: «Listo» is the editor's primary action.
     refs.bar.toggle.classList.toggle('lotaje-accounts-toggle--primary', open);
     refs.bar.toggle.setAttribute('aria-expanded', String(open));
@@ -294,7 +395,7 @@ export function syncAccountsEditorOpen(
 }
 
 /** `trailing`: a plain unit text (static suffix), a ready control (the %/$ unit), or nothing. */
-function buildInputField(
+export function buildInputField(
   doc: Document,
   input: HTMLInputElement,
   trailing: string | Node | null,
@@ -907,7 +1008,7 @@ export function renderAccountsSection(
       editor: null,
       master: null,
       counter: null,
-      risk: renderCompanionRisk(doc, root, input, cb, primary),
+      risk: multi && !perAccountRisk ? null : renderCompanionRisk(doc, root, input, cb, primary),
     };
   }
 
@@ -920,12 +1021,8 @@ export function renderAccountsSection(
   // The page's editor wraps mode control, list and add.
   let host: HTMLElement = root;
   if (multi) {
-    bar = buildAccountsBar(
-      doc,
-      accountsStatusText(accounts, derived, input.riskPctText),
-      layout.editorOpen,
-      cb,
-    );
+    bar = buildAccountsBar(doc, layout.editorOpen, !perAccountRisk, cb, icon);
+    syncAccountsStatus(bar.status, accounts, derived, input.riskPctText);
     editor = doc.createElement('div');
     editor.id = ACCOUNTS_EDITOR_ID;
     editor.className = 'lotaje-accounts-editor';
@@ -1021,8 +1118,8 @@ function buildRiskLabel(doc: Document, text: string, htmlFor: string): HTMLLabel
 /**
  * Risk, and only risk, in the page's mode (D.22.8 amendment of 2026-12-05):
  *  - per-account: «Riesgo por cuenta», one line per ENABLED account (name · % · $);
- *  - shared: «Riesgo común», ONE % input and a read-only list of each $;
- *  - single: «Riesgo», the shared layout with the one account.
+ *  - single: «Riesgo», one input and the account's $.
+ * A common risk is not built here: it is one value, edited in the bottom panel (D.24.9).
  * Account 1's % input is the existing `#lotaje-risk` (reparented, never rebuilt).
  * No size input exists here: the sizes are carried in the state and used, but only
  * the page edits them.
@@ -1035,35 +1132,28 @@ function renderCompanionRisk(
   primary: PrimaryFields,
 ): CompanionRiskRefs {
   const { accounts, derived } = input;
-  const multi = isMultiAccount(accounts);
-  const perAccount = multi && accounts.riskMode === 'per-account';
+  const perAccount = isMultiAccount(accounts);
   const visible = enabledRows(derived);
 
   const head = doc.createElement('div');
   head.className = 'lotaje-risk-head';
   const title = doc.createElement('h2');
   title.className = 'lotaje-risk-title';
-  title.textContent = perAccount ? 'Riesgo por cuenta' : multi ? 'Riesgo común' : 'Riesgo';
+  title.textContent = perAccount ? 'Riesgo por cuenta' : 'Riesgo';
   head.append(title);
-  if (perAccount || multi) {
+  if (perAccount) {
     const hint = doc.createElement('span');
     hint.className = 'lotaje-risk-hint';
-    hint.textContent = perAccount ? 'riesgo $' : `igual para las ${visible.length} cuentas`;
+    hint.textContent = 'riesgo $';
     head.append(hint);
   }
   root.append(head);
 
   if (!perAccount) {
-    // One risk for everyone. Account 1's own input, named for what it is now.
-    if (multi) primary.riskInput.setAttribute('aria-label', 'Riesgo común');
     const common = doc.createElement('div');
     common.className = 'lotaje-risk-common';
     common.append(
-      buildRiskLabel(
-        doc,
-        multi ? 'Cada cuenta arriesga' : 'Riesgo por operación',
-        primary.riskInput.id,
-      ),
+      buildRiskLabel(doc, 'Riesgo por operación', primary.riskInput.id),
       primary.riskField,
     );
     root.append(common);
@@ -1151,7 +1241,7 @@ export function syncAccountsSection(refs: AccountsSectionRefs, input: AccountsSe
   if (refs.master) syncMaster(refs.master, derived.rows);
   if (refs.counter) syncCounter(refs.counter, derived);
   if (refs.bar) {
-    refs.bar.status.textContent = accountsStatusText(accounts, derived, input.riskPctText);
+    syncAccountsStatus(refs.bar.status, accounts, derived, input.riskPctText);
   }
   if (refs.risk) {
     for (const line of refs.risk.rows) {
@@ -1188,6 +1278,35 @@ export interface MultiAnswerDeps {
    * asset is chosen, and choosing one is the page's job).
    */
   readonly notice?: string | null;
+  /** `null` where the rows offer no quick edit (the companion with a single account). */
+  readonly quickEdit?: AnswerQuickEdit | null;
+}
+
+/** The risk icon of one row; `null` where the rows offer no quick edit. */
+function buildRowRiskTrigger(
+  doc: Document,
+  row: AccountRow,
+  name: string,
+  deps: MultiAnswerDeps,
+): HTMLButtonElement | null {
+  const quick = deps.quickEdit;
+  if (!quick) return null;
+  return buildQuickEditTrigger(
+    doc,
+    'risk',
+    `Cambiar riesgo de ${name}`,
+    quick.open?.kind === 'risk' && quick.open.accountId === row.id,
+    deps.icon,
+    () => quick.onOpen('risk', row.id),
+  );
+}
+
+/** The row being edited is lit for as long as its editor is open. */
+function markEditedRow(item: HTMLElement, row: AccountRow, deps: MultiAnswerDeps): void {
+  const open = deps.quickEdit?.open;
+  if (open && open.kind !== 'common' && open.accountId === row.id) {
+    item.classList.add('lotaje-answer-row--editing');
+  }
 }
 
 function showsFigure(row: AccountRow): boolean {
@@ -1267,6 +1386,8 @@ function buildCompanionAnswerRow(
   item.className = 'lotaje-answer-row';
   item.setAttribute('data-account-id', row.id);
 
+  markEditedRow(item, row, deps);
+
   const name = doc.createElement('span');
   name.className = 'lotaje-answer-name';
   name.textContent = displayName(row, index);
@@ -1313,6 +1434,10 @@ function buildCompanionAnswerRow(
   );
   copyAction.addEventListener('click', () => deps.onCopy(copyAction, feedback, payload));
   item.append(copyAction, feedback);
+  // A sibling of the row's copy button, never inside it: pressing it does not copy. It comes
+  // second in the tab order (copying is the row's job) and is painted at the far left.
+  const riskTrigger = buildRowRiskTrigger(doc, row, displayName(row, index), deps);
+  if (riskTrigger) item.append(riskTrigger);
 
   // The min-lot/rounding warning ACCOMPANIES the figure, never replaces it.
   if (d.minLotWarning !== null) {
@@ -1336,6 +1461,22 @@ function buildAnswerRow(doc: Document, row: AccountRow, deps: MultiAnswerDeps): 
   nameText.className = 'lotaje-answer-name-text';
   nameText.textContent = row.name;
   name.append(nameText);
+  markEditedRow(item, row, deps);
+  const quick = deps.quickEdit;
+  if (quick) {
+    name.append(
+      buildQuickEditTrigger(
+        doc,
+        'account',
+        `Editar ${labelName(row.name)}`,
+        quick.open?.kind === 'account' && quick.open.accountId === row.id,
+        deps.icon,
+        () => quick.onOpen('account', row.id),
+      ),
+    );
+  }
+  const riskTrigger = buildRowRiskTrigger(doc, row, labelName(row.name), deps);
+  const riskTool = riskTrigger ? buildRiskTool(doc, riskTrigger).root : null;
   const d = row.derived;
   // RFC-024 D.24.4: «Broker · SÍMBOLO» under the name (symbol in the body colour) and,
   // when this account's risk is a fixed dollar amount, «· riesgo fijo $150». Without a
@@ -1376,8 +1517,32 @@ function buildAnswerRow(doc: Document, row: AccountRow, deps: MultiAnswerDeps): 
     name.append(sub);
   }
   item.append(name);
+  // Clickable row: a primary click anywhere on the row delegates to the row's own «Copiar»
+  // button, so there is one code path and one copy control (no role, no tabindex on the row, and
+  // no marker class: the CSS keys on :has(.lotaje-copy-action)). The button is looked up per
+  // click because the row being edited keeps its element while its content changes
+  // (`patchAnswerBody`). A click on the button itself (it bubbles here), on the failure line or
+  // on the quick edit is left alone, and so is a click that ends a text selection in the row.
+  item.addEventListener('click', (event) => {
+    if (event.button !== 0) return;
+    const copyAction = item.querySelector<HTMLButtonElement>('.lotaje-copy-action');
+    if (!copyAction) return;
+    const target = event.target as Element | null;
+    if (target?.closest(`.lotaje-copy-action, .lotaje-copy-feedback, ${QUICK_EDIT_SURFACE}`)) {
+      return;
+    }
+    const selection = doc.getSelection();
+    if (selection !== null && !selection.isCollapsed && selection.toString() !== '') {
+      const anchor = selection.anchorNode;
+      if (anchor !== null && item.contains(anchor)) return;
+    }
+    copyAction.click();
+  });
+
   if (!showsFigure(row)) {
-    // An honest state REPLACES the figure, per account (product design §5.3).
+    // An honest state REPLACES the figure, per account (product design §5.3). The edit icons
+    // stay: a missing size or risk is what they fix.
+    if (riskTool) item.append(riskTool);
     item.append(buildMessage(doc, d.invalidReason ?? DASH));
     return item;
   }
@@ -1389,6 +1554,7 @@ function buildAnswerRow(doc: Document, row: AccountRow, deps: MultiAnswerDeps): 
   risk.className = 'lotaje-answer-risk';
   risk.textContent = formatMoney(d.actualRiskUsd);
   item.append(risk);
+  if (riskTool) item.append(riskTool);
   const figure = doc.createElement('div');
   figure.className = 'lotaje-answer-figure';
   const feedback = buildFeedback(doc);
@@ -1425,23 +1591,6 @@ function buildAnswerRow(doc: Document, row: AccountRow, deps: MultiAnswerDeps): 
   copyAction.addEventListener('click', () => deps.onCopy(copyAction, feedback, payload));
   figure.append(content, copyAction, feedback);
   item.append(figure);
-
-  // Clickable row: a primary click anywhere on the row delegates to the row's own button, so
-  // there is one code path and one accessible control (no role, no tabindex on the row, and no
-  // marker class: the page DOM is pinned, so the CSS keys on :has(.lotaje-copy-action)).
-  // A click on the button itself (it bubbles here) or on the failure line is left alone, and
-  // so is a click that ends a text selection inside the row.
-  item.addEventListener('click', (event) => {
-    if (event.button !== 0) return;
-    const target = event.target as Node | null;
-    if (target !== null && (copyAction.contains(target) || feedback.contains(target))) return;
-    const selection = doc.getSelection();
-    if (selection !== null && !selection.isCollapsed && selection.toString() !== '') {
-      const anchor = selection.anchorNode;
-      if (anchor !== null && item.contains(anchor)) return;
-    }
-    copyAction.click();
-  });
 
   // The min-lot/rounding warning ACCOMPANIES the figure, never replaces it.
   if (d.minLotWarning !== null) {
@@ -1480,8 +1629,11 @@ export function buildMultiAnswerBody(
 
   // Every enabled account failing for the SAME reason (e.g. the stop is blank)
   // is one problem, not N: say it once.
+  // Not while an account is being edited: its row holds the editor (or is what it is about), and
+  // a field is blank for a moment every time it is retyped.
   const first = enabled[0].derived.invalidReason;
-  if (first !== null && enabled.every((r) => r.derived.invalidReason === first)) {
+  const editing = deps.quickEdit?.open != null;
+  if (!editing && first !== null && enabled.every((r) => r.derived.invalidReason === first)) {
     container.append(buildMessage(doc, first, 'lotaje-copy-unavailable-reason'));
     return;
   }
@@ -1547,4 +1699,70 @@ export function buildMultiAnswerBody(
     total.append(label, value);
     container.append(total);
   }
+}
+
+const ROWS = ':scope > .lotaje-answer-rows';
+
+/**
+ * Puts a freshly built answer (`next`) in the place of the one in `container`, keeping every
+ * row that did not change:
+ *  - a press outside an open editor closes it BEFORE the click it belongs to lands, so another
+ *    account's «Copiar» or icon has to survive that render;
+ *  - `keep`, the open editor when it lives inside a row, must never leave the document: moving
+ *    it would drop the focus and the caret of the field being typed into. Its row keeps its
+ *    element and gets the new content around the editor.
+ */
+export function patchAnswerBody(
+  container: HTMLElement,
+  next: HTMLElement,
+  keep: HTMLElement | null,
+): void {
+  const list = container.querySelector<HTMLElement>(ROWS);
+  const nextList = next.querySelector<HTMLElement>(ROWS);
+  if (!list || !nextList) {
+    container.replaceChildren(...Array.from(next.childNodes));
+    return;
+  }
+
+  const current = new Map(
+    Array.from(list.children).map((row) => [row.getAttribute('data-account-id'), row]),
+  );
+  const rows = Array.from(nextList.children).map((fresh) => {
+    const old = current.get(fresh.getAttribute('data-account-id'));
+    if (!old) return fresh;
+    if (keep && old.contains(keep)) {
+      graftRow(old, fresh, keep);
+      return old;
+    }
+    return old.isEqualNode(fresh) ? old : fresh;
+  });
+  rows.forEach((row, i) => {
+    const seated = list.children[i];
+    if (seated === row) return;
+    // The row it replaces leaves first, so a kept row further down is never moved.
+    if (seated && !rows.includes(seated)) seated.replaceWith(row);
+    else list.insertBefore(row, seated ?? null);
+  });
+  while (list.children.length > rows.length) list.lastElementChild?.remove();
+  for (const { name, value } of Array.from(nextList.attributes)) list.setAttribute(name, value);
+
+  // What surrounds the list (the heads and the total) holds no control: replaced whole.
+  for (const child of Array.from(container.childNodes)) if (child !== list) child.remove();
+  const before = Array.from(next.childNodes);
+  const at = before.indexOf(nextList);
+  list.before(...before.slice(0, at));
+  list.after(...before.slice(at + 1));
+}
+
+function graftRow(row: Element, fresh: Element, keep: HTMLElement): void {
+  row.className = fresh.className;
+  const holder = Array.from(row.children).find((child) => child.contains(keep));
+  if (!holder) return;
+  // The editor hangs from the risk icon's box, which the fresh row also has: that one is dropped.
+  const twin = holder === keep ? null : fresh.querySelector(':scope > .lotaje-edit-risk-tool');
+  const children = Array.from(fresh.childNodes);
+  const at = twin ? children.indexOf(twin) : children.length;
+  for (const child of Array.from(row.childNodes)) if (child !== holder) child.remove();
+  holder.before(...children.slice(0, at));
+  holder.after(...children.slice(twin ? at + 1 : at));
 }

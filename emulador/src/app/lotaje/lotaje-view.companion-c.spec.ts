@@ -53,6 +53,8 @@ function dumpDom(el: Element, depth = 0, out: string[] = []): string[] {
 // same `dumpDom` and inputs (owner-authorized, RFC-023 §5): every changed line is a D.23.6 control.
 // PAGE_PER_ACCOUNT / PAGE_SHARED were re-captured again for RFC-024 T2 (D.24.5, owner spec): the
 // editor is a table, its mode control native radios, with a master checkbox and a live counter.
+// And for D.24.9 / D.24.10 (owner-authorized): the edit icons of each row and of the common risk,
+// and the status line and «Editar cuentas» in parts a phone can stack or shorten; same text.
 const PAGE_SINGLE = String.raw`div [class=lotaje-root]
   header [class=lotaje-header]
     div [class=lotaje-header-identity]
@@ -213,9 +215,13 @@ const PAGE_PER_ACCOUNT = String.raw`div [class=lotaje-root]
         span [class=lotaje-label] "Riesgo total"
         span [class=lotaje-risk-usd] "$1250.00"
       div [class=lotaje-summary-cell lotaje-summary-cell--accounts]
-        span [class=lotaje-accounts-status] "2 cuentas · riesgo por cuenta"
+        span [class=lotaje-accounts-status]
+          span [class=lotaje-status-count] "2 cuentas"
+          span [class=lotaje-status-separator] "·"
+          span [class=lotaje-status-mode] "riesgo por cuenta"
         h2 [class=lotaje-accounts-heading hidden=] "Editar cuentas"
-        button [aria-controls=lotaje-accounts-editor aria-expanded=false class=lotaje-accounts-toggle type=button] "Editar cuentas"
+        button [aria-controls=lotaje-accounts-editor aria-expanded=false class=lotaje-accounts-toggle type=button] "Editar"
+          span [class=lotaje-wide-only] "cuentas"
     div [class=lotaje-accounts-section]
       div [aria-label=Cuentas class=lotaje-accounts-editor hidden= id=lotaje-accounts-editor role=group]
         div [class=lotaje-accounts-editor-top]
@@ -361,8 +367,13 @@ const PAGE_PER_ACCOUNT = String.raw`div [class=lotaje-root]
           li [class=lotaje-answer-row data-account-id=primary]
             span [class=lotaje-answer-name]
               span [class=lotaje-answer-name-text] "Cuenta 1"
+              button [aria-expanded=false aria-label=Editar Cuenta 1 class=lotaje-edit-trigger lotaje-edit-account data-quick-edit=account title=Editar Cuenta 1 type=button]
+                svg [class=lotaje-icon]
               span [class=lotaje-answer-sub-narrow] "$1000.00"
             span [class=lotaje-answer-risk] "$1000.00"
+            span [class=lotaje-edit-risk-tool]
+              button [aria-expanded=false aria-haspopup=dialog aria-label=Cambiar riesgo de Cuenta 1 class=lotaje-edit-trigger lotaje-edit-risk data-quick-edit=risk title=Cambiar riesgo de Cuenta 1 type=button]
+                svg [class=lotaje-icon]
             div [class=lotaje-answer-figure]
               span [class=lotaje-copy-content]
                 span [class=lotaje-lots-value] "2.00"
@@ -376,8 +387,13 @@ const PAGE_PER_ACCOUNT = String.raw`div [class=lotaje-root]
           li [class=lotaje-answer-row data-account-id=a1]
             span [class=lotaje-answer-name]
               span [class=lotaje-answer-name-text] "Cuenta 2"
+              button [aria-expanded=false aria-label=Editar Cuenta 2 class=lotaje-edit-trigger lotaje-edit-account data-quick-edit=account title=Editar Cuenta 2 type=button]
+                svg [class=lotaje-icon]
               span [class=lotaje-answer-sub-narrow] "$250.00"
             span [class=lotaje-answer-risk] "$250.00"
+            span [class=lotaje-edit-risk-tool]
+              button [aria-expanded=false aria-haspopup=dialog aria-label=Cambiar riesgo de Cuenta 2 class=lotaje-edit-trigger lotaje-edit-risk data-quick-edit=risk title=Cambiar riesgo de Cuenta 2 type=button]
+                svg [class=lotaje-icon]
             div [class=lotaje-answer-figure]
               span [class=lotaje-copy-content]
                 span [class=lotaje-lots-value] "0.50"
@@ -446,9 +462,16 @@ const PAGE_SHARED = String.raw`div [class=lotaje-root]
         span [class=lotaje-label] "Riesgo total"
         span [class=lotaje-risk-usd] "$1500.00"
       div [class=lotaje-summary-cell lotaje-summary-cell--accounts]
-        span [class=lotaje-accounts-status] "2 cuentas · 1 % cada una"
+        span [class=lotaje-accounts-status]
+          span [class=lotaje-status-count] "2 cuentas"
+          span [class=lotaje-status-separator] "·"
+          span [class=lotaje-status-mode] "1 % cada una"
+        span [class=lotaje-edit-risk-tool]
+          button [aria-expanded=false aria-haspopup=dialog aria-label=Cambiar el riesgo de todas las cuentas class=lotaje-edit-trigger lotaje-edit-risk data-quick-edit=common title=Cambiar el riesgo de todas las cuentas type=button]
+            svg [class=lotaje-icon]
         h2 [class=lotaje-accounts-heading hidden=] "Editar cuentas"
-        button [aria-controls=lotaje-accounts-editor aria-expanded=false class=lotaje-accounts-toggle type=button] "Editar cuentas"
+        button [aria-controls=lotaje-accounts-editor aria-expanded=false class=lotaje-accounts-toggle type=button] "Editar"
+          span [class=lotaje-wide-only] "cuentas"
     div [class=lotaje-accounts-section]
       div [aria-label=Cuentas class=lotaje-accounts-editor hidden= id=lotaje-accounts-editor role=group]
         div [class=lotaje-accounts-editor-top]
@@ -586,8 +609,13 @@ const PAGE_SHARED = String.raw`div [class=lotaje-root]
           li [class=lotaje-answer-row data-account-id=primary]
             span [class=lotaje-answer-name]
               span [class=lotaje-answer-name-text] "Cuenta 1"
+              button [aria-expanded=false aria-label=Editar Cuenta 1 class=lotaje-edit-trigger lotaje-edit-account data-quick-edit=account title=Editar Cuenta 1 type=button]
+                svg [class=lotaje-icon]
               span [class=lotaje-answer-sub-narrow] "$1000.00"
             span [class=lotaje-answer-risk] "$1000.00"
+            span [class=lotaje-edit-risk-tool]
+              button [aria-expanded=false aria-haspopup=dialog aria-label=Cambiar riesgo de Cuenta 1 class=lotaje-edit-trigger lotaje-edit-risk data-quick-edit=risk title=Cambiar riesgo de Cuenta 1 type=button]
+                svg [class=lotaje-icon]
             div [class=lotaje-answer-figure]
               span [class=lotaje-copy-content]
                 span [class=lotaje-lots-value] "2.00"
@@ -601,8 +629,13 @@ const PAGE_SHARED = String.raw`div [class=lotaje-root]
           li [class=lotaje-answer-row data-account-id=a1]
             span [class=lotaje-answer-name]
               span [class=lotaje-answer-name-text] "Cuenta 2"
+              button [aria-expanded=false aria-label=Editar Cuenta 2 class=lotaje-edit-trigger lotaje-edit-account data-quick-edit=account title=Editar Cuenta 2 type=button]
+                svg [class=lotaje-icon]
               span [class=lotaje-answer-sub-narrow] "$500.00"
             span [class=lotaje-answer-risk] "$500.00"
+            span [class=lotaje-edit-risk-tool]
+              button [aria-expanded=false aria-haspopup=dialog aria-label=Cambiar riesgo de Cuenta 2 class=lotaje-edit-trigger lotaje-edit-risk data-quick-edit=risk title=Cambiar riesgo de Cuenta 2 type=button]
+                svg [class=lotaje-icon]
             div [class=lotaje-answer-figure]
               span [class=lotaje-copy-content]
                 span [class=lotaje-lots-value] "1.00"
@@ -1054,24 +1087,20 @@ describe('lotaje-view: companion redesign C (RFC-022 T6)', () => {
       expect(textOf(q(p, 'button.lotaje-risk-done'))).toBe('Listo');
     });
 
-    it('shared mode: «Riesgo común», ONE % input named «Riesgo común», read-only $ per enabled account', () => {
+    it('shared mode: ONE % input for every account, in the bottom panel, with the real total', () => {
       const { doc } = mountCompanion(XAU, multi('shared'));
       open(doc);
-      const p = panel(doc);
+      const p = q<HTMLElement>(doc, '.lotaje-quick');
 
-      expect(textOf(q(p, '.lotaje-risk-title'))).toBe('Riesgo común');
+      expect(textOf(q(p, '.lotaje-quick-title'))).toBe('Riesgo');
+      expect(textOf(q(p, '.lotaje-quick-name'))).toBe('Todas las cuentas');
       const inputs = all<HTMLInputElement>(p, 'input');
       expect(inputs).toHaveLength(1);
-      expect(inputs[0].id).toBe('lotaje-risk');
-      expect(inputs[0].getAttribute('aria-label')).toBe('Riesgo común');
-      const lines = all<HTMLElement>(p, '.lotaje-risk-row');
-      expect(lines.map((l) => textOf(q(l, '.lotaje-risk-name')))).toEqual(['Cuenta 1', 'Cuenta 2']);
-      expect(lines.map((l) => textOf(q(l, '.lotaje-risk-usd')))).toEqual([
-        formatMoney(1000),
-        formatMoney(500),
-      ]);
-      expect(all(p, '.lotaje-risk-row input')).toHaveLength(0);
-      expect(textOf(q(p, 'button.lotaje-risk-done'))).toBe('Listo');
+      expect(inputs[0].getAttribute('aria-label')).toBe('Riesgo de Todas las cuentas');
+      expect(textOf(q(p, '.lotaje-quick-summary'))).toBe(
+        `${formatMoney(1500)} de riesgo real en total`,
+      );
+      expect(textOf(q(p, '.lotaje-quick-button'))).toBe('Listo');
     });
 
     it('single mode: «Riesgo», the shared layout with one account', () => {
@@ -1095,7 +1124,7 @@ describe('lotaje-view: companion redesign C (RFC-022 T6)', () => {
       for (const accounts of [INITIAL_ACCOUNTS, multi('shared'), multi('per-account')]) {
         const { doc } = mountCompanion(XAU, accounts);
         open(doc);
-        const p = panel(doc);
+        const p = q<HTMLElement>(doc, '#lotaje-risk-settings, .lotaje-quick');
         expect(p.querySelector('input[type="checkbox"]')).toBeNull();
         expect(p.querySelector('input[name="balance"]')).toBeNull();
         expect(p.querySelector('[data-field="balance"]')).toBeNull();
@@ -1196,13 +1225,15 @@ describe('lotaje-view: companion redesign C (RFC-022 T6)', () => {
       const { doc } = mountCompanion(XAU, multi('shared'), t);
       open(doc);
 
-      type(q<HTMLInputElement>(doc, '#lotaje-risk'), '0.5');
+      type(q<HTMLInputElement>(doc, '.lotaje-quick input'), '0.5');
 
-      expect(all(panel(doc), '.lotaje-risk-row .lotaje-risk-usd').map((el) => textOf(el))).toEqual([
+      expect(rows(doc).map((r) => textOf(q(r, '.lotaje-answer-risk')))).toEqual([
         formatMoney(500),
         formatMoney(250),
       ]);
       expect(rows(doc).map((r) => textOf(q(r, '.lotaje-lots-value')))).toEqual(['1.00', '0.50']);
+      expect(writesTo(t, LOTAJE_STORAGE_KEY)).toHaveLength(0);
+      q<HTMLButtonElement>(doc, '.lotaje-quick-button').click();
       expect(writesTo(t, LOTAJE_STORAGE_KEY)).toHaveLength(1);
     });
 

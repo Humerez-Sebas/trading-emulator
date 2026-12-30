@@ -162,6 +162,7 @@ function attachCompanion(companionWin: Window, hostDoc: Document, hostWin: Windo
   const carriedAccounts: AccountsState = getMountedAccounts();
   const companionDoc = companionWin.document;
 
+  declareViewport(companionDoc);
   copyStylesheets(hostDoc, companionDoc);
   mirrorTheme(hostDoc, companionDoc);
   // Product design §9.1/§6.3: the companion floats in its own window and
@@ -287,6 +288,18 @@ function renderHostPlaceholder(hostDoc: Document, companionWin: Window): void {
 
   placeholder.append(message, returnButton);
   container.append(placeholder);
+}
+
+/**
+ * D.24.10. A phone has no floating window: `window.open` gives a full browser tab, and its
+ * `about:blank` document declares no viewport. Safari then lays it out 980 px wide and shrinks
+ * the whole calculator to fit. Inert in a desktop window or Picture-in-Picture.
+ */
+function declareViewport(doc: Document): void {
+  const meta = doc.createElement('meta');
+  meta.name = 'viewport';
+  meta.content = 'width=device-width, initial-scale=1';
+  doc.head.appendChild(meta);
 }
 
 /**
