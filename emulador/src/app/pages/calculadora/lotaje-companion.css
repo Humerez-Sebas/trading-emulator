@@ -105,7 +105,6 @@ html[data-lotaje-companion]
     .lotaje-field-group .lotaje-label,
     .lotaje-field-group .lotaje-field-suffix,
     .lotaje-field-group .lotaje-stop-step,
-    .lotaje-risk-hint,
     .lotaje-risk-common .lotaje-risk-label,
     .lotaje-risk-panel .lotaje-field-suffix,
     .lotaje-risk-row .lotaje-risk-usd,
@@ -463,11 +462,6 @@ html[data-lotaje-companion] #lotaje-mount .lotaje-risk-title {
   margin: 0;
   font-size: var(--text-sm);
   font-weight: var(--weight-semibold);
-  color: var(--text);
-}
-html[data-lotaje-companion] #lotaje-mount .lotaje-risk-hint {
-  margin: 0;
-  font-size: var(--text-2xs);
   color: var(--text);
 }
 /* Shared / single: ONE compact row — small muted label left, ~90 px % input

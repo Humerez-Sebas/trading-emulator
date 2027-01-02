@@ -104,6 +104,7 @@ import {
   buildBrokerField,
   buildMultiAnswerBody,
   buildRiskUnitControl,
+  buildRiskUnitSwitch,
   commonRiskText,
   isAccountNumericInput,
   patchAnswerBody,
@@ -713,6 +714,7 @@ function setRiskSettingsOpen(open: boolean): void {
     refs.answerZone.hidden = open;
   }
   syncRiskSettingsDismissListener();
+  fitMiniToVisibleArea();
 }
 
 function syncRiskSettingsDismissListener(): void {
@@ -812,9 +814,30 @@ function onAddAccountClick(): void {
 
 function onRiskModeSelect(mode: RiskMode): void {
   if (currentAccounts.riskMode === mode) return;
+  if (companionHost) {
+    switchCompanionRiskMode(mode);
+    return;
+  }
   transitionAccounts(setRiskMode(currentAccounts, mode));
   // The structure was rebuilt: the control the user just used is a new element.
   refs?.accounts.modeOptions?.[mode].focus();
+}
+
+/**
+ * RFC-024 D.24.13. The mini edits each mode in a surface of its own (the bottom panel for the common
+ * risk, the settings for every account's), so switching closes one and opens the other, with the
+ * focus on the option just pressed. The same model operation as the page: each mode keeps its
+ * values, so switching back restores every lot. An unsaved common risk is dropped, as on any exit
+ * that is not «Listo».
+ */
+function switchCompanionRiskMode(mode: RiskMode): void {
+  dropQuickEditor();
+  // Before the transition: it replaces the trigger and the panel this one still points at.
+  setRiskSettingsOpen(false);
+  transitionAccounts(setRiskMode(currentAccounts, mode));
+  if (mode === 'shared') toggleQuickEdit('common', PRIMARY_ACCOUNT_ID);
+  else setRiskSettingsOpen(true);
+  (quickEditor?.modeButtons ?? refs?.accounts.risk?.modeButtons)?.[mode].focus();
 }
 
 function onAccountToggle(id: string, enabled: boolean): void {
@@ -883,6 +906,33 @@ function setAccountsEditorOpen(open: boolean): void {
 /** One function for the whole module, so `mount` and `unmount` add and remove the same one. */
 function onVisibleAreaChange(): void {
   if (refs) fitAccountsSheet(refs.accounts);
+  if (quickEditor) placeQuickEditor();
+  else fitMiniToVisibleArea();
+}
+
+/**
+ * The mini on a phone, while a risk is being edited: the keyboard covers the page instead of
+ * shrinking it, and sometimes the browser also slides the page up under it. The mini is then
+ * exactly the area left in sight, so the bottom panel stands on the keyboard and the list of
+ * accounts scrolls above it. Everywhere else it keeps its own height.
+ */
+function fitMiniToVisibleArea(editing = quickEditor !== null || riskSettingsOpen): void {
+  const host = currentRoot?.parentElement;
+  const visible = currentDoc?.defaultView?.visualViewport;
+  if (!companionHost || !currentDoc || !host || !visible) return;
+  // A pinch zoom also shrinks the area in sight, but covers nothing: `scale` undoes it.
+  const height = Math.round(visible.height * visible.scale);
+  const covered = editing && height < currentDoc.documentElement.clientHeight - 1;
+  const { style } = host;
+  const before = style.height;
+  // Where it stands without the push: never cleared to measure, or the list would lose its scroll.
+  const top = host.getBoundingClientRect().top - (parseFloat(style.marginTop) || 0);
+  style.marginTop = covered ? `${Math.max(0, Math.round(visible.offsetTop - top))}px` : '';
+  style.height = covered ? `${height}px` : '';
+  style.overflowY = covered && !quickEditor ? 'auto' : '';
+  // Only when the room changed: sliding must not undo the trader's own scrolling.
+  if (!covered || style.height === before) return;
+  currentDoc.activeElement?.closest('.lotaje-risk-row')?.scrollIntoView?.({ block: 'nearest' });
 }
 
 function openSheetAccount(id: string | null): void {
@@ -1056,6 +1106,7 @@ const QUICK_EDIT_CALLBACKS: QuickEditCallbacks = {
   onRisk: (text) => onQuickEdit((edit) => withRiskText(edit, text)),
   onRiskUnit: (riskUnit) => onQuickEdit((edit) => updateDraft(edit, { riskUnit })),
   onRiskStep: (direction) => onQuickEdit((edit) => stepRisk(edit, direction)),
+  onModeSelect: onRiskModeSelect,
   onSave: () => closeQuickEdit({ save: true, returnFocus: true }),
   onCancel: () => closeQuickEdit({ save: false, returnFocus: true }),
 };
@@ -1081,6 +1132,7 @@ function dropQuickEditor(): void {
     quickEditDismissHandler = null;
   }
   currentDoc?.defaultView?.removeEventListener('resize', placeQuickEditor);
+  fitMiniToVisibleArea();
 }
 
 /** The edit's account must still be the one it was opened on, and still be listed. */
@@ -1119,6 +1171,7 @@ function placeQuickEditor(): void {
   if (!editor || !quickEdit || !refs) return;
   const { edit } = quickEdit;
   if (companionHost) {
+    fitMiniToVisibleArea();
     liftEditedRow(editor, edit);
     return;
   }
@@ -1211,6 +1264,7 @@ function buildAccountsStructure(
     brokerField: fields.brokerField,
     brokerSelect: fields.brokerSelect,
     riskUnit: fields.riskUnit,
+    unitSwitch: fields.unitSwitch,
   };
   const section = usesAccountsSheet(doc, accounts)
     ? renderAccountsSheet(doc, root, input, ACCOUNTS_CALLBACKS, buildIcon, primary, {
@@ -1972,15 +2026,15 @@ interface RiskFields {
    * RFC-023 D.23.6: account 1's broker (the page's own summary cell, the select
    * reparented into its row, and the muted broker-symbol text under it) and the
    * %/$ control that replaces the risk field's «%» suffix. The companion carries
-   * the same cells but never attaches the broker cell and keeps a static suffix
-   * (`riskUnit` is `null`, `riskSuffix` set) — its unit display is T4's.
+   * the same cells but never attaches the broker cell, and its unit is one button
+   * (`riskUnit` is `null`, `unitSwitch` set; D.24.14), synced with its settings line.
    */
   readonly brokerCell: HTMLElement;
   readonly brokerField: HTMLElement;
   readonly brokerSelect: HTMLSelectElement;
   readonly brokerSymbol: HTMLElement;
   readonly riskUnit: RiskUnitControl | null;
-  readonly riskSuffix: HTMLElement | null;
+  readonly unitSwitch: HTMLButtonElement | null;
 }
 
 function buildRiskFields(doc: Document, state: LotajeState, derived: LotajeDerived): RiskFields {
@@ -2010,15 +2064,12 @@ function buildRiskFields(doc: Document, state: LotajeState, derived: LotajeDeriv
   riskPctInput.value = state.riskPctText;
   riskPctInput.addEventListener('input', onRiskPctInput);
   riskField.append(riskPctInput);
-  // RFC-023 D.23.2: on the page the unit is a control in the field; the
-  // companion (T4) keeps today's static suffix.
+  // RFC-023 D.23.2: the unit is a control in the field; in the companion, one button.
   let riskUnit: RiskUnitControl | null = null;
-  let riskSuffix: HTMLElement | null = null;
+  let unitSwitch: HTMLButtonElement | null = null;
   if (companionHost) {
-    riskSuffix = doc.createElement('span');
-    riskSuffix.className = 'lotaje-field-suffix';
-    riskSuffix.textContent = '%';
-    riskField.append(riskSuffix);
+    unitSwitch = buildRiskUnitSwitch(doc, riskPctInput, onPrimaryRiskUnit);
+    riskField.append(unitSwitch);
   } else {
     riskUnit = buildRiskUnitControl(doc, 'pct', RISK_UNIT_LABEL, onPrimaryRiskUnit);
     riskField.append(riskUnit.root);
@@ -2072,7 +2123,7 @@ function buildRiskFields(doc: Document, state: LotajeState, derived: LotajeDeriv
     brokerSelect: broker.select,
     brokerSymbol,
     riskUnit,
-    riskSuffix,
+    unitSwitch,
   };
 }
 
@@ -2610,7 +2661,6 @@ function syncPrimaryAccountControls(
     sizing.riskUnit === 'usd' ? sizing.riskUsdText : state.riskPctText,
   );
   if (fields.riskUnit) syncRiskUnitControl(fields.riskUnit, sizing.riskUnit);
-  if (fields.riskSuffix) fields.riskSuffix.textContent = sizing.riskUnit === 'usd' ? '$' : '%';
   syncBrokerSelect(fields.brokerSelect, sizing.broker);
   fields.brokerSymbol.textContent = derived.brokerSymbol ?? '';
   fields.brokerSymbol.hidden = derived.brokerSymbol === null;
@@ -2862,6 +2912,7 @@ export function unmount(): void {
   removeAssetDismissListener();
   removeRiskSettingsDismissListener();
   dropQuickEditor();
+  fitMiniToVisibleArea(false);
   const visible = currentDoc?.defaultView?.visualViewport;
   visible?.removeEventListener('resize', onVisibleAreaChange);
   visible?.removeEventListener('scroll', onVisibleAreaChange);

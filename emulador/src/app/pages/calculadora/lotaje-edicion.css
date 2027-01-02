@@ -555,6 +555,69 @@ html[data-lotaje-companion] #lotaje-mount .lotaje-settings-trigger--value {
   font-variant-numeric: tabular-nums;
 }
 
+/* The risk mode, in the heading of both risk surfaces (D.24.13). The pressed option already says
+   «por cuenta» / «para todas», so those words of the heading are only for assistive technology. */
+html[data-lotaje-companion] #lotaje-mount :is(.lotaje-risk-head, .lotaje-quick-head) {
+  align-items: center;
+}
+html[data-lotaje-companion] #lotaje-mount .lotaje-mode-toggle {
+  height: 28px;
+  background: var(--surface);
+}
+html[data-lotaje-companion] #lotaje-mount .lotaje-mode-option {
+  padding: 0 10px;
+}
+html[data-lotaje-companion]
+  #lotaje-mount
+  :is(.lotaje-unseen, .lotaje-quick-name:has(+ .lotaje-mode-toggle)) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The unit at the end of a risk field is the button that changes it (D.24.14). */
+html[data-lotaje-companion] #lotaje-mount .lotaje-field:has(> .lotaje-unit-switch) {
+  gap: var(--space-1);
+  padding: 0 1px 0 10px;
+}
+html[data-lotaje-companion] #lotaje-mount .lotaje-unit-switch {
+  appearance: none;
+  min-width: 24px;
+  min-height: 24px;
+  padding: 0;
+  background: var(--surface-3);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-xs);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+  cursor: pointer;
+  pointer-events: auto;
+}
+html[data-lotaje-companion] #lotaje-mount .lotaje-unit-switch:hover {
+  background: var(--border-strong);
+}
+html[data-lotaje-companion] #lotaje-mount .lotaje-unit-switch:focus-visible {
+  outline: none;
+  box-shadow: var(--ring);
+}
+html[data-lotaje-companion] #lotaje-mount .lotaje-quick--sheet .lotaje-unit-switch {
+  min-width: 30px;
+  min-height: 30px;
+}
+
+/* Eight accounts at 320 x 340: closer lines, so «Listo» stays inside the window. */
+@media (max-height: 400px) {
+  html[data-lotaje-companion] #lotaje-mount .lotaje-risk-list:has(> :nth-child(8)) {
+    gap: 1px;
+    margin-block: -4px;
+  }
+}
+
 /* The window holds still while the panel is open: exactly its own height, so the panel sits
    on its bottom edge however long the list is. `liftEditedRow` keeps the edited row in view. */
 html[data-lotaje-companion] #lotaje-mount:has(.lotaje-quick--sheet) {
