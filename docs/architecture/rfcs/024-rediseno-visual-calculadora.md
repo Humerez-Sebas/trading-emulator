@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 | :--- | :--- |
-| **Estado** | **ENTREGADA** — en `develop` con el PR #81 (2026-12-20), más D.24.9 y D.24.10 (PR #84) y D.24.11 (2026-12-30); publicada en `main` con el PR #86. D.24.12 (2026-12-30): PR #89, publicada con el PR #90. Bitácora: `.superpowers/rfc-024/dev-log.md`. |
+| **Estado** | **ENTREGADA** — en `develop` con el PR #81 (2026-12-20), más D.24.9 y D.24.10 (PR #84) y D.24.11 (2026-12-30); publicada en `main` con el PR #86. D.24.12 (2026-12-30): PR #89, publicada con el PR #90. D.24.13 y D.24.14 (2027-01-01) son posteriores a esa publicación. Bitácora: `.superpowers/rfc-024/dev-log.md`. |
 | **Fecha** | 2026-12-19 |
 | **Bloque** | Producto — fuera de la secuencia Mastery Block |
 | **Documentos Rectores** | [PHILOSOPHY.md](../../engineering/PHILOSOPHY.md), [RFC-022](./022-calculadora-multicuenta.md), [RFC-023](./023-broker-por-cuenta-y-riesgo-usd.md), [DESIGN_SYSTEM.md](../../../DESIGN_SYSTEM.md) |
@@ -193,14 +193,52 @@ cada página se abre desde el principio. Antes la página se desplazaba dentro d
 el área visible del iPhone, y las etiquetas ocultas del editor alargaban el documento por debajo del contenido:
 de ahí la zona negra. Vale para todas las páginas; por encima de 760 px no cambia nada.
 
+### D.24.13 — Elegir el modo de riesgo desde la mini
+
+*Pedido del owner (2027-01-01).* La mini cambiaba el riesgo, pero no si era uno para todas o uno por cuenta:
+eso solo estaba en «Editar cuentas», en la página. Cambiar el riesgo de una fila pasaba todas a «por cuenta»
+(D.24.9) y desde la mini no había vuelta.
+
+El botón de riesgo de la cabecera abre, en los dos modos, una ventana titulada «Riesgo» con el mismo selector de
+la página al lado: «Mismo para todas | Por cuenta». Elegir el otro cambia de ventana en el acto: el panel de
+abajo con el riesgo común, o la lista con el riesgo de cada cuenta. Es la misma operación que en la página: cada
+modo conserva sus valores, así que ir y volver no pierde ninguno. «Mismo para todas» usa el riesgo de la cuenta 1.
+Un riesgo común escrito sin pulsar «Listo» se descarta al cambiar. Con una sola cuenta, y en el panel de una
+fila, no aparece.
+
+Se descartaron un botón propio en la cabecera, que no entra a 320 px junto a «7 de 8 activas» y cambiaría todos
+los lotes sin enseñar antes los riesgos, y un enlace solo para volver, que dejaría la ida escondida en las filas.
+
+El selector ocupa el lugar del rótulo «riesgo $» de la lista; los importes ya llevan su símbolo. Son dos botones y
+no opciones de radio, porque con radios una flecha del teclado ya cambiaría de ventana. Esto reemplaza lo dicho en
+D.24.9 (punto 7) y en RFC-022 D.22.8 sobre cambiar el modo solo en la página.
+
+### D.24.14 — Cambiar entre % y $ desde la mini
+
+*Pedido del owner (2027-01-01), al probar D.24.13 en el celular.* La mini mostraba la unidad de cada riesgo, pero
+solo la página podía cambiarla: a una cuenta en % no se le podían poner $100.
+
+El «%» o «$» del final del campo es ahora el botón que cambia al otro, en los tres lugares donde la mini edita un
+riesgo: la lista por cuenta, el panel de abajo (el común o el de una fila) y el campo de una sola cuenta. Es la
+propuesta del owner. El par `%`/`$` de la página no entra: le quitaría al número el sitio para «1000.00».
+
+La regla es la de RFC-023 D.23.2: cada unidad guarda su propio texto y nada se convierte. Si la otra unidad nunca se
+escribió, el campo queda vacío y recibe el foco, que en el celular abre el teclado. En la lista el cambio se guarda
+en el acto, igual que lo que se escribe; en el panel de abajo, con «Listo». En el celular el botón mide 44 px de alto
+y 44 px de ancho (36 px en pantallas de 320 px).
+
+**El teclado del celular tapaba lo que se escribía.** Ya pasaba desde D.24.9: el panel de abajo quedaba entero detrás
+del teclado, y en la lista, las últimas cuentas. Mientras se edita un riesgo, la mini mide ahora justo el área que el
+teclado deja a la vista: el panel se apoya en él y la lista se desplaza hasta la cuenta que se escribe.
+
 ## 4. Barrido de decisiones congeladas
 
 | Decisión | Qué dice hoy | Con RFC-024 |
 | :--- | :--- | :--- |
 | RFC-022 D.22.4 | Respuesta sin encabezados; editor como lista con encabezado decorativo; pie «N cuentas» | Enmendada por D.24.4 y D.24.5; en el celular, el editor es una ventana (D.24.12) |
 | RFC-022 D.22.7 | Cada fila copia su cifra; la cifra es el botón | Enmendada en la página: la cifra queda fuera del botón «Copiar» (D.24.4), pero un clic en cualquier parte de la fila copia, igual que en la mini (pedido del owner, 2026-12-20). El botón sigue siendo el único control de la fila que copia (D.24.9 agrega los iconos de edición). Payload, atajos y nombres accesibles se mantienen. En la mini, la fila entera sigue siendo el botón, con el icono del riesgo aparte |
-| RFC-022 D.22.8 | Mini: nombre · riesgo · lote; tres densidades; sin textos de atajos | Enmendada por D.24.6; densidades y «sin textos de atajos» se mantienen. En la lista compacta, una cuenta con broker ya no muestra su riesgo en dólares. Los ajustes de «Riesgo común» de la mini pasan al panel inferior (D.24.9); los tamaños se siguen cambiando solo en la página. En el celular, el activo se elige también en la mini (D.24.11) |
-| RFC-023 D.23.6 | Broker en una línea suelta bajo el selector; respuesta «Broker · símbolo» solo con broker | Enmendada por D.24.4 y D.24.5 |
+| RFC-022 D.22.8 | Mini: nombre · riesgo · lote; tres densidades; sin textos de atajos | Enmendada por D.24.6; densidades y «sin textos de atajos» se mantienen. En la lista compacta, una cuenta con broker ya no muestra su riesgo en dólares. Los ajustes de «Riesgo común» de la mini pasan al panel inferior (D.24.9); los tamaños se siguen cambiando solo en la página. En el celular, el activo se elige también en la mini (D.24.11), y el modo de riesgo en cualquier equipo (D.24.13) |
+| RFC-023 D.23.6 | Broker en una línea suelta bajo el selector; respuesta «Broker · símbolo» solo con broker; en la mini, la unidad y el broker se cambian solo en la página | Enmendada por D.24.4 y D.24.5; la unidad se cambia también en la mini (D.24.14), el broker no |
 | RFC-023 D.23.7 | `<select>` nativo, sin listbox propio | Se mantiene; `appearance: base-select` es el mismo `<select>` |
 | RFC-022 D.22.9, RFC-023 D.23.8 | Fuera de alcance | Sin cambios; tampoco hay conversor de puntos MT5 |
 

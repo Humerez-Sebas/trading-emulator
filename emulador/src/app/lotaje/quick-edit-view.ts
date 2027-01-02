@@ -3,22 +3,27 @@
  *
  *  - page, risk only: a small dialog that hangs from the icon that opened it;
  *  - page, whole account: a form that unfolds inside the account's own answer row;
- *  - mini, risk only: a dialog at the bottom of the window.
+ *  - mini, risk only: a dialog at the bottom of the window; the common risk's one also holds the
+ *    risk mode (D.24.13).
  *
  * Builders and an in-place sync only. `lotaje-view` owns the draft, places the element,
  * decides focus and handles Escape / Enter / outside presses. The element is built once per
  * edit and never rebuilt while it is open, so the field being typed into keeps its caret.
  */
-import { ACCOUNT_NAME_MAX, type AccountRow } from './accounts-model';
+import { ACCOUNT_NAME_MAX, type AccountRow, type RiskMode } from './accounts-model';
 import {
   RISK_UNIT_LABEL,
   buildBrokerField,
   buildInputField,
+  buildModeSwitch,
   buildRiskUnitControl,
+  buildRiskUnitSwitch,
   syncBrokerOptionLabels,
   syncBrokerSelect,
   syncRiskUnitControl,
+  syncRiskUnitSwitch,
   type AccountsIconFactory,
+  type ModeButtons,
   type RiskUnitControl,
 } from './accounts-view';
 import type { CalculatorBrokerId } from './brokers';
@@ -41,6 +46,8 @@ export interface QuickEditCallbacks {
   onRisk(value: string): void;
   onRiskUnit(unit: RiskUnit): void;
   onRiskStep(direction: -1 | 1): void;
+  /** Mini only: one risk for all, or one per account. Not part of the draft: it applies at once. */
+  onModeSelect(mode: RiskMode): void;
   onSave(): void;
   onCancel(): void;
 }
@@ -63,8 +70,11 @@ export interface QuickEditorRefs {
   readonly brokerSelect: HTMLSelectElement | null;
   readonly balanceInput: HTMLInputElement | null;
   readonly riskInput: HTMLInputElement | null;
-  /** Page only; the mini shows the unit as a static suffix and never changes it. */
+  /** Page only; in the mini the unit is one button (D.24.14). */
   readonly riskUnit: RiskUnitControl | null;
+  readonly unitSwitch: HTMLButtonElement | null;
+  /** The mini's common risk only. */
+  readonly modeButtons: ModeButtons | null;
   /** «0.50 lotes · $500.00 de riesgo real», live. */
   readonly summary: HTMLElement;
   readonly save: HTMLButtonElement;
@@ -137,12 +147,16 @@ function buildRiskControl(
   input: QuickEditInput,
   cb: QuickEditCallbacks,
   icon: AccountsIconFactory,
-): { root: HTMLElement; riskInput: HTMLInputElement; riskUnit: RiskUnitControl | null } {
+): Pick<QuickEditorRefs, 'riskUnit' | 'unitSwitch'> & {
+  root: HTMLElement;
+  riskInput: HTMLInputElement;
+} {
   const { draft } = input.edit;
   const riskInput = numericInput(doc, 'risk', `Riesgo de ${ownerName(input)}`, cb.onRisk);
   const riskUnit = input.companion
     ? null
     : buildRiskUnitControl(doc, draft.riskUnit, RISK_UNIT_LABEL, cb.onRiskUnit);
+  const unitSwitch = input.companion ? buildRiskUnitSwitch(doc, riskInput, cb.onRiskUnit) : null;
   const step = (direction: -1 | 1): HTMLButtonElement => {
     const button = doc.createElement('button');
     button.type = 'button';
@@ -155,15 +169,10 @@ function buildRiskControl(
   const root = element(doc, 'div', 'lotaje-quick-risk');
   root.append(
     step(-1),
-    buildInputField(
-      doc,
-      riskInput,
-      riskUnit?.root ?? (draft.riskUnit === 'usd' ? '$' : '%'),
-      'risk',
-    ),
+    buildInputField(doc, riskInput, riskUnit?.root ?? unitSwitch, 'risk'),
     step(1),
   );
-  return { root, riskInput, riskUnit };
+  return { root, riskInput, riskUnit, unitSwitch };
 }
 
 function buildHead(doc: Document, name: string): HTMLElement {
@@ -207,7 +216,13 @@ export function buildQuickEditor(
     root.setAttribute('role', 'dialog');
     root.setAttribute('aria-label', `Riesgo · ${name}`);
     const notice = input.edit.kind === 'risk' ? buildSplitNotice(doc, input) : null;
-    root.append(buildHead(doc, name), risk.root, ...(notice ? [notice] : []));
+    const head = buildHead(doc, name);
+    const mode =
+      input.companion && input.edit.kind === 'common'
+        ? buildModeSwitch(doc, 'shared', cb.onModeSelect)
+        : null;
+    if (mode) head.append(mode.root);
+    root.append(head, risk.root, ...(notice ? [notice] : []));
     if (input.companion) {
       root.className = 'lotaje-quick lotaje-quick--sheet';
       root.append(summary, save);
@@ -222,6 +237,8 @@ export function buildQuickEditor(
       balanceInput: null,
       riskInput: risk.riskInput,
       riskUnit: risk.riskUnit,
+      unitSwitch: risk.unitSwitch,
+      modeButtons: mode?.buttons ?? null,
       summary,
       save,
     };
@@ -282,6 +299,8 @@ function buildAccountForm(
     balanceInput,
     riskInput: risk.riskInput,
     riskUnit: risk.riskUnit,
+    unitSwitch: risk.unitSwitch,
+    modeButtons: null,
     summary,
     save,
   };
@@ -349,6 +368,7 @@ export function syncQuickEditor(refs: QuickEditorRefs, input: QuickEditInput): v
     syncBrokerSelect(refs.brokerSelect, draft.broker);
   }
   if (refs.riskUnit) syncRiskUnitControl(refs.riskUnit, draft.riskUnit);
+  if (refs.unitSwitch) syncRiskUnitSwitch(refs.unitSwitch, draft.riskUnit, ownerName(input));
   refs.save.disabled = !canSaveQuickEdit(input.edit);
   const next = summaryParts(refs.summary.ownerDocument, input);
   const text = next.map((part) => (typeof part === 'string' ? part : part.textContent)).join('');

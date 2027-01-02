@@ -301,3 +301,51 @@ And the shell was `100vh` (735) with 695 visible: two nested scrolls that took t
 - PR #89 merged to `develop` (`ebb2b38`) after the owner tried its preview; release PR #90 merged to `main` (`082a813`), same tree.
 - Gates on `ebb2b38`: tsc 0/0, lint 0, format 0, build 0 (initial 685.05 kB), ng test 230 files / 3242 exit 0.
 - The status rows of the RFC and `ROADMAP.md` ship with the back-merge, so `main` gets them in the next release.
+
+## D.24.13 — the risk mode from the mini (2027-01-01, branch `feature/rfc-024-modo-riesgo-mini`)
+
+Owner: the mini could not switch between one risk for all and one per account. No mockup wanted: explain the options, pick
+the best, build it. Three options, weighed with UI UX Pro Max (discoverability, touch target, focus management, consistency):
+
+- **Chosen:** the page's selector in the heading of both risk surfaces, which the same header button opens.
+- A header button of its own: no room at 320 px next to «7 de 8 activas», and it would move every lot unseen.
+- A «same for all» link in the per-account list only: the way in would stay hidden in the rows.
+
+- `buildModeSwitch` (`accounts-view.ts`): two `aria-pressed` buttons with the page control's look. Not radios: choosing
+  swaps the surface, which an arrow key must not do.
+- `switchCompanionRiskMode` (`lotaje-view.ts`): drops the draft, closes the settings, applies `setRiskMode`, opens the other
+  surface and focuses the pressed option. `setRiskMode`, as on the page, and not D.24.9's `splitCommonRisk`, which
+  overwrites each account's own risk: here the way back must lose nothing.
+- It opens the surface directly, not through the header button's handler: that one focuses a field, which on a phone would
+  raise the keyboard on the way.
+- The list lost its «riesgo $» caption to make room. Eight accounts at 320 x 340 use closer lines: «Listo» ends at 338 px;
+  before this change it ended at 355 and was cut.
+- Supersedes «the mode is changed on the page only» (RFC-022 D.22.8, D.24.9 item 7). No pre-existing spec changed. One in
+  `lotaje-view.companion-c.spec.ts` is still titled «has no … mode radios»: true to the letter, no longer the intent.
+- Tests: `lotaje-view.mini-risk-mode.spec.ts` (11). Six behaviours were broken on purpose, one at a time; they caught all six.
+- Checked on a local build of the real view: 1, 2, 3, 4, 7 and 8 accounts at 320 x 340, dark and light, mouse and keyboard;
+  320 x 568 touch; Safari on an iPhone 16 simulator, both ways. Not checked on a real iPhone, nor in the real floating window.
+- No independent audit.
+
+## D.24.14 — the risk unit from the mini (2027-01-01, same branch)
+
+Owner, testing D.24.13 on the phone: an account in % could not be given $100 there; only the page changed the unit. Proposed
+pressing the «%» / «$» itself. Built as proposed.
+
+- `buildRiskUnitSwitch` / `syncRiskUnitSwitch` (`accounts-view.ts`): one button where the static suffix was, in the per-account
+  lines, the bottom panel and the single account's field. It keeps the `lotaje-field-suffix` class, so what the suffix says is
+  still found in the same place. Name: «Riesgo de X en %. Cambiar a $» (holds the visible text, WCAG 2.5.3).
+- Not the page's radio pair: two options leave the 96 px field no room for «1000.00» (the input keeps its 55 px).
+- Model untouched: RFC-023 P4, each unit keeps its own text. A blank one takes the focus; otherwise focus stays on the button.
+- Found on the iPhone 16 simulator, and older than this change (D.24.9): the keyboard covered the whole bottom panel, and the
+  last accounts of the list. `fitMiniToVisibleArea` gives the mount the height `visualViewport` leaves, only while a risk is
+  being edited; typing the stop is untouched. Same idea as `fitAccountsSheet`. A first version moved only the panel; replaced,
+  because the list needed it too.
+- Supersedes RFC-023 D.23.6 «the unit is changed on the page only». The broker still is. No pre-existing spec changed; the
+  «page-only controls» block of `companion-rfc023.spec.ts` still holds: it forbids the page's pair, not this button.
+- Tests: `lotaje-view.mini-risk-unit.spec.ts` (10). Broken on purpose, one at a time: six unit behaviours and three of the
+  keyboard fit; all caught.
+- Checked: 1, 2, 4, 7 and 8 accounts at 320 x 340, dark and light; 320 x 568 touch; Safari on the iPhone 16 simulator with the
+  keyboard open (common panel, last row's panel, last of 8 in the list, closing). Not checked on a real iPhone, nor in the real
+  floating window. At 320 px wide a name over 13 characters is cut.
+- No independent audit.

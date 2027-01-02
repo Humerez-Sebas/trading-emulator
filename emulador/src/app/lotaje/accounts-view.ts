@@ -100,8 +100,10 @@ export interface PrimaryFields {
   /** RFC-023: account 1's broker select, reparented like the fields above. */
   readonly brokerField: HTMLElement;
   readonly brokerSelect: HTMLSelectElement;
-  /** RFC-023: the unit control inside `riskField`; `null` in the companion (T4: static suffix there). */
+  /** RFC-023: the unit control inside `riskField`; `null` in the companion, which has `unitSwitch`. */
   readonly riskUnit: RiskUnitControl | null;
+  /** RFC-024 D.24.14: the companion's one-button unit inside `riskField`; `null` on the page. */
+  readonly unitSwitch: HTMLButtonElement | null;
 }
 
 export interface AccountRowRefs {
@@ -144,17 +146,18 @@ export interface RiskRowRefs {
   readonly name: HTMLElement;
   /** `null` in shared / single mode, where the line is read-only. */
   readonly riskInput: HTMLInputElement | null;
-  /**
-   * RFC-023 D.23.6: the static «%» / «$» suffix of an EXTRA account's field, synced in
-   * place from its unit. `null` for account 1 (its suffix belongs to the view's
-   * primary field, synced by `syncPrimaryAccountControls`) and where there is no input.
-   */
-  readonly riskSuffix: HTMLElement | null;
+  /** The «%» / «$» button of the account's field (D.24.14): account 1's is the view's own. */
+  readonly unitSwitch: HTMLButtonElement | null;
   readonly riskUsd: HTMLElement;
 }
 
+/** The two buttons of the mini's risk mode (`buildModeSwitch`). */
+export type ModeButtons = Readonly<Record<RiskMode, HTMLButtonElement>>;
+
 /** The companion's risk settings (D.22.8 amendment of 2026-12-05); `null` on the page. */
 export interface CompanionRiskRefs {
+  /** `null` with a single account, which has no mode to choose. */
+  readonly modeButtons: ModeButtons | null;
   readonly rows: readonly RiskRowRefs[];
   readonly done: HTMLButtonElement;
 }
@@ -542,14 +545,39 @@ export function syncRiskUnitControl(control: RiskUnitControl, unit: RiskUnit): v
   }
 }
 
+/**
+ * RFC-024 D.24.14 — the unit in the mini: the «%» / «$» at the end of the field is itself the
+ * button that changes it, since a pair of options would leave the number no room. Like on the page,
+ * the field then shows the other unit's own text; when that one is still blank there is nothing to
+ * do but type it, so the field takes the focus.
+ */
+export function buildRiskUnitSwitch(
+  doc: Document,
+  input: HTMLInputElement,
+  onSelect: (unit: RiskUnit) => void,
+): HTMLButtonElement {
+  const button = doc.createElement('button');
+  button.type = 'button';
+  button.className = 'lotaje-field-suffix lotaje-unit-switch';
+  button.addEventListener('click', () => {
+    onSelect(button.getAttribute('data-risk-unit') === 'usd' ? 'pct' : 'usd');
+    if (input.value.trim() === '') input.focus();
+  });
+  return button;
+}
+
+/** `owner`: whose risk it is, as the field beside it is named. */
+export function syncRiskUnitSwitch(button: HTMLButtonElement, unit: RiskUnit, owner: string): void {
+  const text = RISK_UNIT_LABELS[unit];
+  const other = RISK_UNIT_LABELS[unit === 'usd' ? 'pct' : 'usd'];
+  button.setAttribute('data-risk-unit', unit);
+  button.setAttribute('aria-label', `Riesgo de ${owner} en ${text}. Cambiar a ${other}`);
+  if (button.textContent !== text) button.textContent = text;
+}
+
 /** The text a risk field shows: the selected unit's own, never converted (P4). */
 function riskText(row: AccountRow): string {
   return row.effectiveRiskUnit === 'usd' ? row.effectiveRiskUsdText : row.effectiveRiskPctText;
-}
-
-/** The static suffix a companion line shows for the unit of the text it edits. */
-function riskUnitSuffix(row: AccountRow): string {
-  return row.effectiveRiskUnit === 'usd' ? '$' : '%';
 }
 
 function buildNumericInput(
@@ -624,6 +652,35 @@ function syncModeOptions(options: Readonly<Record<RiskMode, HTMLInputElement>>, 
     if (input.checked !== selected) input.checked = selected;
     input.parentElement?.classList.toggle('lotaje-mode-option--selected', selected);
   }
+}
+
+/**
+ * RFC-024 D.24.13 — the same choice in the mini. Two buttons, not radios: here choosing swaps the
+ * whole surface (the bottom panel for the list of accounts, or back), and with radios moving
+ * through the options with an arrow key would already do it.
+ */
+export function buildModeSwitch(
+  doc: Document,
+  mode: RiskMode,
+  onSelect: (mode: RiskMode) => void,
+): { readonly root: HTMLElement; readonly buttons: ModeButtons } {
+  const root = doc.createElement('div');
+  root.className = 'lotaje-mode-toggle';
+  root.setAttribute('role', 'group');
+  root.setAttribute('aria-label', 'Modo de riesgo');
+  const build = (candidate: RiskMode): HTMLButtonElement => {
+    const button = doc.createElement('button');
+    button.type = 'button';
+    button.className = 'lotaje-mode-option';
+    button.classList.toggle('lotaje-mode-option--selected', candidate === mode);
+    button.setAttribute('data-risk-mode', candidate);
+    button.setAttribute('aria-pressed', String(candidate === mode));
+    button.textContent = MODE_LABELS[candidate];
+    button.addEventListener('click', () => onSelect(candidate));
+    root.append(button);
+    return button;
+  };
+  return { root, buttons: { shared: build('shared'), 'per-account': build('per-account') } };
 }
 
 /** A table cell with an explicit `cell` role (O5) and, stacked, a visible caption for its field. */
@@ -1209,7 +1266,8 @@ function buildRiskLabel(doc: Document, text: string, htmlFor: string): HTMLLabel
 
 /**
  * Risk, and only risk, in the page's mode (D.22.8 amendment of 2026-12-05):
- *  - per-account: «Riesgo por cuenta», one line per ENABLED account (name · % · $);
+ *  - per-account: «Riesgo por cuenta» with the mode beside it (D.24.13), one line per ENABLED
+ *    account (name · % · $);
  *  - single: «Riesgo», one input and the account's $.
  * A common risk is not built here: it is one value, edited in the bottom panel (D.24.9).
  * Account 1's % input is the existing `#lotaje-risk` (reparented, never rebuilt).
@@ -1231,13 +1289,15 @@ function renderCompanionRisk(
   head.className = 'lotaje-risk-head';
   const title = doc.createElement('h2');
   title.className = 'lotaje-risk-title';
-  title.textContent = perAccount ? 'Riesgo por cuenta' : 'Riesgo';
+  title.textContent = 'Riesgo';
   head.append(title);
+  let modeButtons: ModeButtons | null = null;
   if (perAccount) {
-    const hint = doc.createElement('span');
-    hint.className = 'lotaje-risk-hint';
-    hint.textContent = 'riesgo $';
-    head.append(hint);
+    // The pressed «Por cuenta» beside it says the rest of the heading.
+    title.append(span(doc, 'lotaje-unseen', ' por cuenta'));
+    const mode = buildModeSwitch(doc, accounts.riskMode, (next) => cb.onModeSelect(next));
+    modeButtons = mode.buttons;
+    head.append(mode.root);
   }
   root.append(head);
 
@@ -1265,29 +1325,28 @@ function renderCompanionRisk(
     item.append(name);
 
     let riskInput: HTMLInputElement | null = null;
-    let riskSuffix: HTMLElement | null = null;
+    // With a single account the field is above the list, and its unit is still this line's.
+    let unitSwitch = isPrimary ? primary.unitSwitch : null;
     if (perAccount) {
       if (isPrimary) {
         riskInput = primary.riskInput;
         riskInput.setAttribute('data-field', 'risk');
         item.append(primary.riskField);
       } else {
-        // RFC-023: the line shows and edits the text of the account's own unit; the
-        // unit itself is changed on the page only, so the suffix is static text.
+        // RFC-023: the line shows and edits the text of the account's own unit.
         riskInput = buildNumericInput(doc, row.id, 'risk', riskText(row), (v) =>
           cb.onRisk(row.id, v),
         );
         riskInput.setAttribute('data-field', 'risk');
-        const field = buildInputField(doc, riskInput, riskUnitSuffix(row), 'risk');
-        riskSuffix = field.querySelector('.lotaje-field-suffix');
-        item.append(field);
+        unitSwitch = buildRiskUnitSwitch(doc, riskInput, (u) => cb.onRiskUnit(row.id, u));
+        item.append(buildInputField(doc, riskInput, unitSwitch, 'risk'));
       }
     }
     const riskUsd = doc.createElement('span');
     riskUsd.className = 'lotaje-risk-usd';
     item.append(riskUsd);
 
-    const refs: RiskRowRefs = { id: row.id, row: item, name, riskInput, riskSuffix, riskUsd };
+    const refs: RiskRowRefs = { id: row.id, row: item, name, riskInput, unitSwitch, riskUsd };
     syncRiskRow(refs, row, index, isPrimary);
     lines.push(refs);
     list.append(item);
@@ -1304,7 +1363,7 @@ function renderCompanionRisk(
   done.addEventListener('click', () => cb.onSettingsDone());
   root.append(note, done);
 
-  return { rows: lines, done };
+  return { modeButtons, rows: lines, done };
 }
 
 /** Everything on a companion risk line that is a function of its data, applied in place. */
@@ -1317,7 +1376,7 @@ function syncRiskRow(refs: RiskRowRefs, row: AccountRow, index: number, isPrimar
     // Account 1's text is synced by the view's own `syncValue(riskPctInput…)`.
     if (!isPrimary) syncValue(refs.riskInput, riskText(row));
   }
-  if (refs.riskSuffix) refs.riskSuffix.textContent = riskUnitSuffix(row);
+  if (refs.unitSwitch) syncRiskUnitSwitch(refs.unitSwitch, row.effectiveRiskUnit, name);
 }
 
 /** In-place sync for edits that never change the section's structure. */

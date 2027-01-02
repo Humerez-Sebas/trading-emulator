@@ -470,9 +470,21 @@ html:has(.lotaje-sheet[open]) {
     :is(.lotaje-field, .lotaje-quick-step, .lotaje-quick-button) {
     height: 48px;
   }
+  html[data-lotaje-companion] #lotaje-mount .lotaje-mode-toggle {
+    height: 46px; /* 44 px to press, inside its border */
+  }
   html[data-lotaje-companion] #lotaje-mount .lotaje-risk-common .lotaje-field {
     width: 136px;
-    height: 44px;
+  }
+  /* the unit is pressed on its whole 44 px; the field's own border is outside them */
+  html[data-lotaje-companion] #lotaje-mount .lotaje-risk-panel .lotaje-field {
+    height: 46px;
+    gap: 2px;
+    padding: 0 0 0 8px;
+  }
+  html[data-lotaje-companion] #lotaje-mount .lotaje-field > .lotaje-unit-switch {
+    align-self: stretch;
+    min-width: clamp(36px, 11.2vw, 44px);
   }
   html[data-lotaje-companion] #lotaje-mount .lotaje-risk-row {
     min-height: 44px;
@@ -529,6 +541,6 @@ html:has(.lotaje-sheet[open]) {
     gap: 6px;
   }
   html[data-lotaje-companion] #lotaje-mount .lotaje-risk-row--input {
-    grid-template-columns: minmax(0, 1fr) 108px 64px;
+    grid-template-columns: minmax(104px, 1fr) minmax(108px, 128px) 64px;
   }
 }
